@@ -29,6 +29,7 @@ import { TipLayer } from '@/components/stats/kit/TipLayer'
 import { EASE, finishEntries, reducedMotion } from '@/components/stats/kit/motion'
 import { PAGE_W, loadBoardsFlag, loadLocalDashboard, saveBoardsFlag, saveLocalDashboard, type Persisted } from '@/components/stats/boards/types'
 import { tipAttrs } from '@/components/stats/kit/tip'
+import { YearbookEntry } from '@/components/stats/YearbookEntry'
 
 /**
  * Reading Stats. Designed pages (Overview, and the others as they arrive) with a
@@ -397,7 +398,7 @@ export function StatsPage() {
             <PageHeader
               eyebrow={<span ref={eyebrowRef} className="inline-block">{rangeless ? <Trans>All sessions</Trans> : periods ? <Trans>This week, month and year</Trans> : allTime || shownTab === 'library' ? <Trans>All time</Trans> : rangeLabel}</span>}
               title={
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 max-sm:gap-1">
                   <Trans>Stats</Trans>
                   <a
                     href={docsLink(DOCS.stats)}
@@ -411,6 +412,7 @@ export function StatsPage() {
                   </a>
                 </span>
               }
+              titleAside={<YearbookEntry />}
               actions={
                 <div className="flex max-w-[calc(100vw-2.5rem)] flex-wrap items-center gap-1" data-stats-controls="">
                   {!rangeless && !allTime && !periods && (

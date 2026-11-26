@@ -1,7 +1,7 @@
 // Settings → Share links: every public link you've minted, in one place  - 
 // what it points at, when it expires, copy and revoke.
 import { useEffect, useState } from 'react'
-import { Book, Bookmark, Check, Copy, Layers, Trash2 } from 'lucide-react'
+import { Book, BookOpen, Bookmark, Check, Copy, Layers, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { Trans } from '@lingui/react/macro'
@@ -13,15 +13,31 @@ import { RowsSkeleton } from '@/components/FormMotion'
 
 interface ShareLinkRow {
   id: number
-  kind: 'shelf' | 'series' | 'book'
+  kind: 'shelf' | 'series' | 'book' | 'yearbook'
   title: string
   token: string
   created_at: string
   expires_at: string | null
   expired: boolean
+  /** Yearbook links only: the year and when its frozen copy was taken. */
+  year?: number
+  snapshot_at?: string | null
 }
 
-const KIND_ICON = { shelf: Bookmark, series: Layers, book: Book } as const
+const KIND_ICON = { shelf: Bookmark, series: Layers, book: Book, yearbook: BookOpen } as const
+
+function rowTitle(row: ShareLinkRow): string {
+  if (row.kind !== 'yearbook') return row.title
+  const year = row.year ?? row.title
+  return t`Yearbook ${year}`
+}
+
+function kindWord(row: ShareLinkRow): string {
+  if (row.kind !== 'yearbook') return row.kind
+  if (!row.snapshot_at) return t`yearbook`
+  const snapshotDate = new Date(row.snapshot_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return t`yearbook as of ${snapshotDate}`
+}
 
 export function ShareLinksOverview() {
   const [rows, setRows] = useState<ShareLinkRow[] | null>(null)
@@ -48,7 +64,7 @@ export function ShareLinksOverview() {
   return (
     <div>
       <p className="-mt-3 mb-5 text-[14px] text-muted-foreground max-w-[70ch]">
-        <Trans>Every public link you&apos;ve shared: shelves, series, and books. Links show
+        <Trans>Every public link you&apos;ve shared: shelves, series, books and Yearbooks. Links show
         metadata, your ratings, highlights, and reading stats; never files. Revoking
         kills a link instantly.</Trans>
       </p>
@@ -56,7 +72,7 @@ export function ShareLinksOverview() {
         <RowsSkeleton rows={3} rowClassName="h-[63px]" />
       ) : rows.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">
-          <Trans>Nothing shared yet. Use the share icon on a shelf, a series page, or a book page.</Trans>
+          <Trans>Nothing shared yet. Use the share icon on a shelf, a series page, or a book page, or Share in a Yearbook.</Trans>
         </p>
       ) : (
         <ul className="flex flex-col border-y border-border/70 divide-y divide-border/70">
@@ -73,9 +89,9 @@ export function ShareLinksOverview() {
               >
                 <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-foreground">{row.title}</span>
+                  <span className="block truncate text-[15px] text-foreground">{rowTitle(row)}</span>
                   <span className="block text-[13px] text-muted-foreground">
-                    {row.kind} · {fmtExpiry(row)}
+                    {kindWord(row)} · {fmtExpiry(row)}
                   </span>
                 </span>
                 {!row.expired && (

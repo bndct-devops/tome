@@ -106,10 +106,12 @@ export function RangeControl({
   }, [open])
 
   return (
-    <div className="relative flex items-center gap-0.5">
-      {/* One fill glides to the chosen range; the popover stays outside the isolated row. */}
+    <div className="relative flex min-w-0 max-w-full items-center gap-0.5">
+      {/* One fill glides to the chosen range; the popover stays outside the isolated row.
+          On a phone the row scrolls sideways like the Stats tabs under it, so a long
+          label (fr, es) never wraps inside its pill or runs off the screen. */}
       <GlideGroup>
-        <div className="isolate flex items-center gap-0.5">
+        <div className="isolate flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] max-sm:-ml-5 max-sm:pl-5 max-sm:-mr-5 max-sm:pr-10 max-sm:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-40px),transparent)]">
           {RANGES.map((r) => {
             const on = !custom && days === r.days
             return (
@@ -117,7 +119,7 @@ export function RangeControl({
                 key={r.days}
                 variant="quiet"
                 onClick={() => onPreset(r.days)}
-                className={cn('relative max-sm:px-3', on && 'text-foreground')}
+                className={cn('relative shrink-0 whitespace-nowrap max-sm:px-3', on && 'text-foreground')}
               >
                 {on && <Glide behind className="bg-secondary" />}
                 {i18n._(r.label)}
@@ -127,7 +129,7 @@ export function RangeControl({
           <Pill
             variant="quiet"
             onClick={() => setOpen((o) => !o)}
-            className={cn('relative max-sm:px-3', custom && 'text-foreground')}
+            className={cn('relative shrink-0 whitespace-nowrap max-sm:px-3', custom && 'text-foreground')}
           >
             {custom && <Glide behind className="bg-secondary" />}
             <Calendar className="h-4 w-4" />

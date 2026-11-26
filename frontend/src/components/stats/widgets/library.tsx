@@ -16,7 +16,9 @@ import {
   Tooltip,
   Legend,
 } from 'recharts'
-import { FileText, ArrowUpDown, ChevronUp, ChevronDown } from 'lucide-react'
+import { FileText, ArrowUpDown, ChevronUp, ChevronDown, BookOpen } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useYearbookYears } from '@/lib/yearbookYears'
 import { cn, formatDuration } from '@/lib/utils'
 import { useChartPalette } from '@/lib/useChartPalette'
 import { useChartColors } from '@/lib/useChartAccent'
@@ -26,11 +28,24 @@ import { axisDuration, niceDurationTicks } from '@/components/stats/axis'
 import { SessionLog } from '@/components/stats/SessionLog'
 import { coverSrc } from '@/lib/covers'
 
-export function YearInReview({ summary }: { summary: StatsResponse['year_summary'] }) {
+/** Into the Yearbook of the tile's year, when that year has one. */
+function YearbookLink({ year }: { year: number | null }) {
+  const years = useYearbookYears()
+  if (year == null || !years?.includes(year)) return null
+  return (
+    <Link to={`/yearbook/${year}`} className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-primary hover:underline underline-offset-4">
+      <BookOpen className="h-4 w-4" />
+      <Trans>Open your Yearbook {year}</Trans>
+    </Link>
+  )
+}
+
+export function YearInReview({ summary, year = null }: { summary: StatsResponse['year_summary']; year?: number | null }) {
   if (!summary) {
     return (
       <div className="py-2 text-[14px] text-muted-foreground">
         <Trans>Select <span className="mx-1 font-medium text-foreground">1y</span> or <span className="mx-1 font-medium text-foreground">All</span> to see your year in review.</Trans>
+        <div><YearbookLink year={year} /></div>
       </div>
     )
   }
@@ -44,13 +59,16 @@ export function YearInReview({ summary }: { summary: StatsResponse['year_summary
     { label: t`Most active month`, value: summary.most_active_month ?? '--' },
   ]
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-5 pb-1 sm:grid-cols-3">
+    <div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 pb-1 sm:grid-cols-3">
       {items.map((it) => (
         <div key={it.label} className="min-w-0">
           <div className="truncate text-[13px] text-muted-foreground">{it.label}</div>
           <p className="mt-1.5 truncate font-display text-[30px] font-bold leading-none text-foreground">{it.value}</p>
         </div>
       ))}
+      </div>
+      <YearbookLink year={year} />
     </div>
   )
 }

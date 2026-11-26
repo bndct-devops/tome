@@ -52,6 +52,7 @@ import {
   TimeByFormat,
 } from '@/components/stats/widgets/habits'
 import { PaceByFormat } from '@/components/stats/PaceByFormat'
+import { mainYear } from '@/lib/yearbookYears'
 import {
   YearInReview,
   CategoryBreakdown,
@@ -457,7 +458,7 @@ const WIDGETS: WidgetDef[] = [
     size: { w: 6, h: 2, minW: 4, minH: 1 },
     autoH: true,
     defaultConfig: { chartType: 'bar', days: 0, autoFit: true },
-    render: ({ stats }) => <YearInReview summary={stats.year_summary ?? yearSummaryFrom(stats)} />,
+    render: ({ stats }) => <YearInReview summary={stats.year_summary ?? yearSummaryFrom(stats)} year={mainYear(stats.daily.map((d) => d.date))} />,
   },
   {
     id: 'series-completion',

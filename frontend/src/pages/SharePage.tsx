@@ -1,9 +1,10 @@
-// Public, read-only view of a shared shelf - /share/:token, no login.
+// Public, read-only view of a shared shelf, series, book or Yearbook -
+// /share/:token, no login.
 // Deliberately minimal surface: covers, identity, tags, description, the
 // owner's rating and highlights. A shelf or series is a cover grid; a cover
 // opens the book in a sheet. No downloads, no reader, no links into the
 // app beyond the landing page. Renders noindex so links stay unlisted.
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { BookOpen, Quote, Star, StickyNote, X } from 'lucide-react'
 import { TomeMark } from '@/components/TomeMark'
@@ -19,6 +20,10 @@ import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 import { coverSrc } from '@/lib/covers'
+import type { SharedYearbook } from '@/components/yearbook/YearbookShareView'
+
+// A shared Yearbook is its own full-bleed story: loaded only for that kind.
+const YearbookShareView = lazy(() => import('@/components/yearbook/YearbookShareView'))
 
 interface SharedHighlight {
   text: string | null
@@ -300,7 +305,7 @@ function TopBar({ narrow = false }: { narrow?: boolean }) {
 
 export function SharePage() {
   const { token } = useParams()
-  const [data, setData] = useState<ShareResponse | null>(null)
+  const [data, setData] = useState<ShareResponse | SharedYearbook | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openBook, setOpenBook] = useState<SharedBook | null>(null)
 
@@ -351,6 +356,15 @@ export function SharePage() {
         {/* Shows only on a slow answer, so a fast one goes straight to the page. */}
         <div className="appear-late"><p className="animate-pulse py-24 text-center text-[15px] text-muted-foreground"><Trans>Loading…</Trans></p></div>
       </div>
+    )
+  }
+
+  if (data.kind === 'yearbook') {
+    // The story's own dark stage, also while its code loads.
+    return (
+      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0c0b0a' }} />}>
+        <YearbookShareView share={data} />
+      </Suspense>
     )
   }
 

@@ -300,3 +300,28 @@ def make_book(db: Session, admin_user: tuple[User, str]):
         return book
 
     yield _make
+
+
+# ── Yearbook season ───────────────────────────────────────────────────────────
+
+@pytest.fixture()
+def yearbook_day(monkeypatch):
+    """Set the reader's today as the Yearbook season and offer see it
+    (``yearbook_offer.today_for``); the clock itself is never touched."""
+    from backend.services import yearbook_offer
+
+    def set_day(day):
+        monkeypatch.setattr(yearbook_offer, "today_for", lambda _ctx: day)
+    return set_day
+
+
+@pytest.fixture()
+def in_season(db: Session, yearbook_day):
+    """Yearbook open by the calendar (10 December 2026), on a server that got
+    Yearbook long ago (not the introduction window)."""
+    from datetime import date
+    from backend.models.instance_setting import InstanceSetting
+    from backend.services import yearbook_offer
+    db.add(InstanceSetting(key=yearbook_offer.KEY_INTRODUCED, value="2020-03-01"))
+    db.flush()
+    yearbook_day(date(2026, 12, 10))

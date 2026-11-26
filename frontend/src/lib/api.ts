@@ -22,6 +22,12 @@ function withTz(path: string): string {
 // (kept in sessionStorage by AuthContext) instead of the login page. If the
 // admin's token is dead too, its own 401 lands on /login as usual.
 function signedOut() {
+  // A public page (a share link) never sends anyone to sign in: a stale token
+  // left in this browser is dropped and the page carries on signed out.
+  if (window.location.pathname.startsWith("/share/")) {
+    localStorage.removeItem("tome_token")
+    return
+  }
   const adminToken = sessionStorage.getItem("tome_admin_token")
   sessionStorage.removeItem("tome_admin_token")
   sessionStorage.removeItem("tome_impersonated_username")
@@ -51,6 +57,16 @@ export function notifyWrite(method: string | undefined, path: string): void {
   for (const fn of writeListeners) fn()
 }
 
+/** A refusal the server tagged with a machine-readable `reason` (for example
+ *  `out_of_season` from a Yearbook route). Told to the whole page as the
+ *  window event `tome:refused`, so a screen can react to it whichever of its
+ *  requests met it (YearbookPage turns into its closed page). */
+export interface Refusal { detail?: string; reason: string; [key: string]: unknown }
+export const REFUSED_EVENT = "tome:refused"
+function announceRefusal(body: Refusal) {
+  try { window.dispatchEvent(new CustomEvent<Refusal>(REFUSED_EVENT, { detail: body })) } catch { /* no window */ }
+}
+
 // `noRedirect`: a 401 is the caller's answer, not an expired session (the
 // login form shows "wrong password" inline instead of reloading /login).
 async function request<T>(path: string, options?: RequestInit, noRedirect = false): Promise<T> {
@@ -68,7 +84,8 @@ async function request<T>(path: string, options?: RequestInit, noRedirect = fals
   }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }))
-    throw Object.assign(new Error(error.detail ?? "Request failed"), { status: res.status })
+    if (typeof error?.reason === "string") announceRefusal(error)
+    throw Object.assign(new Error(error.detail ?? "Request failed"), { status: res.status, reason: error.reason, body: error })
   }
   notifyWrite(options?.method, path)
   if (res.status === 204 || res.headers.get("content-length") === "0") {
@@ -94,6 +111,7 @@ async function requestWithHeaders<T>(
   }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }))
+    if (typeof error?.reason === "string") announceRefusal(error)
     throw new Error(error.detail ?? "Request failed")
   }
   notifyWrite(options?.method, path)
@@ -116,6 +134,9 @@ export const api = {
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** PUT a file's bytes as the whole body (a picture, not a form). */
+  putBytes: <T>(path: string, body: Blob, type: string) =>
+    request<T>(path, { method: "PUT", body, headers: { "Content-Type": type } }),
   upload: <T>(path: string, form: FormData) => {
     const token = localStorage.getItem("tome_token")
     return fetch(`${API_BASE}${path}`, {

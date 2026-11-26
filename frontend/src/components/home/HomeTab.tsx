@@ -19,6 +19,7 @@ import { BookLink, CoverLift, EASE, RunningNumber, SeriesLink, listItem, type Bo
 import { HScrollRow } from '@/components/HScrollRow'
 import { QuickLook, type QuickLookPreview } from '@/components/QuickLook'
 import { TelemetryConsentCard } from '@/components/TelemetryConsentCard'
+import { YearbookCard, type YearbookOffer } from '@/components/home/YearbookCard'
 import { AttributedPagesMark } from '@/components/stats/AttributedPagesMark'
 import { HomeGoalStart, HomeGoals } from '@/components/goals/HomeGoals'
 import { PageBody, PageHeader, Pill, SectionTitle, Stat, StatStrip } from '@/components/page'
@@ -92,6 +93,7 @@ interface HomeState {
   activity: ActivityEntry[]
   spotlight: HighlightSpotlight | null
   upcoming: FollowOut[]
+  yearbook: YearbookOffer | null
 }
 
 // Home as it was last shown, so coming back to it is instant and the sections
@@ -101,7 +103,7 @@ let homeCache: HomeState | null = null
 // Requests that count down the first paint: until every one has settled Home
 // shows its skeleton, never a false "Nothing in progress", and the sections
 // mount in one paint instead of pushing each other down as they arrive.
-const GATED = 9
+const GATED = 10
 
 const EMPTY_FOCUS: FocusData = { ready: false, book: null, ahead_count: 0, reading: [] }
 
@@ -267,6 +269,8 @@ export function HomeTab({ onBrowse, onSeeAllRecent }: { onBrowse: () => void; on
   const [activity, setActivity] = useState<ActivityEntry[]>(seed?.activity ?? [])
   const [spotlight, setSpotlight] = useState<HighlightSpotlight | null>(seed?.spotlight ?? null)
   const [upcoming, setUpcoming] = useState<FollowOut[]>(seed?.upcoming ?? [])
+  // The Yearbook card: offered by the server's rule, closed for good per year.
+  const [yearbook, setYearbook] = useState<YearbookOffer | null>(seed?.yearbook ?? null)
   const [switching, setSwitching] = useState(false)
   // Another highlight is on its way: the shown one dims until it is in.
   const [shuffling, setShuffling] = useState(false)
@@ -298,6 +302,7 @@ export function HomeTab({ onBrowse, onSeeAllRecent }: { onBrowse: () => void; on
     api.get<Book[]>('/books?sort=added_at&order=desc&limit=12').finally(countSettled).then(setRecent).catch(() => {})
     api.get<ActivityEntry[]>('/home/activity').finally(countSettled).then(setActivity).catch(() => {})
     api.get<HighlightSpotlight>(`/annotations/spotlight?include_clippings=1&tz_offset=${new Date().getTimezoneOffset()}`).finally(countSettled).then(setSpotlight).catch(() => {})
+    api.get<{ offer: YearbookOffer | null }>(`/stats/yearbook/offer?tz_offset=${tz}`).finally(countSettled).then(r => setYearbook(r.offer)).catch(() => {})
     getFollows().finally(countSettled).then(all => {
       setUpcoming((all ?? [])
         .filter(f => f.latest_release_date != null && f.latest_release_date >= today)
@@ -309,8 +314,16 @@ export function HomeTab({ onBrowse, onSeeAllRecent }: { onBrowse: () => void; on
 
   useEffect(() => {
     if (!hydrated) return
-    homeCache = { focusId, focus, stats, month, total, recent, activity, spotlight, upcoming }
-  }, [hydrated, focusId, focus, stats, month, total, recent, activity, spotlight, upcoming])
+    homeCache = { focusId, focus, stats, month, total, recent, activity, spotlight, upcoming, yearbook }
+  }, [hydrated, focusId, focus, stats, month, total, recent, activity, spotlight, upcoming, yearbook])
+
+  const [yearbookClosed, setYearbookClosed] = useState(false)
+  const dismissYearbook = () => {
+    const y = yearbook?.year
+    setYearbookClosed(true)
+    // The offer is dropped once the card has folded away, so a cached Home never shows it again.
+    if (y != null) api.post(`/stats/yearbook/offer/${y}/dismiss`).then(() => window.setTimeout(() => setYearbook(null), 500)).catch(() => {})
+  }
 
   // Switching the hero: the old book stays, dimmed, until the new one is in.
   // Aborted on re-fire, so a slower earlier answer can never land last.
@@ -492,6 +505,7 @@ export function HomeTab({ onBrowse, onSeeAllRecent }: { onBrowse: () => void; on
       <div className="flex flex-col gap-5">
         {header}
         <TelemetryConsentCard telemetry={telemetry} />
+        <YearbookCard offer={yearbook} shown={hydrated && !yearbookClosed} onDismiss={dismissYearbook} />
       </div>
 
       <div className="relative flex flex-col gap-7">

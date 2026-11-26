@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, Table, Column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.core.database import Base
@@ -94,9 +94,20 @@ class ShareLink(Base):
     zero imports from file-serving modules — the boundary is structural, not
     policy. Revoking deletes the row (the token dies).
 
-    Three share targets, exactly one set per row: a shelf (saved_filter_id),
-    a series (series_name), or a single book (book_id)."""
+    Four share targets, exactly one set per row: a shelf (saved_filter_id),
+    a series (series_name), a single book (book_id), or the owner's Yearbook
+    for one year (year). A Yearbook link is frozen: the whitelisted, redacted
+    year payload is stored on the row (payload_json, taken at snapshot_at) and
+    the public route serves exactly that. One Yearbook link per (owner, year),
+    held by the unique index (NULL years never collide in SQLite).
+
+    A Yearbook link may also carry its link preview picture (preview_jpeg,
+    the summary card drawn from that stored payload, re-encoded by the
+    server; preview_version names those bytes for cache busting). It lives
+    on the row so revoke, user deletion and refresh remove it in the same
+    transaction as the payload it was drawn from."""
     __tablename__ = "share_links"
+    __table_args__ = (Index("uq_share_links_owner_year", "owner_id", "year", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -113,5 +124,13 @@ class ShareLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     # NULL = never expires. Expired links 404 exactly like revoked ones.
     expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # Yearbook target (added after release: existing servers get these
+    # columns from backend.main.upgrade_share_links, not from create_all).
+    year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    payload_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    snapshot_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # Deferred: only the picture route loads the bytes.
+    preview_jpeg: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True, deferred=True)
+    preview_version: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
 
     shelf: Mapped[Optional["SavedFilter"]] = relationship("SavedFilter")
