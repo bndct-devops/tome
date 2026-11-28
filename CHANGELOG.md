@@ -6,6 +6,8 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-11-28 - "Flipbook"
+
 ### Added
 - **Libraries and shelves can be reordered in the sidebar.** Drag a row to a
   new place and the others step aside; on a touch screen, drag by the grip at
