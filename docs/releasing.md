@@ -104,7 +104,13 @@ Minor release:
 3. Optional `## Also in this release`, `## Security`, `## KOReader plugin`.
 4. `## Upgrade`: the pull command, then migrations, config changes and the
    plugin line (below).
-5. `---`, then `## Full changelog` with the plain CHANGELOG section.
+5. `---`, then one line: `Every change in detail:
+   https://tome.bndct.sh/docs/changelog`. The CHANGELOG section is not
+   repeated in the notes.
+
+Write each paragraph and each list item of the notes on one line. GitHub
+turns every line break in a release body into a visible break, so
+hard-wrapped notes show as short ragged lines on the release page.
 
 Patch release:
 
