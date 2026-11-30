@@ -504,3 +504,47 @@ def test_the_upload_follows_the_season_and_serving_does_not(page_client: TestCli
     page = _page(page_client, link["token"]).text
     assert link["card"]["image"]["url"] in page and "summary_large_image" in page
     yo.reset_cache()
+
+
+# ── Classic interface ────────────────────────────────────────────────────────
+
+@pytest.fixture()
+def classic_client(tmp_path, db, admin_user):
+    """The app serving the classic bundle (``TOME_UI=classic``)."""
+    dist = tmp_path / "dist-classic"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text(INDEX)
+    from backend.main import create_app
+
+    app = create_app(frontend_dist=dist)
+
+    def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as c:
+        c.headers["Authorization"] = f"Bearer {admin_user[1]}"
+        yield c
+    app.dependency_overrides.clear()
+
+
+def test_classic_shows_a_plain_page_for_a_yearbook_link(classic_client: TestClient, db: Session, admin_user,
+                                                        make_book):
+    """The classic share page predates the Yearbook and cannot draw it: a live
+    Yearbook link gets a plain page with the preview tags, and every other
+    link still gets the classic app."""
+    user, _ = admin_user
+    b = _a_year(make_book, db, user.id)
+    link = classic_client.post(URL, json={}).json()
+    r = _page(classic_client, link["token"])
+    assert r.status_code == 200
+    assert r.text != INDEX and 'id="root"' not in r.text
+    assert f"<title>Yearbook {Y}</title>" in r.text
+    assert "classic" in r.text and "cannot be shown" in r.text
+    assert f'<meta property="og:title" content="Yearbook {Y}" />' in r.text
+    assert "<script" not in r.text
+    assert "noindex" in r.headers["x-robots-tag"]
+
+    book = classic_client.post(f"/api/books/{b.id}/share").json()["token"]
+    for tok in (book, "no-such-token-at-all"):
+        assert _page(classic_client, tok).text == INDEX

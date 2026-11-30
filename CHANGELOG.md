@@ -41,8 +41,10 @@ All notable changes to Tome are documented here. Format loosely follows
   links and listed under Settings → Share links. The link keeps the Yearbook
   as it was when made; Refresh updates it under the same address and expiry,
   and the panel says when a change to Keep private is not in the link yet.
-  Visitors see the pages read-only, without a save button. On first start
-  Tome adds the columns it needs to the share links table.
+  Visitors see the pages read-only, without a save button. A server running
+  the classic interface (`TOME_UI=classic`) shows a short page saying the
+  Yearbook cannot be shown there. On first start Tome adds the columns it
+  needs to the share links table.
 - **Yearbook link preview.** A Yearbook link pasted into a chat app unfolds
   as a card: "Yearbook <year>", one line with the hours and books read, and
   a picture of the summary card. Your browser draws the picture from the

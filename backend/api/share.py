@@ -832,6 +832,52 @@ def yearbook_share_page(db: Session, request: Request, token: str, page: str) ->
     return f"{page[:at]}{tags}\n{page[at:]}"
 
 
+_CLASSIC_PAGE = """<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content="{line}" />
+{tags}
+    <style>
+      html {{ color-scheme: light dark; }}
+      body {{ margin: 0; min-height: 100vh; display: grid; place-items: center;
+        font: 16px/1.5 system-ui, sans-serif; }}
+      main {{ max-width: 28rem; padding: 2rem; }}
+      h1 {{ font-size: 1.25rem; margin: 0 0 0.5rem; }}
+      p {{ margin: 0; opacity: 0.75; }}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>{title}</h1>
+      <p>This Yearbook cannot be shown here. This server runs Tome's classic
+      interface, which does not include the Yearbook.</p>
+    </main>
+  </body>
+</html>
+"""
+
+
+def yearbook_classic_page(db: Session, request: Request, token: str) -> Optional[str]:
+    """A plain page for a live Yearbook link on a server that serves the
+    classic interface (``TOME_UI=classic``), whose share page predates the
+    Yearbook and cannot draw it. Carries the same link preview tags. None for
+    any other link, which the classic page handles itself."""
+    from backend.core.urls import public_base_url
+
+    link, _owner = _live_link(db, token)
+    if link is None or link.year is None:
+        return None
+    pub = _yearbook_public(link)
+    if pub is None:
+        return None
+    title, line, tags = _yearbook_head(public_base_url(request), link, pub)
+    return _CLASSIC_PAGE.format(
+        title=html.escape(title), line=html.escape(line, quote=True), tags=tags)
+
+
 def _series_context(db: Session, owner: User, name: str, books: list) -> dict:
     """Series-level metadata for the public page — status, arcs (name, range,
     description), the vol-1 description, and the owner's series rating. All

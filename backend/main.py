@@ -1232,6 +1232,7 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
 
         index_html = frontend_dist / "index.html"
         _dist_root = frontend_dist.resolve()
+        _classic_ui = frontend_dist.name == "dist-classic"
 
         # Built files under /assets carry a content hash in their name, so a
         # browser may keep them for good. index.html, the service worker and
@@ -1304,6 +1305,11 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
         def share_page(token: str, request: Request, db: Session = Depends(get_db)):
             headers = {**_page_headers(index_html), "X-Robots-Tag": "noindex, nofollow"}
             try:
+                if _classic_ui:
+                    # The classic share page predates the Yearbook.
+                    plain = share_api.yearbook_classic_page(db, request, token)
+                    if plain is not None:
+                        return HTMLResponse(plain, headers=headers)
                 page = index_html.read_text(encoding="utf-8")
                 tagged = share_api.yearbook_share_page(db, request, token, page)
             except Exception:  # noqa: BLE001 - a preview never breaks the page
