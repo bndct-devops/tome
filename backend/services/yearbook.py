@@ -106,12 +106,23 @@ data is null.
   ``PROJECTION_RECENT_DAYS`` days.
 - ``ratings``: ``count``, ``average``, ``five_star_count``, ``five_star``
   (book ids), ``top`` [{book, rating}].
+- ``one_star``: ``count`` (visible books rated one star or lower in the year,
+  by the same rule as ``ratings``), ``books`` [{book, rating, seconds,
+  finished, marked}] most reading time first, at most ``ONE_STAR_SHOWN``;
+  ``seconds`` is all the reading time the book has (not only this year's),
+  ``finished`` whether the reading itself reached the end (97%), ``marked``
+  whether it is marked read. Null when no visible book qualifies: a book of a
+  private series is never in it.
 - ``top_books`` [{book, seconds}], ``top_series`` [{name, seconds, volumes,
   finished, books}].
 - ``dna``: ``archetype``, ``summary`` (the Stats reading profile; only for
   the current and the previous year, since it describes recent reading).
-- ``books``: {"<id>": {title, author, series, index, words, cover, color}};
-  ``cover`` is the public cover URL or null, ``color`` the cover's hex colour.
+- ``books``: {"<id>": {title, author, series, index, words, cover, color,
+  finished_on, seconds}}; ``cover`` is the public cover URL or null, ``color``
+  the cover's hex colour, ``finished_on`` the reading day it was read to the
+  end in the year (the ``finished.books`` rule) or null, ``seconds`` its
+  reading time in the year or null when none was recorded. Never a
+  description.
 """
 from __future__ import annotations
 
@@ -189,6 +200,10 @@ PROJECTION_RECENT_DAYS = 30
 TOP_BOOKS = 10
 TOP_SERIES = 10
 TOP_RATED = 10
+# The one-star page: a rating of one star or lower (ratings are half-star
+# steps), at most this many books listed (the lead plus five).
+ONE_STAR_MAX = 1.0
+ONE_STAR_SHOWN = 6
 
 
 # ── Units and sittings ────────────────────────────────────────────────────────
@@ -479,6 +494,7 @@ def _facts(db: Session, user: User, day: DayCtx, year: int, today: date) -> Simp
     sittings = _book_sittings(units)
     real = {bid: [s for s in ss if s.secs >= REAL_SITTING_SECONDS] for bid, ss in sittings.items()}
     book_total = {bid: sum(s.secs for s in ss) for bid, ss in sittings.items()}
+    F.book_total = book_total
 
     def in_year(epoch: int) -> bool:
         d = day.py_day(epoch)
@@ -600,6 +616,7 @@ def _finished(F, db: Session, uid: int, day: DayCtx, units: list[_Unit],
         if u.book_id is not None and u.p1 is not None:
             max_progress[u.book_id] = max(max_progress.get(u.book_id, 0.0), u.p1)
 
+    F.max_progress = max_progress
     F.statuses = {r.book_id: r for r in
                   db.query(UserBookStatus).filter(UserBookStatus.user_id == uid).all()}
 
@@ -1124,6 +1141,30 @@ def _assemble(F: SimpleNamespace, private: set[str]) -> dict:
             "top": [{"book": ref(b), "rating": r} for b, r, _a in top],
         }
 
+    # ── One star: the visible books rated one star or lower in the year ──────
+    # Same "rated this year" rule as ratings. A private book is never in it,
+    # not even in the count; with only private ones the block is null.
+    one_star = None
+    low = [(bid, r, at) for bid, r, at in F.rated if r <= ONE_STAR_MAX and not hidden(bid)]
+    if low:
+        fin_ids = {r["book_id"] for r in F.finished_rows}
+
+        def read_to_end(bid: int) -> bool:
+            # From the reading itself (a read mark alone is not "read all of it").
+            return bid in fin_ids or F.max_progress.get(bid, 0.0) >= FINISH_FRACTION
+
+        def marked(bid: int) -> bool:
+            st = F.statuses.get(bid)
+            return bool(st and st.status == "read")
+
+        low.sort(key=lambda x: (-F.book_total.get(x[0], 0), x[2], x[0]))
+        one_star = {
+            "count": len(low),
+            "books": [{"book": ref(b), "rating": r, "seconds": int(F.book_total.get(b, 0)),
+                       "finished": read_to_end(b), "marked": marked(b)}
+                      for b, r, _at in low[:ONE_STAR_SHOWN]],
+        }
+
     # ── Top books and series: visible ones ───────────────────────────────────
     top_books = top_series = None
     if has_reading and F.year_book_secs:
@@ -1145,6 +1186,7 @@ def _assemble(F: SimpleNamespace, private: set[str]) -> dict:
                        "finished": sum(1 for b in ids if b in finished_ids), "books": [ref(b) for b in ids]})
         top_series = ts or None
 
+    finished_on = {r["book_id"]: r["to"] for r in F.finished_rows}
     books = {}
     for bid in sorted(used):
         m = meta[bid]
@@ -1155,7 +1197,10 @@ def _assemble(F: SimpleNamespace, private: set[str]) -> dict:
                 cover += f"?v={int(m.updated_at.replace(tzinfo=timezone.utc).timestamp())}"
         books[str(bid)] = {"title": m.title, "author": m.author, "series": m.series,
                            "index": m.series_index, "words": m.word_count,
-                           "cover": cover, "color": m.cover_color}
+                           "cover": cover, "color": m.cover_color,
+                           # The hover label's facts from the year: never a description.
+                           "finished_on": finished_on.get(bid),
+                           "seconds": F.year_book_secs.get(bid) or None}
 
     return {
         "year": F.year,
@@ -1184,6 +1229,7 @@ def _assemble(F: SimpleNamespace, private: set[str]) -> dict:
         "comeback": comeback,
         "projection": F.projection,
         "ratings": ratings,
+        "one_star": one_star,
         "top_books": top_books,
         "top_series": top_series,
         "dna": F.dna,

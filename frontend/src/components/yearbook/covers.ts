@@ -11,7 +11,7 @@
 // picture) has no stage and always uses the original files.
 import { createContext } from 'react'
 import type { BookId, PageId } from './types'
-import { WALL_MIN, cardStrip, favourites, type Model } from './model'
+import { WALL_MIN, cardStrip, favourites, oneStar, type Model } from './model'
 
 /** Where a cover sits. `big` is always the original file. */
 export type CoverSlot = 'big' | 'grid' | 'era' | 'strip'
@@ -38,7 +38,8 @@ function em(s: Stage): number {
  *  - grid: the books page wall (10 columns, 8 on a tall stage) and the shelf
  *    (7 columns, 5 tall), both a share of the stage width;
  *  - era: the eras row, 6.3em at most;
- *  - strip: the binge rows (4.4em at most) and the closing card (6.2em at most). */
+ *  - strip: the binge rows (4.4em at most), the closing card (6.2em at most)
+ *    and the small covers of the one-star page (6.2em at most). */
 export function drawnWidth(slot: CoverSlot, s: Stage): number {
   switch (slot) {
     case 'grid': return (s.w <= s.h ? 0.18 : 0.068) * s.w
@@ -69,6 +70,8 @@ export const BINGE_ROWS = 6
 export const BINGE_STRIP = 12
 /** Covers on the favourites page. */
 export const FAVS_SHOWN = 6
+/** Books on the one-star page: the big one and up to five small ones. */
+export const ONESTAR_SHOWN = 6
 
 /** The covers a page draws, in order, each once (the backdrop not included). */
 export function pageCovers(m: Model, id: PageId): { id: BookId; slot: CoverSlot }[] {
@@ -85,6 +88,7 @@ export function pageCovers(m: Model, id: PageId): { id: BookId; slot: CoverSlot 
     case 'comeback': add([d.comeback?.book], 'big'); break
     case 'fast': add([d.spans?.fastest?.book, d.spans?.longest?.book], 'big'); break
     case 'favs': add(favourites(d).slice(0, FAVS_SHOWN), 'big'); break
+    case 'onestar': { const o = oneStar(d); add([o[0]?.book], 'big'); add(o.slice(1, ONESTAR_SHOWN).map(x => x.book), 'strip'); break }
     case 'card': add(cardStrip(m), 'strip'); break
   }
   return out

@@ -1,7 +1,7 @@
 import { useContext, useRef, useState, type CSSProperties } from 'react'
 import type { BookId } from './types'
 import type { Model } from './model'
-import { bookName } from './format'
+import { bookName, coverTip } from './format'
 import { CoverContext, coverUrl, type CoverSlot } from './covers'
 import { StoryMotionContext } from './motion'
 
@@ -9,8 +9,9 @@ import { StoryMotionContext } from './motion'
  *  browser's cache: it is shown as is, without the fade. */
 const INSTANT_MS = 80
 
-/** One cover. Its name is the hover tooltip (unless `tip` is false, where the
- *  element around it already says what it is). A book without a cover, or
+/** One cover. Its hover label is the title, the series and volume and one
+ *  line from the reader's year (format.ts coverTip), unless `tip` is false,
+ *  where the element around it already says what it is. A book without a cover, or
  *  whose cover fails to load, is a plain coloured block with its title.
  *  `slot` says where it sits, which decides the file it is drawn from (covers.ts).
  *  In the story a cover holds the book's own colour until its picture has
@@ -29,7 +30,7 @@ export function Cover({ m, id, slot, className = '', tip = true, style }: {
   const name = bookName(b)
   const src = b?.cover
   const [failed, setFailed] = useState<string | null>(null)
-  const dataTip = tip && name ? name : undefined
+  const dataTip = tip && name ? coverTip(b) : undefined
   if (!src || failed === src) {
     return (
       <div className={`cv blank ${className}`} data-tip={dataTip}

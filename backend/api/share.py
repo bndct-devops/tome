@@ -1058,11 +1058,13 @@ _YEARBOOK_SPEC = {
     "projection": {"rate_seconds_per_day": _S, "days_left": _S, "last_day": _S, "total_seconds": _S},
     "ratings": {"count": _S, "average": _S, "five_star_count": _S, "five_star": [_S],
                 "top": [{"book": _S, "rating": _S}]},
+    "one_star": {"count": _S, "books": [{"book": _S, "rating": _S, "seconds": _S, "finished": _S,
+                                         "marked": _S}]},
     "top_books": [{"book": _S, "seconds": _S}],
     "top_series": [{"name": _S, "seconds": _S, "volumes": _S, "finished": _S, "books": [_S]}],
     "dna": {"archetype": _S, "summary": _S},
     "books": _Books({"title": _S, "author": _S, "series": _S, "index": _S, "words": _S,
-                     "cover": _cover, "color": _color}),
+                     "cover": _cover, "color": _color, "finished_on": _S, "seconds": _S}),
 }
 
 

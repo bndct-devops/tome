@@ -89,9 +89,11 @@ import { withBase } from '../../lib/path'
   <p>
     It opens over the app on a dark page of its own, the same in every theme. Each page takes
     its colours and backdrop from a cover on it. Move with the arrow keys or Space, click the
-    right side of the page for the next one and the left side for the previous one, or swipe on a
-    phone. <code>Esc</code> or the close button takes you back. Hover a chart for its exact
-    values.
+    right side of the page for the next one and the left side for the previous one, scroll with
+    a mouse wheel or trackpad (one scroll is one page, down for the next and up for the previous),
+    or swipe on a phone. <code>Esc</code> or the close button takes you back. Hover a chart for
+    its exact values, or a cover for the book's series and volume and when you finished it and
+    how long you read it that year.
   </p>
   <div class="docs-shot">
     <ThemedShot client:load name="yearbook-books" alt="The books page: 64 books read to the end, the words read, books finished per month, and a tilted wall of the covers of every book read to the end" />
@@ -135,7 +137,7 @@ import { withBase } from '../../lib/path'
     <a href={withBase("/docs/sync-clients")}>KOSync apps</a> send positions but no reading time.
     Their positions still help tell whether a book was read to the end. A Goodreads or
     StoryGraph import brings read marks and ratings, no reading time. Ratings appear on the
-    favourites page.
+    favourites page and the one-star page.
   </p>
   <p>
     Books are named only when you can see them in the library. Your totals count all of your
@@ -241,6 +243,16 @@ import { withBase } from '../../lib/path'
     Your total time as full days plus hours, and as a share of the year: of the days so far
     while the year runs, of the whole year once it is over. Also your biggest day, your running
     streak (counted across years, as on Stats) and the longest streak inside the year.
+  </p>
+
+  <h3>One star</h3>
+  <p>
+    When you gave a book one star (or half a star) that year, a page after the favourites shows
+    it, with one dry line from your reading: whether you read it to the end anyway, or how long
+    you gave it before you stopped. With several, the one you spent the most time on leads and
+    up to five more sit small beneath it. It uses the same rule as the favourites: the rating was
+    given in that year. Two stars never count. A book of a series you keep private never appears
+    here, and when only private books got one star, there is no page.
   </p>
 
   <h2>A lighter year</h2>

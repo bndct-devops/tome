@@ -189,6 +189,15 @@
 /* favourites */
 .yb-page .favs{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4em;max-width:34em;margin:0 auto;width:100%}
 .yb-page .favs .cv{width:100%}
+/* one star */
+.yb-page .onestar{display:flex;flex-direction:column;align-items:center;gap:2.4em}
+.yb-page .onestar .lead-cv{width:20em}
+.yb-page .onestar .also{display:flex;gap:1em;align-items:center;justify-content:center;flex-wrap:nowrap}
+.yb-page .onestar .also .cv{width:5.4em}
+.yb-page .onestar .also .cv.blank{font-size:.55em;width:9.8em}
+.yb-page .onestar .more{font:500 1.2em Onest;color:rgba(255,255,255,.6);margin-left:.4em}
+.yb-page .onestar-line{display:flex;gap:.45em;align-items:baseline}
+.yb-page .onestar-line .star{width:.9em;height:.9em;flex:none;translate:0 .1em;color:oklch(0.86 0.12 var(--hue));fill:currentColor}
 /* pace */
 .yb-page .pacebars{display:flex;gap:.7em;align-items:flex-end;height:17em}
 .yb-page .pacebars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.5em;height:100%}
@@ -259,6 +268,7 @@
   .yb-page[data-id=pace] .facts{display:none}
   .yb-page .heatm{font-size:1.3em}
   .yb-page .favs{max-width:31em}
+  .yb-page .onestar{gap:1.8em}.yb-page .onestar .lead-cv{width:21em}.yb-page .onestar .also .cv{width:6em}.yb-page .onestar .more{font-size:1.5em}
   .yb-page .card{grid-template-columns:minmax(0,1fr);gap:2em;padding:2.6em}.yb-page .card h2{font-size:4.2em}.yb-page .card .arch{font-size:1.6em}.yb-page .card ol{font-size:1.45em}
   .yb-page .quad b{font-size:4.6em}.yb-page .quad span{font-size:1.45em}.yb-page .card .strip .cv{width:6.2em;margin-right:-1.9em}.yb-page .card footer{font-size:1.35em}
   .yb-page .proj{height:26em}
@@ -319,11 +329,11 @@
 @container (max-aspect-ratio: 1/1){.yb-stage:not(.export) .yb-page .fan{font-size:min(1em,1.85cqw)}}
 
 /* mouse extras and entrances (never in a still render, never under reduced motion) */
-.yb-page .fan,.yb-page .favs,.yb-page .shelf,.yb-page .dcard .top,.yb-page .binge .strip,.yb-page .card .strip,.yb-page .era,.yb-page .tiltbox{perspective:900px}
+.yb-page .fan,.yb-page .favs,.yb-page .shelf,.yb-page .dcard .top,.yb-page .binge .strip,.yb-page .card .strip,.yb-page .era,.yb-page .tiltbox,.yb-page .onestar .also{perspective:900px}
 .yb-stage .cv{transition:rotate .18s ease-out,scale .18s ease-out,translate .18s ease-out,filter .18s}
 .yb-stage .cv.hot{filter:brightness(1.1) saturate(1.08);z-index:5;position:relative}
 .yb-page .fan .cv.hot{z-index:6;position:absolute}
-.yb-stage.tilt .binge .strip .cv:hover,.yb-stage.tilt .card .strip .cv:hover{translate:0 -.7em;z-index:5;position:relative}
+.yb-stage.tilt .binge .strip .cv:hover,.yb-stage.tilt .card .strip .cv:hover,.yb-stage.tilt .onestar .also .cv:hover{translate:0 -.7em;z-index:5;position:relative}
 .yb-stage.tilt .wall .cv:hover{scale:1.14;z-index:5;position:relative;filter:brightness(1.12)}
 .yb-page .tiles i{animation:yb-pop .45s cubic-bezier(.2,.9,.3,1.3) both;animation-delay:calc(var(--n)*22ms + 350ms)}
 @keyframes yb-pop{from{opacity:0;scale:.4}to{opacity:1;scale:1}}

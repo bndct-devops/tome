@@ -38,7 +38,11 @@ export function useMouseExtras(stage: RefObject<HTMLElement | null>, tip: RefObj
     const el = stage.current
     const tp = tip.current
     if (!el || !tp || !enabled) return
-    const hideTip = () => tp.classList.remove('on')
+    // Leaving a labelled thing hides the label after a moment, so crossing the
+    // gap between two covers on the wall does not blink it off and on.
+    let hideTimer = 0
+    const hideTip = () => { clearTimeout(hideTimer); hideTimer = 0; tp.classList.remove('on') }
+    const hideSoon = () => { if (!hideTimer && tp.classList.contains('on')) hideTimer = window.setTimeout(() => { hideTimer = 0; tp.classList.remove('on') }, 140) }
     // On the document, so a React handler (the projection scrub) has updated its
     // element's tooltip before it is read here.
     function move(e: MouseEvent) {
@@ -46,14 +50,22 @@ export function useMouseExtras(stage: RefObject<HTMLElement | null>, tip: RefObj
       if (!target || !el!.contains(target)) { leave(); return }
       // hover details
       const t = target?.closest?.('[data-tip]') as HTMLElement | SVGElement | null
-      if (!t || !tp) { hideTip() } else {
-        const [a, b] = (t.dataset.tip ?? '').split('|')
-        tp.replaceChildren(document.createTextNode(a))
-        if (b) { const s = document.createElement('small'); s.textContent = b; tp.appendChild(s) }
+      if (!t || !tp) { hideSoon() } else {
+        clearTimeout(hideTimer); hideTimer = 0
+        // "title|detail|detail": the first line, then each further line small.
+        const text = t.dataset.tip ?? ''
+        if (tp.dataset.text !== text) {
+          const [a, ...rest] = text.split('|')
+          tp.replaceChildren(document.createTextNode(a))
+          for (const line of rest) { if (!line) continue; const s = document.createElement('small'); s.textContent = line; tp.appendChild(s) }
+          tp.dataset.text = text
+        }
         tp.classList.add('on')
         const w = tp.offsetWidth, h = tp.offsetHeight
         tp.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, e.clientX - w / 2))}px`
-        tp.style.top = `${Math.max(8, e.clientY - h - 14)}px`
+        // Above the pointer; below it when there is no room above, so the label never lies over the pointer.
+        const above = e.clientY - h - 14
+        tp.style.top = `${above >= 8 ? above : Math.min(window.innerHeight - h - 8, e.clientY + 24)}px`
       }
       if (!tilt) return
       // covers lean toward the pointer

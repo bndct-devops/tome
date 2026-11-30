@@ -13,7 +13,8 @@ import { StoryMotionContext } from './motion'
 import { CoverContext, pageUrls, type CoverEnv, type Stage } from './covers'
 import { useFinePointer, useMouseExtras, useReducedMotion } from './useMouseExtras'
 import { BingePage, BooksPage, ComebackPage, ErasPage, GanttPage, GapsPage, OpenPage } from './StoryPagesA'
-import { CardPage, DaysPage, FastPage, FavsPage, NightPage, PacePage, ProjPage } from './StoryPagesB'
+import { CardPage, DaysPage, FastPage, FavsPage, NightPage, OneStarPage, PacePage, ProjPage } from './StoryPagesB'
+import { WheelPager, inScroller } from './wheelPager'
 import './yearbook.css'
 
 /** Where the last page's thank-you line points. */
@@ -22,7 +23,7 @@ export const YEARBOOK_DISCUSSIONS_URL = 'https://github.com/bndct-devops/tome/di
 const PAGE_COMPONENTS: Record<PageId, (p: { m: Model }) => ReactNode> = {
   open: OpenPage, books: BooksPage, eras: ErasPage, gantt: GanttPage, gaps: GapsPage, binge: BingePage,
   comeback: ComebackPage, night: NightPage, pace: PacePage, fast: FastPage, days: DaysPage, proj: ProjPage,
-  favs: FavsPage, card: CardPage,
+  favs: FavsPage, onestar: OneStarPage, card: CardPage,
 }
 
 function Page({ m, spec }: { m: Model; spec: PageSpec }) {
@@ -124,7 +125,7 @@ export interface YearbookStoryProps {
 
 /** Every page kind in story order, so a page that disappears (a series made
  *  private) gives way to the next one that is still there. */
-const PAGE_ORDER: PageId[] = ['open', 'books', 'eras', 'gantt', 'gaps', 'binge', 'comeback', 'night', 'pace', 'fast', 'days', 'proj', 'favs', 'card']
+const PAGE_ORDER: PageId[] = ['open', 'books', 'eras', 'gantt', 'gaps', 'binge', 'comeback', 'night', 'pace', 'fast', 'days', 'proj', 'favs', 'onestar', 'card']
 
 function indexFor(pages: PageSpec[], id: PageId | null, fallback: number): number {
   if (!pages.length) return 0
@@ -202,6 +203,33 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [step, onClose, paused, shown])
+
+  // Scrolling turns pages: a wheel or trackpad gesture over the story is one
+  // page down or up (wheelPager.ts). Never with Ctrl or Cmd held (pinch zoom),
+  // never while paused (the save panel or the loading screen is up), never in
+  // something that scrolls on its own, never sideways (the browser's back
+  // swipe). A listener of its own, since React's wheel handler cannot cancel.
+  // (The step goes through a ref: re-adding the listener on every page would
+  // start a new gesture in the middle of a flick's momentum.)
+  const wheel = useRef(new WheelPager())
+  const stepRef = useRef(step)
+  useEffect(() => { stepRef.current = step }, [step])
+  useEffect(() => {
+    const el = stage.current
+    const pager = wheel.current
+    pager.reset()
+    if (!el || paused || !shown) return
+    function onWheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || e.defaultPrevented) return
+      if (inScroller(e.target, el!)) return
+      const r = pager.feed({ dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, t: performance.now() })
+      if (!r.own) return
+      e.preventDefault()
+      if (r.step) stepRef.current(r.step)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [paused, shown])
 
   // A hover detail belongs to the page it was shown on: paging by click or key
   // leaves the pointer still, so without this it stays over the next page.

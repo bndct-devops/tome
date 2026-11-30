@@ -1,16 +1,16 @@
-// Story pages, second half: night, pace, fast, days, proj, favs, card.
+// Story pages, second half: night, pace, fast, days, proj, favs, onestar, card.
 import type { CSSProperties, ReactNode } from 'react'
 import { Trans, Plural } from '@lingui/react/macro'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, Star } from 'lucide-react'
 import type { Model } from './model'
-import { cardStrip, favourites, COMEBACK_MIN_DAYS } from './model'
-import type { YbSpan } from './types'
+import { cardStrip, favourites, oneStar, COMEBACK_MIN_DAYS } from './model'
+import type { YbOneStar, YbSpan } from './types'
 import { Cover } from './Cover'
-import { FAVS_SHOWN } from './covers'
+import { FAVS_SHOWN, ONESTAR_SHOWN } from './covers'
 import { Count } from './Count'
 import { Clock, DaySquares, Heat, PaceBars, Projection } from './charts'
 import {
-  bookName, clock, compact, dateLong, dateWeekday, dateYear, hm, hours, num, pct,
+  bookName, clock, compact, dateLong, dateWeekday, dateYear, hm, hours, num, pct, secsPhrase,
 } from './format'
 
 const i = (n: number) => ({ '--i': n }) as CSSProperties
@@ -232,6 +232,52 @@ export function FavsPage({ m }: { m: Model }) {
       </div>
       <div className="vis in" style={i(3)}>
         <div className="favs">{ids.map(id => <Cover key={id} m={m} id={id} slot="big" />)}</div>
+      </div>
+    </>
+  )
+}
+
+/** The one dry line under a one-star book, from what Tome knows of the reading. */
+function OneStarLine({ o }: { o: YbOneStar }) {
+  const time = secsPhrase(o.seconds)
+  if (o.seconds < 60) return <Trans>One star, and nothing more to say.</Trans>
+  if (o.finished) return <Trans>One star. You read all {time} of it anyway.</Trans>
+  if (o.marked) return <Trans>One star, after {time} of reading.</Trans>
+  return <Trans>One star. You stopped after {time}.</Trans>
+}
+
+export function OneStarPage({ m }: { m: Model }) {
+  const ones = oneStar(m.d)
+  const lead = ones[0]
+  const rest = ones.slice(1, ONESTAR_SHOWN)
+  const total = Math.max(m.d.one_star?.count ?? ones.length, ones.length)
+  const more = total - 1 - rest.length
+  const otherCount = total - 1
+  return (
+    <>
+      <div className="txt">
+        <div className="kicker in"><Trans>Not for you</Trans></div>
+        <div className="unit head in" style={i(1)}>{bookName(m.book(lead.book))}</div>
+        <div className="lead onestar-line in" style={i(2)}>
+          <Star className="star" aria-hidden />
+          <span><OneStarLine o={lead} /></span>
+        </div>
+        {otherCount > 0 && (
+          <div className="sub in" style={i(3)}>
+            <Plural value={otherCount} one="One more book got one star from you this year." other="# more books got one star from you this year." />
+          </div>
+        )}
+      </div>
+      <div className="vis in" style={i(3)}>
+        <div className="onestar">
+          <div className="tiltbox lead-cv"><Cover m={m} id={lead.book} slot="big" style={{ width: '100%' }} /></div>
+          {rest.length > 0 && (
+            <div className="also">
+              {rest.map(o => <Cover key={o.book} m={m} id={o.book} slot="strip" />)}
+              {more > 0 && <span className="more"><Trans>and {more} more</Trans></span>}
+            </div>
+          )}
+        </div>
       </div>
     </>
   )

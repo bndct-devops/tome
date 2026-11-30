@@ -2,7 +2,7 @@
 // condition; some have a stand-in for a lighter year), each page's accent hue
 // and backdrop cover, and the few figures more than one page uses. Pure: the
 // same payload always gives the same pages, so a stored payload renders alike.
-import type { BookId, PageId, YbBinge, YbEra, YbFinishedRow, YbGap, YbBook, YearbookData } from './types'
+import type { BookId, PageId, YbBinge, YbEra, YbFinishedRow, YbGap, YbBook, YbOneStar, YearbookData } from './types'
 import { hueOf } from './format'
 
 export interface PageSpec {
@@ -123,6 +123,7 @@ export function buildModel(d: YearbookData): Model {
   const sp = d.spans
   const r = d.ratings
   const favIds = favourites(d)
+  const ones = oneStar(d)
 
   const pages: PageSpec[] = []
   const push = (id: PageId, when: boolean, hueV: number, bg: BookId | null, cls: 'split' | 'full' = 'split') => {
@@ -145,6 +146,7 @@ export function buildModel(d: YearbookData): Model {
   push('days', reading && daysCounted > 0, 38, d.best_day?.books[0]?.book ?? null)
   push('proj', reading && d.range.is_current && !!d.projection, 150, lastFrv)
   push('favs', !!r && favIds.length >= FAVS_MIN, hue(favIds[favIds.length - 1]), firstCover(favIds))
+  push('onestar', ones.length > 0, hue(ones[0]?.book, 20), firstCover(ones.map(o => o.book)))
   push('card', hasAny, topHue, firstCover(cardStrip({ mainEras, frv } as Model)), 'full')
 
   return {
@@ -159,6 +161,12 @@ export function favourites(d: YearbookData): BookId[] {
   if (!r) return []
   const ids = r.five_star.length >= FAVS_MIN ? r.five_star : r.top.map(x => x.book)
   return ids.filter(id => d.books[String(id)])
+}
+
+/** The books of the one-star page, most reading time first (the server's order):
+ *  the first is the big one. Only books the payload names. */
+export function oneStar(d: YearbookData): YbOneStar[] {
+  return (d.one_star?.books ?? []).filter(o => d.books[String(o.book)])
 }
 
 /** The cover strip of the closing card: the series' faces, then the last books read. */

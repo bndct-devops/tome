@@ -841,3 +841,124 @@ def test_private_choices_are_ordered_by_reading_time_in_the_year(client: TestCli
     _session(db, user.id, m.id, datetime(Y - 1, 6, 1, 20), secs=9 * 3600)  # another year: not counted
     r = client.get(f"/api/stats/yearbook/private?year={Y}")
     assert r.json()["choices"] == ["Zinc Harbour", "Amber Coast", "Moss Lantern"]
+
+
+# ── Per-book facts for the hover label ────────────────────────────────────────
+
+def test_book_entries_carry_the_years_facts(client: TestClient, make_book, admin_user, db: Session):
+    """Each book entry says when it was read to the end in the year and how
+    long it was read in the year; nothing it cannot back up, never a description."""
+    user, _ = admin_user
+    done = _book(make_book, "Copper Lanterns", words=60_000, series="Lantern Road", idx=2, cover="c.jpg")
+    half = _book(make_book, "Unfinished Weather", words=200_000, cover="u.jpg")
+    _read_evenings(db, user.id, done.id, datetime(Y, 3, 10, 20, 0), 4)      # to the end, last sitting 13 March
+    _session(db, user.id, half.id, datetime(Y, 5, 2, 20, 0), secs=2700, p0=0.1, p1=0.3)
+
+    data = _get(client)
+    d, h = data["books"][str(done.id)], data["books"][str(half.id)]
+    assert (d["finished_on"], d["seconds"]) == ("2025-03-13", 4 * 3600)
+    assert (d["series"], d["index"]) == ("Lantern Road", 2)
+    assert (h["finished_on"], h["seconds"]) == (None, 2700)
+    for entry in data["books"].values():
+        assert set(entry) == {"title", "author", "series", "index", "words", "cover", "color",
+                              "finished_on", "seconds"}
+
+
+def test_a_book_without_reading_in_the_year_has_no_seconds(client: TestClient, make_book, admin_user,
+                                                          db: Session):
+    """Rated this year but read last year: named (favourites), with no hours
+    and no finish date for this year."""
+    user, _ = admin_user
+    old = _book(make_book, "Last Winter's Atlas", words=60_000)
+    _read_evenings(db, user.id, old.id, datetime(Y - 1, 11, 3, 20, 0), 4)
+    now = _book(make_book, "This Spring", words=60_000)
+    _read_evenings(db, user.id, now.id, datetime(Y, 4, 3, 20, 0), 4)
+    _status(db, user.id, old.id, status="read", rating=5, rated_at=datetime(Y, 2, 1, 9, 0))
+
+    entry = _get(client)["books"][str(old.id)]
+    assert (entry["finished_on"], entry["seconds"]) == (None, None)
+
+
+# ── The one-star page ─────────────────────────────────────────────────────────
+
+def test_one_star_books_of_the_year(client: TestClient, make_book, admin_user, db: Session):
+    """Rated one star or lower in the year, most reading time first; two and
+    one and a half stars never; a rating from another year never."""
+    user, _ = admin_user
+    rated = datetime(Y, 6, 1, 9, 0)
+    long_read = _book(make_book, "The Long Grey Corridor", words=150_000, cover="g.jpg")
+    _read_evenings(db, user.id, long_read.id, datetime(Y, 3, 3, 20, 0), 8, secs=5400)  # 12 h, to the end
+    _status(db, user.id, long_read.id, status="read", rating=1.0, rated_at=rated)
+    dropped = _book(make_book, "Abandoned Harbour", words=90_000)
+    _session(db, user.id, dropped.id, datetime(Y, 4, 2, 20, 0), secs=3 * 3600, p0=0.0, p1=0.3)
+    _status(db, user.id, dropped.id, status="reading", rating=0.5, rated_at=rated + timedelta(days=1))
+    unread = _book(make_book, "Never Opened")
+    _status(db, user.id, unread.id, status="unread", rating=1.0, rated_at=rated + timedelta(days=2))
+    for title, stars, when in (("Two Stars Exactly", 2.0, rated), ("Almost Two", 1.5, rated),
+                               ("One Star Last Year", 1.0, datetime(Y - 1, 12, 30, 9, 0))):
+        b = _book(make_book, title)
+        _session(db, user.id, b.id, datetime(Y, 5, 5, 20, 0), secs=20 * 3600, p0=0.0, p1=0.4)
+        _status(db, user.id, b.id, status="reading", rating=stars, rated_at=when)
+
+    one = _get(client)["one_star"]
+    assert one == {"count": 3, "books": [
+        {"book": long_read.id, "rating": 1.0, "seconds": 8 * 5400, "finished": True, "marked": True},
+        {"book": dropped.id, "rating": 0.5, "seconds": 3 * 3600, "finished": False, "marked": False},
+        {"book": unread.id, "rating": 1.0, "seconds": 0, "finished": False, "marked": False},
+    ]}
+
+
+def test_two_stars_make_no_one_star_page(client: TestClient, make_book, admin_user, db: Session):
+    user, _ = admin_user
+    b = _book(make_book, "Merely Disappointing")
+    _session(db, user.id, b.id, datetime(Y, 5, 5, 20, 0), secs=3600)
+    _status(db, user.id, b.id, status="reading", rating=2.0, rated_at=datetime(Y, 5, 6, 9, 0))
+    data = _get(client)
+    assert data["one_star"] is None
+    assert data["ratings"]["count"] == 1
+
+
+def test_one_star_list_is_capped(client: TestClient, make_book, admin_user, db: Session):
+    user, _ = admin_user
+    for i in range(8):
+        b = _book(make_book, f"Grey Pamphlet {i}")
+        _session(db, user.id, b.id, datetime(Y, 2, 1 + i, 20, 0), secs=600 * (i + 1))
+        _status(db, user.id, b.id, status="reading", rating=1.0, rated_at=datetime(Y, 3, 1, 9, 0))
+    one = _get(client)["one_star"]
+    assert one["count"] == 8 and len(one["books"]) == yb.ONE_STAR_SHOWN
+    assert [x["seconds"] for x in one["books"]] == [600 * k for k in range(8, 2, -1)]
+
+
+def test_a_private_one_star_book_never_shows(client: TestClient, make_book, admin_user, db: Session):
+    """Only private one-star books: no page. A private one beside a visible
+    one: only the visible one, and the count leaves the private one out."""
+    user, _ = admin_user
+    secret = _book(make_book, "Whisper Volume 9", series=SECRET, idx=9, cover="secret9.jpg")
+    _session(db, user.id, secret.id, datetime(Y, 2, 1, 20, 0), secs=9 * 3600, p0=0.0, p1=0.5)
+    _status(db, user.id, secret.id, status="reading", rating=1.0, rated_at=datetime(Y, 2, 2, 9, 0))
+
+    assert _get(client)["one_star"]["books"][0]["book"] == secret.id
+    red = _get(client, private=[SECRET])
+    assert red["one_star"] is None
+    assert _leaks(red, {SECRET}, {secret.title}, {secret.id}, {secret.cover_path}) == []
+
+    plain = _book(make_book, "Visible Dud")
+    _session(db, user.id, plain.id, datetime(Y, 3, 1, 20, 0), secs=600)
+    _status(db, user.id, plain.id, status="reading", rating=1.0, rated_at=datetime(Y, 3, 2, 9, 0))
+    red = _get(client, private=[SECRET])
+    assert red["one_star"] == {"count": 1, "books": [
+        {"book": plain.id, "rating": 1.0, "seconds": 600, "finished": False, "marked": False}]}
+    assert _leaks(red, {SECRET}, {secret.title}, {secret.id}, {secret.cover_path}) == []
+    assert red["ratings"]["count"] == 2  # still counted where it is a number
+
+
+def test_a_read_mark_alone_is_not_read_to_the_end(client: TestClient, make_book, admin_user, db: Session):
+    """Marked read with little reading: marked, not finished (the page then
+    never says "you read all of it")."""
+    user, _ = admin_user
+    b = _book(make_book, "Paper Copy Mostly")
+    _session(db, user.id, b.id, datetime(Y, 3, 1, 20, 0), secs=1200, p0=0.0, p1=0.1)
+    _status(db, user.id, b.id, status="read", finished_at=datetime(Y, 3, 9, 9, 0), rating=1.0,
+            rated_at=datetime(Y, 3, 9, 9, 0))
+    assert _get(client)["one_star"]["books"] == [
+        {"book": b.id, "rating": 1.0, "seconds": 1200, "finished": False, "marked": True}]

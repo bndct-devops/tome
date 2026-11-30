@@ -110,6 +110,26 @@ export function bookName(b: YbBook | undefined | null): string {
   return `${b.title} ${idx(b.index)}`
 }
 
+/** The hover label of a book's cover, as `data-tip` lines ("a|b|c"): the
+ *  title; the series and volume when it has a series; one line of what the
+ *  year holds for it (finished on, reading time), left out when it holds
+ *  neither. Never a description. */
+export function coverTip(b: YbBook | undefined | null): string {
+  if (!b) return ''
+  const clean = (s: string) => s.replace(/\|/g, '/')
+  const lines = [clean(b.title)]
+  if (b.series) {
+    const series = clean(b.series)
+    const volume = b.index != null ? idx(b.index) : ''
+    lines.push(volume ? t({ message: `${series}, volume ${volume}`, comment: 'Hover label on a cover: series and volume number' }) : series)
+  }
+  const facts: string[] = []
+  if (b.finished_on) { const date = dateLong(b.finished_on); facts.push(t({ message: `Finished ${date}`, comment: 'Hover label on a cover: the day it was read to the end this year' })) }
+  if (b.seconds && b.seconds > 0) facts.push(secsPhrase(b.seconds))
+  if (facts.length) lines.push(facts.join(' \u00b7 '))
+  return lines.join('|')
+}
+
 /** The hue (OKLCH degrees) of a cover colour, for the page accents. */
 export function hueOf(hex: string | null | undefined, fallback = 20): number {
   if (!hex) return fallback

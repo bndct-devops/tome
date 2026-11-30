@@ -1942,6 +1942,10 @@ msgstr "{ok} of {total} approved"
 msgid "{ok} uploaded"
 msgstr "{ok} uploaded"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
+msgstr "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
+
 #: src/pages/AdminPage.tsx
 msgid "{othersCount, plural, one {Delete # other} other {Delete # others}}"
 msgstr "{othersCount, plural, one {Delete # other} other {Delete # others}}"
@@ -2208,6 +2212,11 @@ msgstr "{sa}-star books took a median of {da}."
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "{series} {fromVolume} to {toVolume}"
 msgstr "{series} {fromVolume} to {toVolume}"
+
+#. Hover label on a cover: series and volume number
+#: src/components/yearbook/format.ts
+msgid "{series}, volume {volume}"
+msgstr "{series}, volume {volume}"
 
 #. A short detour in the eras page: series name and the date it started
 #: src/components/yearbook/StoryPagesA.tsx
@@ -3433,6 +3442,10 @@ msgstr "An equal goal exists now, so this one cannot come back."
 #: src/components/CrossPointImport.tsx
 msgid "an unknown time"
 msgstr "an unknown time"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "and {more} more"
+msgstr "and {more} more"
 
 #: src/components/stats/library/Languages.tsx
 msgid "And {more}: {list}."
@@ -6538,6 +6551,11 @@ msgstr "Finished {a} and went straight into {b}."
 msgid "Finished {a}."
 msgstr "Finished {a}."
 
+#. Hover label on a cover: the day it was read to the end this year
+#: src/components/yearbook/format.ts
+msgid "Finished {date}"
+msgstr "Finished {date}"
+
 #: src/components/stats/overview/Overview.tsx
 msgid "Finished {finishedOn}"
 msgstr "Finished {finishedOn}"
@@ -9293,6 +9311,10 @@ msgstr "not estimated yet"
 msgid "Not estimated yet: {list}."
 msgstr "Not estimated yet: {list}."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Not for you"
+msgstr "Not for you"
+
 #: src/pages/SharePage.tsx
 msgid "Not found"
 msgstr "Not found"
@@ -9685,6 +9707,26 @@ msgstr "One moment"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "One series front and center, you pick which"
 msgstr "One series front and center, you pick which"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "One star"
+msgstr "One star"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, after {time} of reading."
+msgstr "One star, after {time} of reading."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, and nothing more to say."
+msgstr "One star, and nothing more to say."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You read all {time} of it anyway."
+msgstr "One star. You read all {time} of it anyway."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You stopped after {time}."
+msgstr "One star. You stopped after {time}."
 
 #: src/pages/DashboardPage.tsx
 #: src/pages/SharePage.tsx

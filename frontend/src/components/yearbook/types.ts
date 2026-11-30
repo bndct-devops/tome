@@ -12,7 +12,15 @@ export interface YbBook {
   words: number | null
   cover: string | null
   color: string | null
+  /** The reading day it was read to the end in the year, else null (absent in links made before it existed). */
+  finished_on?: string | null
+  /** Its reading time in the year, null when none was recorded (absent in older links). */
+  seconds?: number | null
 }
+
+/** A book rated one star or lower in the year. `seconds` is all its reading time;
+ *  `finished`: the reading reached the end; `marked`: marked read. */
+export interface YbOneStar { book: BookId; rating: number; seconds: number; finished: boolean; marked: boolean }
 
 export interface YbBookSeconds { book: BookId; seconds: number }
 
@@ -153,6 +161,8 @@ export interface YearbookData {
   comeback: { days: number; from: string; to: string; book: BookId | null; seconds_since: number } | null
   projection: { rate_seconds_per_day: number; days_left: number; last_day: string; total_seconds: number } | null
   ratings: { count: number; average: number; five_star_count: number; five_star: BookId[]; top: { book: BookId; rating: number }[] } | null
+  /** Absent in links made before the one-star page existed. */
+  one_star?: { count: number; books: YbOneStar[] } | null
   top_books: YbBookSeconds[] | null
   top_series: { name: string; seconds: number; volumes: number; finished: number; books: BookId[] }[] | null
   dna: { archetype: string; summary: string } | null
@@ -161,4 +171,4 @@ export interface YearbookData {
 
 export type PageId =
   | 'open' | 'books' | 'eras' | 'gantt' | 'gaps' | 'binge' | 'comeback'
-  | 'night' | 'pace' | 'fast' | 'days' | 'proj' | 'favs' | 'card'
+  | 'night' | 'pace' | 'fast' | 'days' | 'proj' | 'favs' | 'onestar' | 'card'

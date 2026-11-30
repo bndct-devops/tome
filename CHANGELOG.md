@@ -11,7 +11,10 @@ All notable changes to Tome are documented here. Format loosely follows
   through: hours and days, the books read to the end, the series that ran
   through the year, how quickly you moved on to the next volume, your biggest
   binge, your latest night, your pace in words a minute, your days with a
-  book, favourites, and a summary card. It is seasonal: open from 1 December
+  book, favourites, the books you gave one star, and a summary card. A mouse
+  wheel or trackpad scroll turns one page at a time, and hovering a cover
+  shows the book's series and volume, when you finished it and how long you
+  read it that year. It is seasonal: open from 1 December
   to 31 January and for two weeks after the update, and not reachable the
   rest of the year (the pages, Keep private and making or refreshing a share
   link are refused, and opening it shows when it comes back). Share links

@@ -483,3 +483,51 @@ def test_private_series_rows_stay_out_of_share_storage(client: TestClient, db: S
     assert db.query(YearbookPrivateSeries).count() == 0
     stored = json.loads(db.query(ShareLink).one().payload_json)
     assert stored["year"] == Y
+
+
+def test_one_star_and_book_facts_go_through_the_whitelist(client: TestClient, db: Session, admin_user,
+                                                         make_book):
+    """The one-star block and the per-book facts of the hover label are in the
+    public copy, exactly as the whitelist names them; a private one-star book
+    is in neither."""
+    from backend.api.share import _YEARBOOK_SPEC
+    from backend.models.user_book_status import UserBookStatus
+
+    user, _ = admin_user
+    b = _a_year(make_book, db, user.id, title="Grey Corridor 1", series="Grey Corridor")
+    db.add(UserBookStatus(user_id=user.id, book_id=b.id, status="read", rating=1.0,
+                          rated_at=datetime(Y, 3, 20, 9, 0), updated_at=datetime(Y, 3, 20, 9, 0)))
+    secret = _book(make_book, "Whisper Volume 7", series=SECRET, idx=7, cover="secret7.jpg")
+    _session(db, user.id, secret.id, datetime(Y, 5, 1, 20, 0), secs=7200, p0=0.0, p1=0.4)
+    db.add(UserBookStatus(user_id=user.id, book_id=secret.id, status="reading", rating=0.5,
+                          rated_at=datetime(Y, 5, 2, 9, 0), updated_at=datetime(Y, 5, 2, 9, 0)))
+    db.flush()
+
+    live = client.get(f"/api/stats/yearbook?year={Y}&private={SECRET}").json()
+    token = client.post(URL, json={"private": [SECRET]}).json()["token"]
+    pub = _public(client, token).json()["yearbook"]
+    assert pub["one_star"] == live["one_star"] == {"count": 1, "books": [
+        {"book": b.id, "rating": 1.0, "seconds": 4 * 3600, "finished": True, "marked": True}]}
+    assert set(pub["one_star"]) == set(_YEARBOOK_SPEC["one_star"])
+    assert set(pub["one_star"]["books"][0]) == set(_YEARBOOK_SPEC["one_star"]["books"][0])
+    entry = pub["books"][str(b.id)]
+    assert set(entry) == set(_YEARBOOK_SPEC["books"].item)
+    assert (entry["finished_on"], entry["seconds"]) == ("2025-03-06", 4 * 3600)
+    assert "description" not in entry
+    assert str(secret.id) not in pub["books"]
+    assert _leaks(pub, {SECRET}, {secret.title}, {secret.id}, {secret.cover_path}) == []
+
+
+def test_whitelist_keeps_only_the_named_one_star_and_fact_fields():
+    from backend.api.share import _YEARBOOK_SPEC, _whitelist
+
+    got = _whitelist({
+        "one_star": {"count": 1, "owner": "x", "books": [{"book": 3, "rating": 1.0, "seconds": 60,
+                                                           "finished": False, "marked": True,
+                                                           "review": "awful"}]},
+        "books": {"3": {"title": "A", "finished_on": "2025-02-01", "seconds": 60,
+                        "description": "a long synopsis", "review": "awful"}},
+    }, _YEARBOOK_SPEC)
+    assert got == {"one_star": {"count": 1, "books": [{"book": 3, "rating": 1.0, "seconds": 60,
+                                                       "finished": False, "marked": True}]},
+                   "books": {"3": {"title": "A", "finished_on": "2025-02-01", "seconds": 60}}}

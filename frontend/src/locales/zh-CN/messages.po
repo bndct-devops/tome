@@ -1942,6 +1942,10 @@ msgstr ""
 msgid "{ok} uploaded"
 msgstr ""
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
+msgstr ""
+
 #: src/pages/AdminPage.tsx
 msgid "{othersCount, plural, one {Delete # other} other {Delete # others}}"
 msgstr ""
@@ -2207,6 +2211,11 @@ msgstr ""
 #: src/components/yearbook/charts.tsx
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "{series} {fromVolume} to {toVolume}"
+msgstr ""
+
+#. Hover label on a cover: series and volume number
+#: src/components/yearbook/format.ts
+msgid "{series}, volume {volume}"
 msgstr ""
 
 #. A short detour in the eras page: series name and the date it started
@@ -3432,6 +3441,10 @@ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "an unknown time"
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "and {more} more"
 msgstr ""
 
 #: src/components/stats/library/Languages.tsx
@@ -6538,6 +6551,11 @@ msgstr ""
 msgid "Finished {a}."
 msgstr ""
 
+#. Hover label on a cover: the day it was read to the end this year
+#: src/components/yearbook/format.ts
+msgid "Finished {date}"
+msgstr ""
+
 #: src/components/stats/overview/Overview.tsx
 msgid "Finished {finishedOn}"
 msgstr ""
@@ -9293,6 +9311,10 @@ msgstr ""
 msgid "Not estimated yet: {list}."
 msgstr ""
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Not for you"
+msgstr ""
+
 #: src/pages/SharePage.tsx
 msgid "Not found"
 msgstr ""
@@ -9684,6 +9706,26 @@ msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "One series front and center, you pick which"
+msgstr ""
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "One star"
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, after {time} of reading."
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, and nothing more to say."
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You read all {time} of it anyway."
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You stopped after {time}."
 msgstr ""
 
 #: src/pages/DashboardPage.tsx

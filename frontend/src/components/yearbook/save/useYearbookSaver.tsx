@@ -41,6 +41,7 @@ export const PAGE_NAMES: Record<PageId, MessageDescriptor> = {
   days: msg`Days with a book`,
   proj: msg`End of the year`,
   favs: msg`Favourites`,
+  onestar: msg`One star`,
   card: msg`Summary card`,
 }
 
