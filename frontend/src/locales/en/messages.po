@@ -8502,6 +8502,10 @@ msgstr "New user"
 #~ msgid "New User"
 #~ msgstr "New User"
 
+#: src/components/WhatsNewPanel.tsx
+msgid "New: Yearbook"
+msgstr "New: Yearbook"
+
 #: src/components/CrossPointImport.tsx
 msgid "newer than in Tome"
 msgstr "newer than in Tome"
@@ -9791,6 +9795,7 @@ msgid "Open Wishlist"
 msgstr "Open Wishlist"
 
 #: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
 msgid "Open Yearbook"
 msgstr "Open Yearbook"
 
@@ -13285,6 +13290,7 @@ msgid "The book type's own library is always added automatically."
 msgstr "The book type's own library is always added automatically."
 
 #: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
 msgid "The books you marked as read in {year}, as pages to click through."
 msgstr "The books you marked as read in {year}, as pages to click through."
 
@@ -14945,6 +14951,7 @@ msgstr "You've read {recent} a day over the last {recentDays} days."
 #~ msgstr "You've read on <0>{a} days a week</0> on average over the last 12 weeks."
 
 #: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
 msgid "Your {year} so far, as a Yearbook"
 msgstr "Your {year} so far, as a Yearbook"
 
@@ -15067,6 +15074,7 @@ msgid "Your reading year as pages to click through"
 msgstr "Your reading year as pages to click through"
 
 #: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
 msgid "Your reading year as pages to click through: the hours, the books and the series."
 msgstr "Your reading year as pages to click through: the hours, the books and the series."
 
@@ -15127,6 +15135,7 @@ msgid "Your year, book by book."
 msgstr "Your year, book by book."
 
 #: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
 msgid "Your Yearbook for {year} is ready"
 msgstr "Your Yearbook for {year} is ready"
 

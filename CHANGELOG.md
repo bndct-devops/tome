@@ -29,6 +29,8 @@ All notable changes to Tome are documented here. Format loosely follows
   year has at least an hour of reading or a book marked read. A closed card
   stays closed for that year on every device, and the notice is never pushed
   to ntfy, Gotify or a webhook.
+- The What's new panel after an update leads with a call-out that opens your
+  Yearbook, whenever Home would offer it too.
 - Save any Yearbook page, all of them or one combined image as PNG, wide
   (1920 by 1080) or tall (1080 by 1920), or share and copy them where the
   browser allows it (over https). Images are made in your browser and carry
