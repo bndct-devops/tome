@@ -3,8 +3,8 @@
 import type { CSSProperties } from 'react'
 import { Trans, Plural, useLingui } from '@lingui/react/macro'
 import type { Model } from './model'
-import { WALL_MIN } from './model'
 import { Cover } from './Cover'
+import { BINGE_ROWS, BINGE_STRIP, wallIds } from './covers'
 import { Count } from './Count'
 import { Eras, Gantt, Heat, MonthBars, Tiles } from './charts'
 import { compactLong, dateLong, hours, idx, list, monthLong, num, pct, secsPhrase, dateShort } from './format'
@@ -55,7 +55,7 @@ export function OpenPage({ m }: { m: Model }) {
       <div className="vis in" style={i(2)}>
         <div className="fan">
           {m.fan.map((id, k) => (
-            <Cover key={id} m={m} id={id} className={m.fan.length === 3 ? `f${k}` : m.fan.length === 2 ? `f${k === 0 ? 0 : 2}` : 'f2'} />
+            <Cover key={id} m={m} id={id} slot="big" className={m.fan.length === 3 ? `f${k}` : m.fan.length === 2 ? `f${k === 0 ? 0 : 2}` : 'f2'} />
           ))}
         </div>
       </div>
@@ -76,8 +76,7 @@ export function BooksPage({ m }: { m: Model }) {
   const top = Math.max(...months)
   const topMonth = monthLong(d.year, months.indexOf(top))
   const topMonthCount = top
-  const wall = count >= WALL_MIN && m.frv.length > 0
-  const wallIds = wall ? Array.from({ length: Math.min(90, 3 * m.frv.length) }, (_, k) => m.frv[k % m.frv.length].book) : []
+  const wall = wallIds(m)
   return (
     <>
       <div className="txt">
@@ -104,13 +103,13 @@ export function BooksPage({ m }: { m: Model }) {
           </>
         )}
       </div>
-      {wall ? (
+      {wall.length > 0 ? (
         <div className="wallbox in" style={i(2)}>
-          <div className="wall">{wallIds.map((id, k) => <Cover key={k} m={m} id={id} />)}</div>
+          <div className="wall">{wall.map((id, k) => <Cover key={k} m={m} id={id} slot="grid" />)}</div>
         </div>
       ) : (
         <div className="vis in" style={i(2)}>
-          <div className="shelf">{m.frv.map(b => <Cover key={b.book} m={m} id={b.book} />)}</div>
+          <div className="shelf">{m.frv.map(b => <Cover key={b.book} m={m} id={b.book} slot="grid" />)}</div>
         </div>
       )}
     </>
@@ -217,8 +216,6 @@ export function GapsPage({ m }: { m: Model }) {
   )
 }
 
-export const BINGE_ROWS = 6
-
 export function BingePage({ m }: { m: Model }) {
   const b = m.bbig!
   const series = b.series
@@ -243,7 +240,7 @@ export function BingePage({ m }: { m: Model }) {
           return (
             <div className="binge" key={k}>
               <b>{x.series}</b>
-              <div className="strip">{x.books.slice(0, 12).map(id => <Cover key={id} m={m} id={id} />)}</div>
+              <div className="strip">{x.books.slice(0, BINGE_STRIP).map(id => <Cover key={id} m={m} id={id} slot="strip" />)}</div>
               <span><Trans comment="A binge row: 6 volumes in 9 days, one every 1.5 (days)"><em><Plural value={volumeCount} one="# volume" other="# volumes" /></em> in <Plural value={dayCount} one="# day" other="# days" />, one every {everyDays}</Trans></span>
             </div>
           )
@@ -275,7 +272,7 @@ export function ComebackPage({ m }: { m: Model }) {
       <div className="vis in" style={i(3)}>
         {c.book != null && (
           <div style={{ display: 'flex', gap: '3em', alignItems: 'center', justifyContent: 'center' }}>
-            <div className="tiltbox" style={{ width: '17em' }}><Cover m={m} id={c.book} style={{ width: '100%' }} /></div>
+            <div className="tiltbox" style={{ width: '17em' }}><Cover m={m} id={c.book} slot="big" style={{ width: '100%' }} /></div>
           </div>
         )}
         <div style={{ marginTop: c.book != null ? '3em' : 0 }}><Heat m={m} /></div>

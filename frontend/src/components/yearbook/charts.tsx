@@ -115,7 +115,7 @@ export function Eras({ m }: { m: Model }) {
           return (
             <div key={n} className={`era${tiny ? ' tiny' : ''}`} data-tip={`${name}|${span}, ${weeks}`}
               style={css({ '--n': n, '--w': w, '--h': m.hue(e.book) })}>
-              {!e.other && e.book != null ? <Cv m={m} id={e.book} /> : <div className="nocv" />}
+              {!e.other && e.book != null ? <Cv m={m} id={e.book} slot="era" /> : <div className="nocv" />}
               <div className="bar" />
               <div className="lbl"><b>{name}</b><span>{label}</span></div>
             </div>

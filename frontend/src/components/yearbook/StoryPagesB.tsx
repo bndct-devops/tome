@@ -6,6 +6,7 @@ import type { Model } from './model'
 import { cardStrip, favourites, COMEBACK_MIN_DAYS } from './model'
 import type { YbSpan } from './types'
 import { Cover } from './Cover'
+import { FAVS_SHOWN } from './covers'
 import { Count } from './Count'
 import { Clock, DaySquares, Heat, PaceBars, Projection } from './charts'
 import {
@@ -103,7 +104,7 @@ function SpanCard({ m, s, kind }: { m: Model; s: YbSpan; kind: 'fast' | 'long' }
   return (
     <div className="dcard">
       <div className="top">
-        <Cover m={m} id={s.book} />
+        <Cover m={m} id={s.book} slot="big" />
         <div>
           <div className="lab">{kind === 'fast' ? <Trans>Devoured</Trans> : <Trans>Longest haul</Trans>}</div>
           <div className="n">{n}<small><Plural value={dayCount} one="day" other="days" /></small></div>
@@ -213,7 +214,7 @@ export function ProjPage({ m }: { m: Model }) {
 
 export function FavsPage({ m }: { m: Model }) {
   const r = m.d.ratings!
-  const ids = favourites(m.d).slice(0, 6)
+  const ids = favourites(m.d).slice(0, FAVS_SHOWN)
   const rated = r.count
   const avg = num(r.average, 1)
   const fiveStarCount = r.five_star_count
@@ -230,7 +231,7 @@ export function FavsPage({ m }: { m: Model }) {
         <div className="sub in" style={i(3)}><Trans>You rated <Plural value={rated} one="# book" other="# books" /> this year, {avg} on average.</Trans></div>
       </div>
       <div className="vis in" style={i(3)}>
-        <div className="favs">{ids.map(id => <Cover key={id} m={m} id={id} />)}</div>
+        <div className="favs">{ids.map(id => <Cover key={id} m={m} id={id} slot="big" />)}</div>
       </div>
     </>
   )
@@ -279,7 +280,7 @@ export function CardPage({ m }: { m: Model }) {
             {tt.words > 0 && <div><b>{compact(tt.words)}</b><span><Trans>words</Trans></span></div>}
             {!m.reading && d.ratings && <div><b>{num(ratedCount)}</b><span><Plural value={ratedCount} one="book rated" other="books rated" /></span></div>}
           </div>
-          {strip.length > 0 && <div className="strip">{strip.map(id => <Cover key={id} m={m} id={id} />)}</div>}
+          {strip.length > 0 && <div className="strip">{strip.map(id => <Cover key={id} m={m} id={id} slot="strip" />)}</div>}
           <footer>
             <span>{d.range.is_current ? <Trans>Through {throughDate}</Trans> : <Trans>The whole of {year}</Trans>}</span>
             <b><BookOpen aria-hidden />Tome</b>

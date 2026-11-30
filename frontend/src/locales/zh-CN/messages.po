@@ -7787,6 +7787,7 @@ msgstr ""
 msgid "Loading your reading life…"
 msgstr ""
 
+#: src/components/yearbook/YearbookStory.tsx
 #: src/pages/YearbookPage.tsx
 msgid "Loading your Yearbook"
 msgstr ""
@@ -7803,6 +7804,7 @@ msgstr ""
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/GoalWidget.tsx
 #: src/components/yearbook/save/YearbookLinkSection.tsx
+#: src/components/yearbook/YearbookStory.tsx
 #: src/pages/BinderyPage.tsx
 #: src/pages/SharePage.tsx
 msgid "Loading…"

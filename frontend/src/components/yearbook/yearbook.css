@@ -53,6 +53,17 @@
 .yb-stage .cv{display:block;border-radius:.45em;box-shadow:0 1em 2.4em rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.1);object-fit:cover;background:#222;aspect-ratio:2/3;max-width:none}
 .yb-stage .cv.blank{display:flex;align-items:flex-end;padding:.7em;overflow:hidden;background:oklch(0.42 0.06 var(--h,20));color:rgba(255,255,255,.85);font:600 1em/1.15 Onest;text-wrap:balance}
 .yb-stage .cv.blank span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:max(.6em,min(1em,var(--fs,1em)))}
+/* A cover in the story (Cover.tsx): the book's own colour until its picture has
+   loaded and decoded, then the picture fades in (at once when it came from the
+   cache). Its alt text never shows. The block is sized as the bare <img>
+   was and the picture lies over it. No overflow:hidden on the block: it
+   would let the wall's grid rows squeeze it (a scroll container has no
+   automatic minimum height). The fan keeps its absolute position
+   (.yb-page .fan .cv comes later). A still render draws a plain <img class="cv">. */
+.yb-stage .cv.ld{position:relative}
+.yb-stage .cv.ld>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;border-radius:inherit;color:transparent;opacity:0}
+.yb-stage .cv.ld.ld-fade>img{opacity:1;transition:opacity .18s ease-out}
+.yb-stage .cv.ld.ld-shown>img{opacity:1}
 
 .yb-stage .bars{position:absolute;top:1.2em;left:1.6em;right:1.6em;display:flex;gap:.4em;z-index:5;font-size:min(1cqw,1.72cqh)}
 .yb-stage .bars i{flex:1;height:.26em;min-height:2px;border-radius:9px;background:rgba(255,255,255,.2)}
@@ -337,7 +348,7 @@
 .yb-stage.still .thanks{transition:none}
 @media (prefers-reduced-motion:reduce){
   .yb-stage *{animation:none!important}
-  .yb-stage .cv,.yb-page .card,.yb-stage .thanks,.yb-stage .yb-grad{transition:none!important}
+  .yb-stage .cv,.yb-stage .cv.ld>img,.yb-page .card,.yb-stage .thanks,.yb-stage .yb-grad{transition:none!important}
 }
 
 .yb-tip{position:fixed;z-index:80;pointer-events:none;background:rgba(12,11,10,.94);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 12px;font:500 13px/1.4 Onest,system-ui,sans-serif;color:#fff;opacity:0;transition:opacity .12s;max-width:260px;box-shadow:0 10px 30px rgba(0,0,0,.5)}

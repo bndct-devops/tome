@@ -4,12 +4,13 @@
 //  - <YearbookStory>: interactive, fills its positioned parent (the window).
 //  - <YearbookFrame>: one page, still, at a fixed pixel size (saved images); the
 //    layout is in container units of the stage, so it does not depend on the window.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type TouchEvent, type MouseEvent } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { PageId, YearbookData } from './types'
 import { buildModel, type Model, type PageSpec } from './model'
 import { StoryMotionContext } from './motion'
+import { CoverContext, pageUrls, type CoverEnv, type Stage } from './covers'
 import { useFinePointer, useMouseExtras, useReducedMotion } from './useMouseExtras'
 import { BingePage, BooksPage, ComebackPage, ErasPage, GanttPage, GapsPage, OpenPage } from './StoryPagesA'
 import { CardPage, DaysPage, FastPage, FavsPage, NightPage, PacePage, ProjPage } from './StoryPagesB'
@@ -44,6 +45,63 @@ function Backdrop({ m, spec }: { m: Model; spec: PageSpec | undefined }) {
   const src = spec ? m.cover(spec.bg) : null
   if (!src) return <div className="yb-grad" />
   return <img className="yb-bg" src={src} alt="" aria-hidden draggable={false} />
+}
+
+/** How long the first page waits behind the loading spinner for its covers at most. */
+export const FIRST_PAGE_WAIT_MS = 1000
+/** Loading ahead moves on to the next page after this long even when the page before is not done. */
+const AHEAD_STEP_MS = 1000
+
+/** The Yearbook's type: Onest in the weights yearbook.css uses. Loaded while
+ *  the first page waits, so its headline never shows in a fallback face first
+ *  (on a busy connection the 800 weight came after the page was on screen). */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS font shorthand
+const PAGE_FONTS = [400, 500, 600, 700, 800].map(w => `${w} 16px Onest`)
+function loadFonts(): Promise<unknown> {
+  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve()
+  return Promise.all(PAGE_FONTS.map(f => document.fonts.load(f).catch(() => undefined)))
+}
+
+/** Loads and decodes cover files ahead of the pages that show them, each URL
+ *  once. The Image objects are kept, so the browser keeps the decoded pictures
+ *  and a page's <img> with the same URL is complete at once. `ready` holds the
+ *  URLs decoded so far (a failed one never: the page shows its blank block). */
+function useCoverLoader() {
+  const loads = useRef(new Map<string, { im: HTMLImageElement; done: Promise<void> }>())
+  const [ready] = useState(() => new Set<string>())
+  const load = useCallback((url: string, urgent: boolean): Promise<void> => {
+    const have = loads.current.get(url)
+    if (have) {
+      if (urgent) have.im.fetchPriority = 'high'
+      return have.done
+    }
+    const im = new Image()
+    im.decoding = 'async'
+    im.fetchPriority = urgent ? 'high' : 'low'
+    im.src = url
+    const done = im.decode().then(() => { ready.add(url) }, () => undefined)
+    loads.current.set(url, { im, done })
+    return done
+  }, [ready])
+  return { load, ready }
+}
+
+/** The stage's size in CSS px, which decides the cover files (covers.ts). */
+function useStageSize(stage: RefObject<HTMLDivElement | null>): Stage {
+  const [size, setSize] = useState<Stage>(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  useLayoutEffect(() => {
+    const el = stage.current
+    if (!el) return
+    const read = () => {
+      const w = Math.round(el.clientWidth), h = Math.round(el.clientHeight)
+      if (w > 0 && h > 0) setSize(s => (s.w === w && s.h === h ? s : { w, h }))
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [stage])
+  return size
 }
 
 export interface YearbookStoryProps {
@@ -93,6 +151,27 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
   const fine = useFinePointer()
   const reduced = useReducedMotion()
   useMouseExtras(stage, tip, fine && !paused, !reduced)
+  const size = useStageSize(stage)
+  const covers = useCoverLoader()
+  const { load } = covers
+  const coverEnv = useMemo<CoverEnv>(() => ({ stage: size, ready: covers.ready }), [size, covers.ready])
+
+  // The first page waits behind the loading spinner until its covers and the
+  // Yearbook's fonts are loaded and decoded, at most FIRST_PAGE_WAIT_MS (a
+  // slow or failing server never holds the Yearbook back). Its entrance plays
+  // once it is shown.
+  const [shown, setShown] = useState(false)
+  const openedAt = useRef(performance.now())
+  const firstSpec = pages[cur]
+  useEffect(() => {
+    if (shown || !firstSpec) return
+    let live = true
+    const show = () => { if (live) setShown(true) }
+    const left = Math.max(0, FIRST_PAGE_WAIT_MS - (performance.now() - openedAt.current))
+    const timer = setTimeout(show, left)
+    Promise.all([loadFonts(), ...pageUrls(m, firstSpec.id, firstSpec.bg, size).map(u => load(u, true))]).then(show)
+    return () => { live = false; clearTimeout(timer) }
+  }, [shown, firstSpec, m, size, load])
 
   const go = useCallback((n: number) => {
     const k = Math.max(0, Math.min(pages.length - 1, n))
@@ -111,6 +190,8 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
     if (paused) return
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      // Behind the loading spinner only Esc does anything.
+      if (!shown && e.key !== 'Escape') return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       // A and D by position (e.code), so they sit where WASD sits on any keyboard layout.
@@ -120,23 +201,39 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [step, onClose, paused])
+  }, [step, onClose, paused, shown])
 
   // A hover detail belongs to the page it was shown on: paging by click or key
   // leaves the pointer still, so without this it stays over the next page.
   useEffect(() => { tip.current?.classList.remove('on') }, [cur])
 
-  // The covers behind the pages next to this one, so paging never waits on a backdrop.
+  // The covers (and backdrops) of this page, then of the next page, then of
+  // the one after it, so paging never waits on a cover. One page at a time:
+  // the next starts when the one before has loaded (or after AHEAD_STEP_MS),
+  // so the page on screen never shares the connection with pages to come.
   useEffect(() => {
-    for (const k of [cur - 1, cur + 1]) {
-      const src = pages[k] ? m.cover(pages[k].bg) : null
-      if (src) { const im = new Image(); im.src = src }
+    let live = true
+    let timer = 0
+    const order = [cur, cur + 1, cur + 2].filter(k => pages[k])
+    const advance = (n: number) => {
+      if (!live || n >= order.length) {
+        const back = live && pages[cur - 1] ? m.cover(pages[cur - 1].bg) : null
+        if (back) load(back, false)
+        return
+      }
+      const p = pages[order[n]]
+      let moved = false
+      const next = () => { if (!moved) { moved = true; clearTimeout(timer); advance(n + 1) } }
+      timer = window.setTimeout(next, AHEAD_STEP_MS)
+      Promise.all(pageUrls(m, p.id, p.bg, size).map(u => load(u, n === 0))).then(next)
     }
-  }, [cur, pages, m])
+    advance(0)
+    return () => { live = false; clearTimeout(timer) }
+  }, [cur, pages, m, size, load])
 
   // Click zones: the left 30% goes back, the rest forward (not over a control or link).
   function click(e: MouseEvent<HTMLDivElement>) {
-    if (paused) return
+    if (paused || !shown) return
     const target = e.target as Element
     if (target.closest('a,button,input,label,select,textarea,[data-no-nav]')) return
     if (window.getSelection()?.toString()) return
@@ -149,7 +246,7 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
     const s = touch.current
     touch.current = null
     const p = e.changedTouches[0]
-    if (!s || !p || paused) return
+    if (!s || !p || paused || !shown) return
     const dx = p.clientX - s.x, dy = p.clientY - s.y
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
       // Stops the click that follows a tap-like swipe. Once the browser has
@@ -166,37 +263,54 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
   const motion = useMemo(() => ({ animate: !reduced }), [reduced])
   const year = data.year
   if (!spec) return null
+  // Until the first page is shown, the stage holds the loading screen the page
+  // had while the payload came (YearbookPage), so nothing changes in between.
+  const loadingLabel = readOnly ? t`Loading…` : t`Loading your Yearbook`
+  const closeButton = onClose && (
+    <div className="ctl">
+      <button type="button" className="btn ic" onClick={onClose} aria-label={t`Close Yearbook`} title={t`Close (Esc)`}><X aria-hidden /></button>
+    </div>
+  )
   return (
     <StoryMotionContext.Provider value={motion}>
-      <div ref={stage} className={`yb-stage${fine ? ' fine' : ''}${fine && !reduced ? ' tilt' : ''}${note ? ' noted' : ''}`} style={{ '--hue': spec.hue } as CSSProperties}
-        onClick={click} onTouchStart={touchStart} onTouchEnd={touchEnd}
-        role="region" aria-roledescription={t`story`} aria-label={t`Yearbook ${year}`}>
-        <Backdrop m={m} spec={spec} />
-        <div className="bars" aria-hidden>
-          {pages.map((p, k) => <i key={p.id} className={k < cur ? 'done' : k === cur ? 'cur' : ''} />)}
+      <CoverContext.Provider value={coverEnv}>
+        <div ref={stage} className={`yb-stage${fine ? ' fine' : ''}${fine && !reduced ? ' tilt' : ''}${note ? ' noted' : ''}`} style={shown ? { '--hue': spec.hue } as CSSProperties : undefined}
+          onClick={click} onTouchStart={touchStart} onTouchEnd={touchEnd}
+          role="region" aria-roledescription={t`story`} aria-label={t`Yearbook ${year}`}>
+          {!shown ? (
+            <>
+              <div className="yb-grad" />
+              <Brand />
+              {closeButton}
+              <div className="yb-state yb-loading" role="status" aria-label={loadingLabel}><i /></div>
+            </>
+          ) : (
+            <>
+              <Backdrop m={m} spec={spec} />
+              <div className="bars" aria-hidden>
+                {pages.map((p, k) => <i key={p.id} className={k < cur ? 'done' : k === cur ? 'cur' : ''} />)}
+              </div>
+              <Brand />
+              {note && <div className="asof">{note}</div>}
+              {closeButton}
+              <Page key={spec.id} m={m} spec={spec} />
+              <div className="count" aria-live="polite">{t({ message: `${pageNo} / ${pageCount}`, comment: 'Page counter: 3 / 12' })}</div>
+              {/* The thank-you line speaks to the reader whose year it is, so a shared copy leaves it out. */}
+              {!readOnly && (
+                <div className={`thanks${last ? ' on' : ''}`} aria-hidden={!last}>
+                  <Trans>Thank you for reading with Tome this year. If you want to show yours or see what others read, there is a <a href={YEARBOOK_DISCUSSIONS_URL} target="_blank" rel="noopener noreferrer" tabIndex={last ? 0 : -1}>Yearbook thread</a>.</Trans>
+                </div>
+              )}
+              <div className="chrome">
+                {actions}
+                <button type="button" className="btn ic" onClick={() => go(cur - 1)} disabled={cur === 0} aria-label={t`Previous page`}><ChevronLeft aria-hidden /></button>
+                <button type="button" className="btn ic" onClick={() => go(cur + 1)} disabled={last} aria-label={t`Next page`}><ChevronRight aria-hidden /></button>
+              </div>
+            </>
+          )}
         </div>
-        <Brand />
-        {note && <div className="asof">{note}</div>}
-        {onClose && (
-          <div className="ctl">
-            <button type="button" className="btn ic" onClick={onClose} aria-label={t`Close Yearbook`} title={t`Close (Esc)`}><X aria-hidden /></button>
-          </div>
-        )}
-        <Page key={spec.id} m={m} spec={spec} />
-        <div className="count" aria-live="polite">{t({ message: `${pageNo} / ${pageCount}`, comment: 'Page counter: 3 / 12' })}</div>
-        {/* The thank-you line speaks to the reader whose year it is, so a shared copy leaves it out. */}
-        {!readOnly && (
-          <div className={`thanks${last ? ' on' : ''}`} aria-hidden={!last}>
-            <Trans>Thank you for reading with Tome this year. If you want to show yours or see what others read, there is a <a href={YEARBOOK_DISCUSSIONS_URL} target="_blank" rel="noopener noreferrer" tabIndex={last ? 0 : -1}>Yearbook thread</a>.</Trans>
-          </div>
-        )}
-        <div className="chrome">
-          {actions}
-          <button type="button" className="btn ic" onClick={() => go(cur - 1)} disabled={cur === 0} aria-label={t`Previous page`}><ChevronLeft aria-hidden /></button>
-          <button type="button" className="btn ic" onClick={() => go(cur + 1)} disabled={last} aria-label={t`Next page`}><ChevronRight aria-hidden /></button>
-        </div>
-      </div>
-      <div ref={tip} className="yb-tip" aria-hidden />
+        <div ref={tip} className="yb-tip" aria-hidden />
+      </CoverContext.Provider>
     </StoryMotionContext.Provider>
   )
 }
