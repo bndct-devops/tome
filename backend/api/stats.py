@@ -21,7 +21,7 @@ from backend.models.user_book_status import UserBookStatus
 from backend.models.user_series_rating import UserSeriesRating
 from backend.models.library import BookType
 from backend.services.streaks import reconciled_streak_summary
-from backend.services.reading_day import ROLLOVER_HOURS, DayCtx
+from backend.services.reading_day import ROLLOVER_HOURS, DayCtx, clamp_offset
 from backend.services import reconciled_reading as rr
 from backend.services.reading_stats import finished_date, finished_date_expr
 from backend.services.audit import audit
@@ -45,6 +45,7 @@ def _resolve_range(days: int, start: Optional[str], end: Optional[str], tz_offse
     keep the local dates for the daily-fill window, since the daily rows are
     bucketed by local date. `range_end` is the exclusive upper bound in UTC.
     """
+    tz_offset = clamp_offset(tz_offset)
     range_end: Optional[datetime] = None
     fill_start_local = None
     fill_end_local = None

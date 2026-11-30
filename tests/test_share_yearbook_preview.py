@@ -149,6 +149,77 @@ def test_metadata_is_stripped_by_the_reencode(client: TestClient, db: Session, a
     assert all(abs(a - b) <= 3 for a, b in zip(px, (12, 11, 10)))
 
 
+def _icc() -> bytes:
+    from PIL import ImageCms
+    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+
+def _with_metadata(fmt: str) -> bytes:
+    """A 1200x630 picture in ``fmt`` carrying every kind of metadata the
+    format can hold, each with a SECRET- marker."""
+    out = io.BytesIO()
+    im = Image.new("RGB", (1200, 630), (40, 60, 90))
+    exif = Image.Exif()
+    exif[0x010E] = "SECRET-EXIF"
+    xmp = b'<x:xmpmeta xmlns:x="adobe:ns:meta/">SECRET-XMP</x:xmpmeta>'
+    if fmt == "JPEG":
+        im.save(out, "JPEG", quality=95, comment=b"SECRET-COM", exif=exif.tobytes(),
+                icc_profile=_icc(), xmp=xmp)
+    elif fmt == "PNG":
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Comment", "SECRET-PNGTEXT")
+        info.add_itxt("XML:com.adobe.xmp", xmp.decode())
+        im.save(out, "PNG", pnginfo=info, icc_profile=_icc(), exif=exif.tobytes())
+    else:
+        im.save(out, "WEBP", quality=95, exif=exif.tobytes(), icc_profile=_icc(), xmp=xmp)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("fmt,ctype", [("JPEG", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp")])
+def test_the_stored_picture_is_pixels_only(client: TestClient, db: Session, admin_user, make_book, fmt, ctype):
+    """A JPEG comment survived the re-encode (``im.info`` was carried over).
+    The stored picture has no comment, EXIF, ICC or XMP from any input."""
+    user, _ = admin_user
+    _a_year(make_book, db, user.id)
+    link = client.post(URL, json={}).json()
+    data = _with_metadata(fmt)
+    assert b"SECRET-" in data
+    assert _put(client, data, link["snapshot_at"], ctype).status_code == 200
+    body = _card(client, link["token"]).content
+    assert b"SECRET-" not in body
+    out = Image.open(io.BytesIO(body))
+    assert out.format == "JPEG"
+    for key in ("comment", "exif", "icc_profile", "xmp", "XML:com.adobe.xmp", "Comment", "dpi"):
+        assert key not in out.info, key
+    assert not out.getexif()
+    assert b"Exif" not in body and b"ICC_PROFILE" not in body and b"http://ns.adobe.com/xap" not in body
+
+
+def test_the_stored_picture_is_capped(client: TestClient, db: Session, admin_user, make_book):
+    """A picture of noise is stored at a lower quality, under the cap, or
+    refused when even the lowest quality is over it."""
+    import os
+
+    from backend.api.share import YEARBOOK_PREVIEW_STORED_MAX_BYTES
+    user, _ = admin_user
+    _a_year(make_book, db, user.id)
+    link = client.post(URL, json={}).json()
+    noise = io.BytesIO()
+    Image.frombytes("RGB", (1200, 630), os.urandom(1200 * 630 * 3)).save(noise, "JPEG", quality=95)
+    assert len(noise.getvalue()) <= 1024 * 1024
+    r = _put(client, noise.getvalue(), link["snapshot_at"], "image/jpeg")
+    if r.status_code == 200:
+        assert len(_card(client, link["token"]).content) <= YEARBOOK_PREVIEW_STORED_MAX_BYTES
+    else:
+        assert r.status_code == 413
+    # Grey noise does not compress enough at any quality: refused, nothing stored.
+    grey = io.BytesIO()
+    Image.frombytes("L", (1200, 630), os.urandom(1200 * 630)).convert("RGB").save(grey, "JPEG", quality=95)
+    link = client.post(f"{URL}/refresh", json={}).json()
+    assert _put(client, grey.getvalue(), link["snapshot_at"], "image/jpeg").status_code == 413
+    assert db.get(ShareLink, db.query(ShareLink.id).filter(ShareLink.year == Y).scalar()).preview_jpeg is None
+
+
 @pytest.mark.parametrize("data,ctype,status", [
     (b"", "image/png", 422),
     (b"<html><script>alert(1)</script></html>", "text/html", 422),

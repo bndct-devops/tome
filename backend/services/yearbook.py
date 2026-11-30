@@ -37,7 +37,11 @@ totals, days and hours are the user's own reading, exactly as Stats counts it.
 Keep private
 ============
 
-``private`` is a set of series names. Their reading still counts in every
+``private`` is a set of series names. A series is private when its name and
+a private name are equal under ``series_key`` (Unicode NFC, whitespace runs
+collapsed and trimmed, casefolded), so "Copper Gate ", "copper gate" and a
+decomposed spelling are one series. ``PrivateSeries`` is the only way a name
+is compared with the private set. Their reading still counts in every
 total and count, but nothing in the payload names them: ``_assemble`` is the
 one place that decides what a block may show, and every block goes through
 it. Their books never enter ``books``; in ``eras`` and ``finished.books``
@@ -127,6 +131,7 @@ data is null.
 from __future__ import annotations
 
 import statistics
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -362,6 +367,57 @@ def _wpm(words: float, secs: float) -> Optional[float]:
     return round(words * 60 / secs, 1) if secs > 0 else None
 
 
+# ── Keep private: how a series name is compared ──────────────────────────────
+
+# Old servers cut a stored private name at this many characters (after
+# stripping). A stored name of exactly this length may be such a cut, so it
+# also matches the series whose key starts with its key (over-hiding a series
+# that merely shares those first characters is the safe side).
+LEGACY_PRIVATE_NAME_CUT = 512
+
+
+def series_key(name: Optional[str]) -> str:
+    """The form a series name is compared in for keep private: Unicode NFC,
+    whitespace runs collapsed to one space and trimmed, casefolded (then NFC
+    again, as casefolding can decompose). "" for no name."""
+    if not name:
+        return ""
+    s = " ".join(unicodedata.normalize("NFC", name).split())
+    return unicodedata.normalize("NFC", s.casefold())
+
+
+class PrivateSeries:
+    """The private set, compared by ``series_key`` on both sides. ``name in
+    PrivateSeries(...)`` is the one test the payload uses (``hidden``, pace,
+    top series), so a book's series as typed in the editor and the name the
+    reader picked match whatever the spaces, case or Unicode form."""
+
+    def __init__(self, names: Iterable[str] = ()):
+        self.keys: set[str] = set()
+        self._prefixes: list[str] = []
+        self._seen: dict[str, bool] = {}
+        for n in names:
+            k = series_key(n)
+            if not k:
+                continue
+            self.keys.add(k)
+            if len(n) == LEGACY_PRIVATE_NAME_CUT:
+                self._prefixes.append(k)
+
+    def __contains__(self, name: object) -> bool:
+        if not isinstance(name, str):
+            return False
+        hit = self._seen.get(name)
+        if hit is None:
+            k = series_key(name)
+            hit = bool(k) and (k in self.keys or any(k.startswith(p) for p in self._prefixes))
+            self._seen[name] = hit
+        return hit
+
+    def __bool__(self) -> bool:
+        return bool(self.keys)
+
+
 def _series_key(series: Optional[str], book_id: int) -> str:
     return series if series else f"book:{book_id}"
 
@@ -402,7 +458,9 @@ def available_years(db: Session, user: User, day: DayCtx) -> dict:
 def series_choices(db: Session, user: User, day: DayCtx, year: int) -> list[str]:
     """Series the reader can keep private for ``year``: every series of a
     visible book with reading in the year, the most read in that year first
-    (ties by name), so the series a reader is likely to mean are on top."""
+    (ties by name), so the series a reader is likely to mean are on top.
+    Spellings that are one series under ``series_key`` are one choice, named
+    by the spelling with the most reading."""
     covered = rr.covered_book_ids(db, user.id)
     first, last = date(year, 1, 1).isoformat(), date(year, 12, 31).isoformat()
     secs: dict[int, int] = defaultdict(int)
@@ -415,18 +473,22 @@ def series_choices(db: Session, user: User, day: DayCtx, year: int) -> list[str]
     vis = book_visibility_filter(db, user)
     if vis is not True:
         q = q.filter(vis)
-    per_series: dict[str, int] = defaultdict(int)
+    per_key: dict[str, int] = defaultdict(int)
+    spellings: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for bid, series in q.all():
-        if series:
-            per_series[series] += secs[bid]
-    return sorted(per_series, key=lambda n: (-per_series[n], n.casefold()))
+        k = series_key(series)
+        if k:
+            per_key[k] += secs[bid]
+            spellings[k][series] += secs[bid]
+    name = {k: min(sp, key=lambda n: (-sp[n], n)) for k, sp in spellings.items()}
+    return [name[k] for k in sorted(per_key, key=lambda k: (-per_key[k], name[k].casefold()))]
 
 
 def yearbook(db: Session, user: User, day: DayCtx, year: int, *,
              private: Iterable[str] = (), as_of: Optional[date] = None) -> dict:
     """The whole year as one self-contained dict (see the module docstring)."""
     facts = _facts(db, user, day, year, as_of or day.today())
-    return _assemble(facts, {s for s in private if s})
+    return _assemble(facts, private if isinstance(private, PrivateSeries) else PrivateSeries(private))
 
 
 # ── Phase 1: what happened (no privacy decisions here) ────────────────────────
@@ -900,7 +962,7 @@ def _comeback(units: list[_Unit], secs_by_day: dict[str, int], meta: dict, first
 
 # ── Phase 2: the payload, with the private series taken out ───────────────────
 
-def _assemble(F: SimpleNamespace, private: set[str]) -> dict:
+def _assemble(F: SimpleNamespace, private: PrivateSeries) -> dict:
     """Every block of the payload. The one place that decides what a block
     may name: a book of a private series never enters ``books`` or any
     block, while its reading still counts in every total and count."""

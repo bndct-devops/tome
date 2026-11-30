@@ -7,7 +7,8 @@ The season (``season_status``, the one place the window is decided):
   both days included, in the reader's own reading day (``DayCtx.today``,
   with its 04:00 rollover).
 - Also open for ``INTRODUCTION_DAYS`` after the server first runs a version
-  with Yearbook (``KEY_INTRODUCED``, stored on first use).
+  with Yearbook (``KEY_INTRODUCED``, stored on first use as the server's own
+  UTC date, never a date derived from a client's timezone).
 - ``TOME_YEARBOOK_ALWAYS`` (default false) opens it on every day; it does
   not change the offer below, so nobody is shown the card in July.
 - Closed on every other day: the story, the years list, keep private and
@@ -41,7 +42,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from sqlalchemy import update
@@ -143,19 +144,29 @@ def today_for(day: DayCtx) -> date:
     return day.today()
 
 
-def introduced_on(db: Session, today: date) -> date:
-    """The day this server first offered Yearbook (stored on first use)."""
+def server_today() -> date:
+    """The server's own date (UTC). Instance-wide values are written from
+    this, never from a reader's clock (tests replace it)."""
+    return datetime.now(timezone.utc).date()
+
+
+def introduced_on(db: Session) -> date:
+    """The day this server first offered Yearbook (stored on first use). The
+    stored day is the server's UTC date (``server_today``): it opens the
+    introduction window for every reader, so no client's ``tz_offset`` or
+    ``tz`` may move it."""
     row = db.get(InstanceSetting, KEY_INTRODUCED)
     if row is not None:
         try:
             return date.fromisoformat(row.value)
         except ValueError:
             pass
+    first = server_today()
     try:
         if row is None:
-            db.add(InstanceSetting(key=KEY_INTRODUCED, value=today.isoformat()))
+            db.add(InstanceSetting(key=KEY_INTRODUCED, value=first.isoformat()))
         else:
-            row.value = today.isoformat()
+            row.value = first.isoformat()
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -165,7 +176,7 @@ def introduced_on(db: Session, today: date) -> date:
                 return date.fromisoformat(row.value)
             except ValueError:
                 pass
-    return today
+    return first
 
 
 class YearbookOutOfSeason(Exception):
@@ -189,7 +200,7 @@ def season(db: Session, day: DayCtx, today: Optional[date] = None) -> Season:
     use), with ``TOME_YEARBOOK_ALWAYS``."""
     from backend.core.config import settings
     today = today or today_for(day)
-    return season_status(today, introduced_on(db, today), always=settings.yearbook_always)
+    return season_status(today, introduced_on(db), always=settings.yearbook_always)
 
 
 def ensure_open(db: Session, day: DayCtx) -> None:
@@ -259,7 +270,7 @@ def current_offer(db: Session, user: User, day: DayCtx, today: Optional[date] = 
     ``reading`` is false for a year with marked books and no reading time,
     so the card does not promise hours."""
     today = today or today_for(day)
-    for year, running in offer_candidates(today, introduced_on(db, today)):
+    for year, running in offer_candidates(today, introduced_on(db)):
         kind = _showing_cached(db, user, day, year, today)
         if kind:
             return {"year": year, "running": running, "reading": kind == "reading"}
@@ -302,7 +313,7 @@ def ensure_notice(db: Session, user: User, day: DayCtx, today: Optional[date] = 
     yet. True when this call made it. Never raises: the bell must load."""
     try:
         today = today or today_for(day)
-        candidates = offer_candidates(today, introduced_on(db, today))
+        candidates = offer_candidates(today, introduced_on(db))
         if not candidates:
             return False
         years = [y for y, _r in candidates]

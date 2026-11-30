@@ -319,7 +319,9 @@ import { withBase } from '../../lib/path'
   <p>
     This happens on the server before anything reaches the page, so a private series is not in
     the data your browser receives either. Only series can be kept private, not single books
-    without a series.
+    without a series. A series is matched by its name regardless of upper and lower case, extra
+    spaces and accent encoding, so "Copper Gate" also covers a book filed under "copper gate ".
+    A series renamed after you ticked it is a new name: tick it again.
   </p>
 
   <h2>Share link</h2>
@@ -342,6 +344,8 @@ import { withBase } from '../../lib/path'
     <li><strong>Revoke link</strong> stops it at once, without asking first, as for the other
       share links.</li>
     <li>The expiry cannot be changed on an existing link: revoke it and create a new one.</li>
+    <li>You can hold up to 20 Yearbook links at a time (one per year); revoke one to make room.
+      A link can only be made for a year that has begun.</li>
     <li>When you tick or untick a series under Keep private while a link exists, the section
       says that the link still shows the earlier copy until you refresh it. Nothing refreshes on
       its own.</li>
@@ -375,7 +379,9 @@ import { withBase } from '../../lib/path'
       Signal, the sender's phone) fetches the page and the picture from your Tome. On a server
       only reachable at home the link arrives as a bare address.</li>
     <li>Set <code>TOME_PUBLIC_URL</code> behind a reverse proxy so the picture's address is the
-      public one (Tome also honours <code>X-Forwarded-Proto</code>).</li>
+      public one (Tome also honours <code>X-Forwarded-Proto</code>). We recommend setting it on
+      any server that is reachable from outside: without it, the addresses in the preview follow
+      the Host header of whoever asks for the page.</li>
     <li><strong>Refresh</strong> removes the old picture at once and puts a new one in its place;
       <strong>revoking</strong> the link, its expiry or deleting the account removes the picture
       and the card with it.</li>

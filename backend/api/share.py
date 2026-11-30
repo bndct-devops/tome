@@ -56,6 +56,7 @@ from backend.models.tome_sync import Annotation
 from backend.models.user import User
 from backend.models.user_book_status import UserBookStatus
 from backend.services.audit import audit
+from backend.services.reading_day import TZ_NAME_MAX, TZ_OFFSET_LIMIT
 from backend.services.shelf_resolver import shelf_query
 
 log = logging.getLogger(__name__)
@@ -269,6 +270,11 @@ def revoke_book_share(
 # refused outside the Yearbook season; everything else keeps working.
 
 YEARBOOK_MAX_PAYLOAD_BYTES = 512 * 1024
+# One link per (owner, year), and at most this many Yearbook links per owner
+# (revoked links do not count; expired ones do until revoked). A year after
+# the reader's current one is refused, so links exist only for years that can
+# hold reading.
+YEARBOOK_MAX_LINKS_PER_USER = 20
 
 
 class YearbookShareIn(BaseModel):
@@ -277,8 +283,8 @@ class YearbookShareIn(BaseModel):
     replaces it for this snapshot only. ``tz``/``tz_offset`` as on
     ``GET /stats/yearbook``. ``expires_in_days`` is read on create only."""
     expires_in_days: Optional[int] = None
-    tz: Optional[str] = Field(None, max_length=64)
-    tz_offset: int = Field(0, ge=-24 * 60, le=24 * 60)
+    tz: Optional[str] = Field(None, max_length=TZ_NAME_MAX)
+    tz_offset: int = Field(0, ge=-TZ_OFFSET_LIMIT, le=TZ_OFFSET_LIMIT)
     private: Optional[list[str]] = Field(None, max_length=500)
 
 
@@ -312,7 +318,7 @@ def _preview_path(link: ShareLink) -> str:
 def _yearbook_snapshot(db: Session, user: User, year: int, body: Optional[YearbookShareIn]) -> tuple[str, datetime]:
     """(stored JSON, snapshot time) of the year's public payload. 404 when the
     year has nothing to show, 413 when the payload is over the cap."""
-    from backend.api.yearbook import SERIES_NAME_MAX, stored_private
+    from backend.api.yearbook import clean_private_names, stored_private
     from backend.services import yearbook as yearbook_service
     from backend.services.reading_day import DayCtx
 
@@ -320,7 +326,7 @@ def _yearbook_snapshot(db: Session, user: User, year: int, body: Optional[Yearbo
     if body.private is None:
         keep = stored_private(db, user.id)
     else:
-        keep = [p.strip()[:SERIES_NAME_MAX] for p in body.private if p and p.strip()]
+        keep = clean_private_names(body.private)
     # The stats per-request memo (see backend.api.stats._memoized_db), only
     # around the read: this request writes afterwards.
     db.info["rr_clusters"] = {}
@@ -336,14 +342,18 @@ def _yearbook_snapshot(db: Session, user: User, year: int, body: Optional[Yearbo
     return raw, datetime.utcnow()
 
 
-def _yearbook_in_season(db: Session, body: Optional[YearbookShareIn]) -> None:
+def _yearbook_in_season(db: Session, body: Optional[YearbookShareIn], year: int) -> None:
     """Making or refreshing a link only in the Yearbook season (403
-    ``out_of_season`` otherwise). Existing links, the list, revoke and the
-    public route are not gated: they are frozen copies with their own expiry."""
+    ``out_of_season`` otherwise) and only for a year that has begun (422).
+    Existing links, the list, revoke and the public route are not gated:
+    they are frozen copies with their own expiry."""
+    from backend.api.yearbook import refuse_future_year
     from backend.services import yearbook_offer
     from backend.services.reading_day import DayCtx
     body = body or YearbookShareIn()
-    yearbook_offer.ensure_open(db, DayCtx(body.tz_offset, body.tz))
+    day = DayCtx(body.tz_offset, body.tz)
+    yearbook_offer.ensure_open(db, day)
+    refuse_future_year(year, day)
 
 
 def _own_yearbook_link(db: Session, user: User, year: int) -> Optional[ShareLink]:
@@ -368,10 +378,15 @@ def create_yearbook_share(
 ) -> dict:
     """Like the other kinds: an existing link is returned as it is (use
     refresh to replace its payload)."""
-    _yearbook_in_season(db, body)
+    _yearbook_in_season(db, body, year)
     link = _own_yearbook_link(db, current_user, year)
     if link is not None:
         return _yearbook_link_out(link, year)
+    held = db.query(ShareLink).filter(ShareLink.owner_id == current_user.id, ShareLink.year.isnot(None)).count()
+    if held >= YEARBOOK_MAX_LINKS_PER_USER:
+        raise HTTPException(status_code=409, detail=(
+            f"You already have {YEARBOOK_MAX_LINKS_PER_USER} Yearbook links. "
+            "Revoke one before making another."))
     expires_at = _expiry_from(ShareCreate(expires_in_days=body.expires_in_days) if body else None)
     raw, taken = _yearbook_snapshot(db, current_user, year, body)
     link = ShareLink(token=secrets.token_urlsafe(16), owner_id=current_user.id,
@@ -397,7 +412,7 @@ def refresh_yearbook_share(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    _yearbook_in_season(db, body)
+    _yearbook_in_season(db, body, year)
     link = _own_yearbook_link(db, current_user, year)
     if link is None:
         raise HTTPException(status_code=404, detail="Link not found")
@@ -438,6 +453,11 @@ def revoke_yearbook_share(
 YEARBOOK_PREVIEW_SIZE = (1200, 630)
 YEARBOOK_PREVIEW_MAX_BYTES = 1024 * 1024
 YEARBOOK_PREVIEW_QUALITY = 85
+# The stored JPEG is at most this large: a picture over it is encoded again
+# at the lower qualities in turn, and refused (413) when even the last is over.
+# A drawn summary card (mostly flat colour) is far below it at the first quality.
+YEARBOOK_PREVIEW_STORED_MAX_BYTES = 256 * 1024
+YEARBOOK_PREVIEW_FALLBACK_QUALITIES = (70, 55, 40)
 _PREVIEW_FORMATS = {"PNG", "JPEG", "WEBP"}
 # Where a transparent upload is flattened: the story's stage colour.
 _PREVIEW_BACKGROUND = (12, 11, 10)
@@ -476,27 +496,33 @@ def _reencode_preview(data: bytes) -> bytes:
                 raise HTTPException(status_code=422, detail=f"The preview picture must be {w}x{h} pixels")
             im.seek(0)
             im.load()
+            # Pixels only: a new image the decoded pixels are pasted into, so
+            # nothing of the upload's ``info`` (JPEG comment, EXIF, ICC, XMP,
+            # PNG text, DPI) reaches the stored file.
+            flat = Image.new("RGB", im.size, _PREVIEW_BACKGROUND)
             if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
                 rgba = im.convert("RGBA")
-                flat = Image.new("RGB", rgba.size, _PREVIEW_BACKGROUND)
                 flat.paste(rgba, mask=rgba.getchannel("A"))
             else:
-                flat = im.convert("RGB")
+                flat.paste(im.convert("RGB"))
     except HTTPException:
         raise
     except Exception:  # noqa: BLE001 - any decoder failure is "not an image"
         raise HTTPException(status_code=422, detail="The preview picture is not an image Tome can read")
-    out = io.BytesIO()
-    flat.save(out, "JPEG", quality=YEARBOOK_PREVIEW_QUALITY, optimize=True)
-    return out.getvalue()
+    for quality in (YEARBOOK_PREVIEW_QUALITY, *YEARBOOK_PREVIEW_FALLBACK_QUALITIES):
+        out = io.BytesIO()
+        flat.save(out, "JPEG", quality=quality, optimize=True)
+        if out.tell() <= YEARBOOK_PREVIEW_STORED_MAX_BYTES:
+            return out.getvalue()
+    raise HTTPException(status_code=413, detail="The preview picture is too detailed to store")
 
 
 @router.put("/stats/yearbook/{year}/share/preview")
 def upload_yearbook_preview(
     year: int = Path(..., ge=1970, le=9999),
     snapshot: str = Query(..., max_length=40, description="snapshot_at of the payload the picture was drawn from"),
-    tz_offset: int = Query(0, ge=-24 * 60, le=24 * 60),
-    tz: Optional[str] = Query(None, max_length=64),
+    tz_offset: int = Query(0, ge=-TZ_OFFSET_LIMIT, le=TZ_OFFSET_LIMIT),
+    tz: Optional[str] = Query(None, max_length=TZ_NAME_MAX),
     current_user: User = Depends(get_current_user),
     data: bytes = Depends(_preview_upload),
     db: Session = Depends(get_db),
@@ -504,7 +530,7 @@ def upload_yearbook_preview(
     """Body: the picture's bytes (PNG, JPEG or WebP, exactly 1200x630, at
     most 1 MB). Season-gated like create and refresh. 409 when the link has
     expired or was refreshed after the picture was drawn (``stale``)."""
-    _yearbook_in_season(db, YearbookShareIn(tz_offset=tz_offset, tz=tz))
+    _yearbook_in_season(db, YearbookShareIn(tz_offset=tz_offset, tz=tz), year)
     link = _own_yearbook_link(db, current_user, year)
     if link is None:
         raise HTTPException(status_code=404, detail="Link not found")

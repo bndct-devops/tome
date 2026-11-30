@@ -307,11 +307,14 @@ def make_book(db: Session, admin_user: tuple[User, str]):
 @pytest.fixture()
 def yearbook_day(monkeypatch):
     """Set the reader's today as the Yearbook season and offer see it
-    (``yearbook_offer.today_for``); the clock itself is never touched."""
+    (``yearbook_offer.today_for``), and the server's own date
+    (``yearbook_offer.server_today``) to the same day; the clock itself is
+    never touched."""
     from backend.services import yearbook_offer
 
     def set_day(day):
         monkeypatch.setattr(yearbook_offer, "today_for", lambda _ctx: day)
+        monkeypatch.setattr(yearbook_offer, "server_today", lambda: day)
     return set_day
 
 

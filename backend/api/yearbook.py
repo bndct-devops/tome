@@ -22,7 +22,9 @@ card's dismiss keep answering (the offer is then null).
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Path, Query
+import unicodedata
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -33,16 +35,59 @@ from backend.models.user import User
 from backend.models.yearbook import YearbookPrivateSeries
 from backend.services import yearbook as yearbook_service
 from backend.services import yearbook_offer
-from backend.services.reading_day import DayCtx
+from backend.services.reading_day import TZ_NAME_MAX, TZ_OFFSET_LIMIT, DayCtx
+from backend.services.yearbook import PrivateSeries, series_key
 
 router = APIRouter(tags=["stats"])
 
 MAX_PRIVATE_SERIES = 500
-SERIES_NAME_MAX = 512
+# A private series name longer than this is refused (422), never cut: a cut
+# name could stop matching its series. Book series names are free text, so
+# the limit is far above any real name.
+SERIES_NAME_MAX = 4096
+
+
+def _tz_offset_query():
+    return Query(0, ge=-TZ_OFFSET_LIMIT, le=TZ_OFFSET_LIMIT,
+                 description="Client timezone offset in minutes (JS getTimezoneOffset)")
+
+
+def _tz_query():
+    return Query(None, max_length=TZ_NAME_MAX, description="IANA timezone name for DST-correct day bucketing")
+
+
+def clean_private_names(names) -> list[str]:
+    """Names from a client for the private list: NFC and trimmed, empty ones
+    dropped, one per ``series_key`` (first spelling wins). 422 when a name is
+    longer than SERIES_NAME_MAX. Used for the stored list, the share body and
+    the ``private=`` query, so every way in follows one rule."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in names or ():
+        if not isinstance(raw, str):
+            continue
+        name = unicodedata.normalize("NFC", raw).strip()
+        if len(name) > SERIES_NAME_MAX:
+            raise HTTPException(status_code=422,
+                                detail=f"A series name is longer than {SERIES_NAME_MAX} characters")
+        k = series_key(name)
+        if not k or k in seen:
+            continue
+        seen.add(k)
+        out.append(name)
+    return out
+
+
+def refuse_future_year(year: int, day: DayCtx) -> None:
+    """422 for a year after the reader's current one: nothing can be in it
+    yet, so nothing is stored for it (share links, the card's dismissal)."""
+    if year > yearbook_offer.today_for(day).year:
+        raise HTTPException(status_code=422, detail="This year has not started yet")
 
 
 def stored_private(db: Session, user_id: int) -> list[str]:
-    """The reader's private series, by name."""
+    """The reader's private series, by name (as stored; compare them only
+    through ``PrivateSeries``)."""
     rows = db.query(YearbookPrivateSeries.series_name).filter(YearbookPrivateSeries.user_id == user_id).all()
     return sorted((r[0] for r in rows), key=str.casefold)
 
@@ -53,8 +98,8 @@ class PrivateSeriesIn(BaseModel):
 
 @router.get("/stats/yearbook/years")
 def get_yearbook_years(
-    tz_offset: int = Query(0, description="Client timezone offset in minutes (JS getTimezoneOffset)"),
-    tz: str | None = Query(None, description="IANA timezone name for DST-correct day bucketing"),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     db: Session = Depends(_memoized_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
@@ -65,8 +110,8 @@ def get_yearbook_years(
 
 @router.get("/stats/yearbook/offer")
 def get_yearbook_offer(
-    tz_offset: int = Query(0, description="Client timezone offset in minutes (JS getTimezoneOffset)"),
-    tz: str | None = Query(None, description="IANA timezone name for DST-correct day bucketing"),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     db: Session = Depends(_memoized_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
@@ -79,10 +124,14 @@ def get_yearbook_offer(
 @router.post("/stats/yearbook/offer/{year}/dismiss")
 def dismiss_yearbook_offer(
     year: int = Path(..., ge=1970, le=9999),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    """No audit entry: a personal display preference, like the private list."""
+    """No audit entry: a personal display preference, like the private list.
+    A year after the reader's current one is refused (422)."""
+    refuse_future_year(year, DayCtx(tz_offset, tz))
     yearbook_offer.dismiss(db, current_user, year)
     return {"ok": True}
 
@@ -90,36 +139,50 @@ def dismiss_yearbook_offer(
 @router.get("/stats/yearbook/private")
 def get_yearbook_private(
     year: int | None = Query(None, ge=1970, le=9999, description="Also list the series read in this year"),
-    tz_offset: int = Query(0, description="Client timezone offset in minutes (JS getTimezoneOffset)"),
-    tz: str | None = Query(None, description="IANA timezone name for DST-correct day bucketing"),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     db: Session = Depends(_memoized_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
     day = DayCtx(tz_offset, tz)
     yearbook_offer.ensure_open(db, day)
-    out: dict = {"private": stored_private(db, current_user.id)}
+    stored = stored_private(db, current_user.id)
+    out: dict = {"private": stored}
     if year is not None:
-        out["choices"] = yearbook_service.series_choices(db, current_user, day, year)
+        refuse_future_year(year, day)
+        choices = yearbook_service.series_choices(db, current_user, day, year)
+        # A stored name is given in the spelling of the choice it matches, so
+        # the panel's tick (an exact compare) shows what the payload does.
+        keep = PrivateSeries(stored)
+        shown = [c for c in choices if c in keep]
+        rest = [n for n in stored if not any(c in PrivateSeries([n]) for c in shown)]
+        out["private"] = sorted(shown + rest, key=str.casefold)
+        out["choices"] = choices
     return out
 
 
 @router.put("/stats/yearbook/private")
 def put_yearbook_private(
     body: PrivateSeriesIn,
-    tz_offset: int = Query(0, description="Client timezone offset in minutes (JS getTimezoneOffset)"),
-    tz: str | None = Query(None, description="IANA timezone name for DST-correct day bucketing"),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
     yearbook_offer.ensure_open(db, DayCtx(tz_offset, tz))
-    wanted = {s.strip()[:SERIES_NAME_MAX] for s in body.series if s and s.strip()}
-    have = {r.series_name: r for r in
-            db.query(YearbookPrivateSeries).filter(YearbookPrivateSeries.user_id == current_user.id).all()}
-    for name, row in have.items():
-        if name not in wanted:
+    wanted = {series_key(n): n for n in clean_private_names(body.series)}
+    kept: set[str] = set()
+    for row in db.query(YearbookPrivateSeries).filter(YearbookPrivateSeries.user_id == current_user.id).all():
+        k = series_key(row.series_name)
+        # A stored spelling stays while its series is wanted (one row per series).
+        if k in wanted and k not in kept:
+            kept.add(k)
+        else:
             db.delete(row)
-    for name in sorted(wanted - set(have)):
-        db.add(YearbookPrivateSeries(user_id=current_user.id, series_name=name))
+    db.flush()
+    for k, name in sorted(wanted.items()):
+        if k not in kept:
+            db.add(YearbookPrivateSeries(user_id=current_user.id, series_name=name))
     db.commit()
     return {"private": stored_private(db, current_user.id)}
 
@@ -127,14 +190,19 @@ def put_yearbook_private(
 @router.get("/stats/yearbook")
 def get_yearbook(
     year: int | None = Query(None, ge=1970, le=9999, description="The year; default the current one"),
-    tz_offset: int = Query(0, description="Client timezone offset in minutes (JS getTimezoneOffset)"),
-    tz: str | None = Query(None, description="IANA timezone name for DST-correct day bucketing"),
+    tz_offset: int = _tz_offset_query(),
+    tz: str | None = _tz_query(),
     private: list[str] | None = Query(None, description="Series to keep private; default the stored choice"),
     db: Session = Depends(_memoized_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
     day = DayCtx(tz_offset, tz)
     yearbook_offer.ensure_open(db, day)
-    keep = stored_private(db, current_user.id) if private is None else [p for p in private if p]
-    return yearbook_service.yearbook(db, current_user, day, year if year is not None else day.today().year,
-                                     private=keep)
+    if private is not None and len(private) > MAX_PRIVATE_SERIES:
+        raise HTTPException(status_code=422, detail=f"At most {MAX_PRIVATE_SERIES} series can be kept private")
+    keep = stored_private(db, current_user.id) if private is None else clean_private_names(private)
+    if year is None:
+        year = yearbook_offer.today_for(day).year
+    # A future year has nothing in it, and 9999 would overflow the date math.
+    refuse_future_year(year, day)
+    return yearbook_service.yearbook(db, current_user, day, year, private=keep)
