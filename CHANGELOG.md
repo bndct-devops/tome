@@ -6,6 +6,10 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-01 - "Yearbook"
+
+Feedback: https://github.com/bndct-devops/tome/discussions/350
+
 ### Added
 - **Yearbook: your year in books.** A year of reading as pages you click
   through: hours and days, the books read to the end, the series that ran
