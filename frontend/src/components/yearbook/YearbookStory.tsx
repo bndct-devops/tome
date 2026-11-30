@@ -18,7 +18,7 @@ import { WheelPager, inScroller } from './wheelPager'
 import './yearbook.css'
 
 /** Where the last page's thank-you line points. */
-export const YEARBOOK_DISCUSSIONS_URL = 'https://github.com/bndct-devops/tome/discussions'
+export const YEARBOOK_DISCUSSIONS_URL = 'https://github.com/bndct-devops/tome/discussions/350'
 
 const PAGE_COMPONENTS: Record<PageId, (p: { m: Model }) => ReactNode> = {
   open: OpenPage, books: BooksPage, eras: ErasPage, gantt: GanttPage, gaps: GapsPage, binge: BingePage,
