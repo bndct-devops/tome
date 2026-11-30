@@ -38,7 +38,7 @@ const posts = [
 
     <div class="max-w-2xl mx-auto px-6 pb-24">
       {posts.map(post => (
-        <a href={`/blog/${post.slug}`} class="blog-post-card">
+        <a href={`/blog/${post.slug}/`} class="blog-post-card">
           <div class="blog-post-meta"><time class="blog-post-date">{post.date}</time><span class="blog-post-date">&middot;</span><span class="blog-post-date">{post.readTime}</span></div>
           <h2 class="blog-post-title">{post.title}</h2>
           <p class="blog-post-summary">{post.summary}</p>

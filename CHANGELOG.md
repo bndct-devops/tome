@@ -2458,7 +2458,7 @@ Feedback: https://github.com/bndct-devops/tome/discussions/292
   books arrive the next time KOReader checks in. Per-user — every connected
   KOReader shares one inbox. Off by default; enable with
   `TOME_SEND_TO_KOREADER=true`. See the
-  [KOReader docs](https://tome.bndct.sh/docs/koreader#send-to-koreader).
+  [KOReader docs](https://tome.bndct.sh/docs/koreader/#send-to-koreader).
 - **Download a single book from KOReader.** The TomeSync plugin's series browser
   now drills into a per-volume list when you tap a series — pick one title to
   download on its own, or use the "Download all" row for the whole series as
