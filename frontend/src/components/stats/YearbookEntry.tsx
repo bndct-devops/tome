@@ -21,7 +21,9 @@ export function YearbookEntry() {
   const now = new Date().getFullYear()
   const go = (y: number) => { setOpen(false); navigate(`/yearbook/${y}`) }
   return (
-    <div className="relative">
+    // -my-px: the pill is 2px taller than the title line; without it the header
+    // grows when the years arrive and everything below moves.
+    <div className="relative -my-px">
       <Pill variant={open ? 'secondary' : 'quiet'} className="max-sm:gap-1 max-sm:px-3" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
         title={t`Your reading year as pages to click through`}>
         <BookOpen className="h-4 w-4" />
