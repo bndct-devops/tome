@@ -7,10 +7,6 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
-- **Libraries and shelves can be reordered in the sidebar.** Drag a row to a
-  new place and the others step aside; on a touch screen, drag by the grip at
-  the end of the row. Libraries can be reordered by anyone who may edit all
-  of the libraries in their list, shelves by their owner.
 - **Yearbook: your year in books.** A year of reading as pages you click
   through: hours and days, the books read to the end, the series that ran
   through the year, how quickly you moved on to the next volume, your biggest
@@ -56,6 +52,21 @@ All notable changes to Tome are documented here. Format loosely follows
   apps whose servers can reach your Tome; the Link section shows it as they
   will, and offers to try again if the picture could not be made.
 
+### Fixed
+- Stats on a phone: the range buttons no longer wrap inside themselves in
+  French and Spanish, and the row scrolls sideways like the Stats tabs.
+
+## [3.3.0] - 2026-11-28 - "Flipbook"
+
+### Added
+- **Libraries and shelves can be reordered in the sidebar.** Drag a row to a
+  new place and the others step aside; on a touch screen, drag by the grip at
+  the end of the row. Libraries can be reordered by anyone who may edit all
+  of the libraries in their list, shelves by their owner.
+- **Bulk edit can change whether books are volumes or chapters.** Select the
+  books in the library, choose Edit metadata and set Content type to
+  Volume or Chapter, instead of opening each book's edit form. (#338)
+
 ### Changed
 - **The interface moves with you.** Opening a book or a series grows the
   cover you clicked into the cover of the page it opens, and Back sends it
@@ -80,8 +91,21 @@ All notable changes to Tome are documented here. Format loosely follows
 - Dialogs no longer blur the page behind them.
 
 ### Fixed
-- Stats on a phone: the range buttons no longer wrap inside themselves in
-  French and Spanish, and the row scrolls sideways like the Stats tabs.
+- **Downloads keep the file's own cover and pages.** Every download wrote
+  Tome's stored cover, a 600 px copy, into the file: an EPUB lost its
+  full-size cover, and a comic got its first page a second time as a small
+  cover page. The cover is now written only when Tome shows a different
+  picture than the file carries (or, for an EPUB, the same one clearly
+  larger). A replaced EPUB cover keeps the image type the book declares, a
+  comic's cover page is always a JPEG, and an EPUB that names no cover gets
+  one added instead of having its first image overwritten. This applies to
+  downloads from the web, OPDS, the KOReader plugin and send-to-device. (#344)
+- **A book opened from "No series" leads back to it.** The trail above the
+  book's title now has a "No series" step when the book was opened from the
+  library filtered to books without a series, so after editing one book the
+  next is one click away. It stays through editing and when stepping to the
+  previous or next book, and goes away once the book is given a series.
+  (#338)
 - **Downloaded EPUBs stay valid when the book has an ISBN.** Writing the ISBN
   into the file removed every identifier, including the book's unique one.
   Now only other ISBN identifiers are replaced, and the unique identifier is
@@ -90,6 +114,25 @@ All notable changes to Tome are documented here. Format loosely follows
   highlight made in KOReader on a book that Tome only knows from an Xteink
   reader's sync showed on the book's page but was missing from the
   Highlights page and from the "On this day" card on Home. Both now list it.
+- **Bindery: a series can be accepted as volumes or chapters, or rejected
+  whole.** Files named like "Name 01.cbz" are read as chapters, and the only
+  way to change that was to open every file on its own. Each entry under
+  Series review now has a Volumes / Chapters choice that applies to all of
+  its files, and a Reject button that deletes them after the usual
+  confirmation (#338).
+- **Bindery: accepting a second series no longer breaks the first.** Clicking
+  Accept on another series while one was still being imported ran both at
+  once, and the list refreshed when one of them finished. The other series
+  then showed its remaining volumes as if nothing was happening, and
+  accepting those again made the running import report them as failed.
+  Further Accept clicks now wait in line: the entry shows Queued and starts
+  when the one ahead of it is done, and the server never lets two accepts
+  work on the same file. The queue lives in the open page, so keep the tab
+  open until it is done (#338).
+- **A volume named with the chapters it holds is detected as a volume.** A
+  file such as "Series Vol 1 Ch 1-7.cbz" was taken for chapter 1 of a series
+  called "Series Vol 1". A chapter range after a volume number now counts as
+  what the volume contains, so the file comes in as volume 1 of "Series".
 - **Back on a Settings or Admin page leaves the page.** It goes to the page
   you came from instead of stepping back through each section you visited.
 - Clicking a book in a Stats widget opens it inside the app instead of

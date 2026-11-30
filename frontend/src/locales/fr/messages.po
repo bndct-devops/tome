@@ -716,6 +716,16 @@ msgstr ""
 
 #. placeholder {0}: group.files.length
 #: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # chapter} other {Accept # chapters}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # file} other {Accept # files}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
 msgid "{0, plural, one {Accept # volume} other {Accept # volumes}}"
 msgstr "{0, plural, one {Accepter # tome} other {Accepter # tomes}}"
 
@@ -3607,6 +3617,10 @@ msgstr ""
 msgid "Are you getting faster?"
 msgstr "Lisez-vous plus vite ?"
 
+#: src/pages/BinderyPage.tsx
+msgid "As detected"
+msgstr ""
+
 #: src/components/library/SortMenu.tsx
 msgid "Ascending"
 msgstr ""
@@ -4430,6 +4444,10 @@ msgstr "Répartition par catégorie"
 msgid "Category mix over the year"
 msgstr "Répartition des catégories sur l’année"
 
+#: src/pages/BinderyPage.tsx
+msgid "Ch {idx}"
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
 msgid "ch. {n}"
 msgstr "chap. {n}"
@@ -4477,9 +4495,11 @@ msgstr ""
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Chapter"
 msgstr "Chapitre"
 
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Chapters"
 msgstr "Chapitres"
@@ -4813,6 +4833,7 @@ msgid "Content"
 msgstr "Contenu"
 
 #: src/pages/BinderyPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Content type"
 msgstr "Type de contenu"
 
@@ -9044,6 +9065,7 @@ msgstr ""
 msgid "No run yet"
 msgstr ""
 
+#: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "No series"
 msgstr "Sans série"
@@ -10496,6 +10518,10 @@ msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "Queue: not a duplicate, never show this group again"
+msgstr ""
+
+#: src/pages/BinderyPage.tsx
+msgid "Queued"
 msgstr ""
 
 #: src/components/SendButton.tsx
@@ -14324,6 +14350,7 @@ msgstr "Tome {volIdx}"
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Volume"
 msgstr "Tome"
 
@@ -14363,6 +14390,7 @@ msgid "Volume number, as 01 or 10.5"
 msgstr "Numéro de tome, sous la forme 01 ou 10.5"
 
 #: src/components/goals/Detail.tsx
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Volumes"
 msgstr "Tomes"
@@ -14385,6 +14413,10 @@ msgstr "En attente d’autorisation…"
 
 #: src/pages/BinderyPage.tsx
 msgid "Waiting for review"
+msgstr ""
+
+#: src/pages/BinderyPage.tsx
+msgid "Waits for the series ahead of it"
 msgstr ""
 
 #: src/pages/AdminPage.tsx

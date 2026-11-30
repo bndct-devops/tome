@@ -612,6 +612,16 @@ msgstr ""
 
 #. placeholder {0}: group.files.length
 #: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # chapter} other {Accept # chapters}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # file} other {Accept # files}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
 msgid "{0, plural, one {Accept # volume} other {Accept # volumes}}"
 msgstr "{0, plural, one {Aceptar # volumen} other {Aceptar # volúmenes}}"
 
@@ -3186,6 +3196,10 @@ msgstr "(contraseñas más cortas para lectores electrónicos)."
 msgid "Are you getting faster?"
 msgstr "¿Lees cada vez más rápido?"
 
+#: src/pages/BinderyPage.tsx
+msgid "As detected"
+msgstr ""
+
 #: src/components/library/SortMenu.tsx
 msgid "Ascending"
 msgstr "Ascendente"
@@ -3902,6 +3916,10 @@ msgstr "Desglose por categoría"
 msgid "Category mix over the year"
 msgstr "Mezcla de categorías a lo largo del año"
 
+#: src/pages/BinderyPage.tsx
+msgid "Ch {idx}"
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
 msgid "ch. {n}"
 msgstr "cap. {n}"
@@ -3937,9 +3955,11 @@ msgstr "URL del canal"
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Chapter"
 msgstr "Capítulo"
 
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Chapters"
 msgstr "Capítulos"
@@ -4241,6 +4261,7 @@ msgid "Content"
 msgstr "Contenido"
 
 #: src/pages/BinderyPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Content type"
 msgstr "Tipo de contenido"
 
@@ -8044,6 +8065,7 @@ msgstr "No hay resultados. Prueba con otra búsqueda."
 msgid "No run yet"
 msgstr ""
 
+#: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "No series"
 msgstr "Sin serie"
@@ -9308,6 +9330,10 @@ msgstr "Poner en cola: conservar el libro seleccionado y eliminar los demás. Su
 #: src/pages/AdminPage.tsx
 msgid "Queue: not a duplicate, never show this group again"
 msgstr "Poner en cola: no es un duplicado, no volver a mostrar este grupo"
+
+#: src/pages/BinderyPage.tsx
+msgid "Queued"
+msgstr ""
 
 #: src/components/SendButton.tsx
 msgid "Queued {n} to KOReader, arrives next time KOReader syncs"
@@ -12611,6 +12637,7 @@ msgstr "vol. {volIdx}"
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Volume"
 msgstr "Volumen"
 
@@ -12642,6 +12669,7 @@ msgid "Volume number, as 01 or 10.5"
 msgstr "Número de volumen, como 01 o 10.5"
 
 #: src/components/goals/Detail.tsx
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Volumes"
 msgstr "Volúmenes"
@@ -12665,6 +12693,10 @@ msgstr "Esperando autorización…"
 #: src/pages/BinderyPage.tsx
 msgid "Waiting for review"
 msgstr "Pendientes de revisión"
+
+#: src/pages/BinderyPage.tsx
+msgid "Waits for the series ahead of it"
+msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "Walk the library directory and add any new book files found."

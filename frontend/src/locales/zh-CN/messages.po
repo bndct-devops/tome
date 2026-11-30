@@ -719,6 +719,16 @@ msgstr ""
 
 #. placeholder {0}: group.files.length
 #: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # chapter} other {Accept # chapters}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
+msgid "{0, plural, one {Accept # file} other {Accept # files}}"
+msgstr ""
+
+#. placeholder {0}: group.files.length
+#: src/pages/BinderyPage.tsx
 msgid "{0, plural, one {Accept # volume} other {Accept # volumes}}"
 msgstr ""
 
@@ -3611,6 +3621,10 @@ msgstr ""
 msgid "Are you getting faster?"
 msgstr ""
 
+#: src/pages/BinderyPage.tsx
+msgid "As detected"
+msgstr ""
+
 #: src/components/library/SortMenu.tsx
 msgid "Ascending"
 msgstr ""
@@ -4436,6 +4450,10 @@ msgstr ""
 msgid "Category mix over the year"
 msgstr ""
 
+#: src/pages/BinderyPage.tsx
+msgid "Ch {idx}"
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
 msgid "ch. {n}"
 msgstr ""
@@ -4483,9 +4501,11 @@ msgstr ""
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Chapter"
 msgstr ""
 
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Chapters"
 msgstr ""
@@ -4819,6 +4839,7 @@ msgid "Content"
 msgstr ""
 
 #: src/pages/BinderyPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Content type"
 msgstr ""
 
@@ -9063,6 +9084,7 @@ msgstr ""
 msgid "No run yet"
 msgstr ""
 
+#: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "No series"
 msgstr ""
@@ -10521,6 +10543,10 @@ msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "Queue: not a duplicate, never show this group again"
+msgstr ""
+
+#: src/pages/BinderyPage.tsx
+msgid "Queued"
 msgstr ""
 
 #: src/components/SendButton.tsx
@@ -14364,6 +14390,7 @@ msgstr ""
 
 #: src/pages/BinderyPage.tsx
 #: src/pages/BookDetailPage.tsx
+#: src/pages/DashboardPage.tsx
 msgid "Volume"
 msgstr ""
 
@@ -14403,6 +14430,7 @@ msgid "Volume number, as 01 or 10.5"
 msgstr ""
 
 #: src/components/goals/Detail.tsx
+#: src/pages/BinderyPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Volumes"
 msgstr ""
@@ -14425,6 +14453,10 @@ msgstr ""
 
 #: src/pages/BinderyPage.tsx
 msgid "Waiting for review"
+msgstr ""
+
+#: src/pages/BinderyPage.tsx
+msgid "Waits for the series ahead of it"
 msgstr ""
 
 #: src/pages/AdminPage.tsx
