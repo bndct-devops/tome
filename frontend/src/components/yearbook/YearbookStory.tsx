@@ -113,8 +113,9 @@ export function YearbookStory({ data, readOnly = false, onClose, initialPage = 0
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.key === 'ArrowRight' || (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A')) { e.preventDefault(); step(1) }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
+      // A and D by position (e.code), so they sit where WASD sits on any keyboard layout.
+      if (e.key === 'ArrowRight' || e.code === 'KeyD' || (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A')) { e.preventDefault(); step(1) }
+      else if (e.key === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); step(-1) }
       else if (e.key === 'Escape' && onClose) { e.preventDefault(); onClose() }
     }
     window.addEventListener('keydown', key)
