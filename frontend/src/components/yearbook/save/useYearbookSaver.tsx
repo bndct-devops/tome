@@ -80,8 +80,9 @@ interface Options {
   currentId: PageId | null
   /** Fetches the payload again after the private list changed; resolves when the story has it. */
   reload: () => Promise<void>
-  /** The panel's link section; `privateRev` counts changes to the keep-private list in this visit. */
-  linkSection?: (ctx: { privateRev: number }) => ReactNode
+  /** The panel's link section; `privateRev` counts changes to the keep-private list in this visit,
+   *  `privateSaving` is true while such a change has not been answered yet. */
+  linkSection?: (ctx: { privateRev: number; privateSaving: boolean }) => ReactNode
 }
 
 export function useYearbookSaver({ data, currentId, reload, linkSection }: Options) {
@@ -98,6 +99,8 @@ export function useYearbookSaver({ data, currentId, reload, linkSection }: Optio
   const [priv, setPriv] = useState<{ private: string[]; choices: string[] } | null>(null)
   const [privBusy, setPrivBusy] = useState(false)
   const [privateRev, setPrivateRev] = useState(0)
+  // Unanswered keep-private saves (also after the list was released as late).
+  const [privSaving, setPrivSaving] = useState(0)
   const cache = useRef<{ key: string; data: YearbookData; files: OutFile[] } | null>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -233,12 +236,14 @@ export function useYearbookSaver({ data, currentId, reload, linkSection }: Optio
     // reloads it), so it shows what the server really has.
     let timer = 0
     const late = new Promise<'late'>(resolve => { timer = window.setTimeout(() => resolve('late'), PRIVATE_WAIT_MS) })
+    setPrivSaving(n => n + 1)
     const work = (async () => {
       await api.put(`/stats/yearbook/private?tz_offset=${new Date().getTimezoneOffset()}`, { series: next })
       cache.current = null
       await reload()
       return 'done' as const
     })()
+    work.then(() => setPrivSaving(n => n - 1), () => setPrivSaving(n => n - 1))
     try {
       if (await Promise.race([work, late]) === 'late') {
         setPriv(null)
@@ -381,7 +386,7 @@ export function useYearbookSaver({ data, currentId, reload, linkSection }: Optio
             <p className="note"><Trans>A series you keep private still counts in your totals. It is not named and its covers are not shown, on these pages or in any image. Tome remembers this for every year.</Trans></p>
           </>
         )}
-        {linkSection?.({ privateRev })}
+        {linkSection?.({ privateRev, privateSaving: privSaving > 0 })}
         <div className="foot">
         <div className="acts">
           <button type="button" className="pri" onClick={share} disabled={blocked || !shareOk}><Trans>Share</Trans></button>

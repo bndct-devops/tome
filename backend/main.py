@@ -1309,7 +1309,7 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
                     # The classic share page predates the Yearbook.
                     plain = share_api.yearbook_classic_page(db, request, token)
                     if plain is not None:
-                        return HTMLResponse(plain, headers=headers)
+                        return share_api.head_like_get(request, HTMLResponse(plain, headers=headers))
                 page = index_html.read_text(encoding="utf-8")
                 tagged = share_api.yearbook_share_page(db, request, token, page)
             except Exception:  # noqa: BLE001 - a preview never breaks the page
@@ -1317,9 +1317,10 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
                 tagged = None
             if tagged is None:
                 return _FileResponse(str(index_html), headers=headers)
-            return HTMLResponse(tagged, headers=headers)
+            return share_api.head_like_get(request, HTMLResponse(tagged, headers=headers))
 
-        app.router.add_api_route("/share/{token}", share_page, methods=["GET"])
+        # HEAD as well: link preview crawlers often ask HEAD before GET.
+        app.router.add_api_route("/share/{token}", share_page, methods=["GET", "HEAD"])
         app.router.add_api_route(
             "/{full_path:path}", spa_fallback, methods=["GET"], route_class_override=_SpaRoute,
         )

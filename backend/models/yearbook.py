@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.core.database import Base
@@ -25,12 +25,13 @@ class YearbookPrivateSeries(Base):
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # Stored as the reader picked it (NFC, trimmed) and compared only by
-    # ``services.yearbook.series_key``. Up to 4096 characters
-    # (``api.yearbook.SERIES_NAME_MAX``); rows of older servers were cut at
-    # 512 and still match (``LEGACY_PRIVATE_NAME_CUT``). SQLite does not
-    # enforce the length, so no table change is needed.
-    series_name: Mapped[str] = mapped_column(String(4096), nullable=False)
+    # Stored as the reader picked it (NFC, trimmed, never cut) and compared
+    # only by ``services.yearbook.series_key``. Any length: a name over
+    # ``api.yearbook.SERIES_NAME_MAX`` is taken only when it is a visible
+    # book's series. Rows of older servers were cut at 512 and still match
+    # (``LEGACY_PRIVATE_NAME_CUT``). Text here; SQLite never enforced the old
+    # String(512) length, so no table change is needed.
+    series_name: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 

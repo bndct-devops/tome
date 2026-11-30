@@ -619,3 +619,21 @@ def test_classic_shows_a_plain_page_for_a_yearbook_link(classic_client: TestClie
     book = classic_client.post(f"/api/books/{b.id}/share").json()["token"]
     for tok in (book, "no-such-token-at-all"):
         assert _page(classic_client, tok).text == INDEX
+
+
+def test_head_answers_like_get_without_a_body(page_client: TestClient, db: Session, admin_user, make_book):
+    """Some link preview crawlers send HEAD before GET; it was a 405."""
+    user, _ = admin_user
+    link = _link_with_picture(page_client, make_book, db, user.id)
+    token = link["token"]
+    for path in (f"/share/{token}", f"/api/share/{token}/card.jpg", "/share/no-such-token"):
+        plain = {"Authorization": "", "Accept-Encoding": "identity"}
+        got = page_client.get(path, headers=plain)
+        head = page_client.head(path, headers=plain)
+        assert got.status_code == 200, path
+        assert head.status_code == 200, (path, head.status_code)
+        assert head.content == b""
+        for h in ("content-type", "content-length", "cache-control", "x-robots-tag", "etag"):
+            assert head.headers.get(h) == got.headers.get(h), (path, h)
+    # A gone link answers HEAD with the same 404 as GET.
+    assert page_client.head("/api/share/no-such-token/card.jpg", headers={"Authorization": ""}).status_code == 404

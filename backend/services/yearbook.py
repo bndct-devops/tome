@@ -38,9 +38,10 @@ Keep private
 ============
 
 ``private`` is a set of series names. A series is private when its name and
-a private name are equal under ``series_key`` (Unicode NFC, whitespace runs
-collapsed and trimmed, casefolded), so "Copper Gate ", "copper gate" and a
-decomposed spelling are one series. ``PrivateSeries`` is the only way a name
+a private name are equal under ``series_key`` (NFKC, format characters
+dropped, dashes as "-", whitespace runs collapsed and trimmed, casefolded),
+so "Copper Gate ", "copper gate", a full-width or a decomposed spelling are
+one series. ``PrivateSeries`` is the only way a name
 is compared with the private set. Their reading still counts in every
 total and count, but nothing in the payload names them: ``_assemble`` is the
 one place that decides what a block may show, and every block goes through
@@ -369,32 +370,53 @@ def _wpm(words: float, secs: float) -> Optional[float]:
 
 # ── Keep private: how a series name is compared ──────────────────────────────
 
-# Old servers cut a stored private name at this many characters (after
-# stripping). A stored name of exactly this length may be such a cut, so it
-# also matches the series whose key starts with its key (over-hiding a series
-# that merely shares those first characters is the safe side).
+# Old servers stored a private name as ``name.strip()[:512]``. A stored row of
+# exactly this length may be such a cut: it matches a series whose name, cut
+# the same way (in its NFC and its NFD form), has the same key.
 LEGACY_PRIVATE_NAME_CUT = 512
+
+# Dashes that are one dash for keep private: every Unicode dash punctuation
+# (category Pd) plus the minus sign.
+_EXTRA_DASHES = {"\u2212", "\u2043", "\ufe63", "\uff0d"}
+
+
+def _fold_once(s: str) -> str:
+    s = unicodedata.normalize("NFKC", s)
+    s = "".join("-" if (unicodedata.category(c) == "Pd" or c in _EXTRA_DASHES) else c
+                for c in s if unicodedata.category(c) != "Cf")
+    s = " ".join(s.split())
+    return unicodedata.normalize("NFKC", s.casefold())
 
 
 def series_key(name: Optional[str]) -> str:
-    """The form a series name is compared in for keep private: Unicode NFC,
-    whitespace runs collapsed to one space and trimmed, casefolded (then NFC
-    again, as casefolding can decompose). "" for no name."""
+    """The form a series name is compared in for keep private: NFKC (full
+    width letters, compatibility forms), format characters dropped (zero
+    width space and joiner, soft hyphen, byte order mark: Unicode category
+    Cf), every dash one "-", whitespace runs collapsed and trimmed,
+    casefolded. Applied until it no longer changes, so it is idempotent.
+    Look-alike letters of other scripts (Cyrillic "о") stay different
+    series. "" for no name."""
     if not name:
         return ""
-    s = " ".join(unicodedata.normalize("NFC", name).split())
-    return unicodedata.normalize("NFC", s.casefold())
+    s = name
+    for _ in range(4):
+        t = _fold_once(s)
+        if t == s:
+            break
+        s = t
+    return s
 
 
 class PrivateSeries:
     """The private set, compared by ``series_key`` on both sides. ``name in
     PrivateSeries(...)`` is the one test the payload uses (``hidden``, pace,
     top series), so a book's series as typed in the editor and the name the
-    reader picked match whatever the spaces, case or Unicode form."""
+    reader picked match whatever the spaces, case, dashes, invisible
+    characters or Unicode form."""
 
     def __init__(self, names: Iterable[str] = ()):
         self.keys: set[str] = set()
-        self._prefixes: list[str] = []
+        self._legacy: set[str] = set()
         self._seen: dict[str, bool] = {}
         for n in names:
             k = series_key(n)
@@ -402,7 +424,15 @@ class PrivateSeries:
                 continue
             self.keys.add(k)
             if len(n) == LEGACY_PRIVATE_NAME_CUT:
-                self._prefixes.append(k)
+                self._legacy.add(k)
+
+    def _legacy_hit(self, name: str) -> bool:
+        if not self._legacy or len(name.strip()) <= LEGACY_PRIVATE_NAME_CUT:
+            return False
+        for form in {name, unicodedata.normalize("NFC", name), unicodedata.normalize("NFD", name)}:
+            if series_key(form.strip()[:LEGACY_PRIVATE_NAME_CUT]) in self._legacy:
+                return True
+        return False
 
     def __contains__(self, name: object) -> bool:
         if not isinstance(name, str):
@@ -410,7 +440,7 @@ class PrivateSeries:
         hit = self._seen.get(name)
         if hit is None:
             k = series_key(name)
-            hit = bool(k) and (k in self.keys or any(k.startswith(p) for p in self._prefixes))
+            hit = bool(k) and (k in self.keys or self._legacy_hit(name))
             self._seen[name] = hit
         return hit
 
@@ -455,33 +485,58 @@ def available_years(db: Session, user: User, day: DayCtx) -> dict:
     }
 
 
-def series_choices(db: Session, user: User, day: DayCtx, year: int) -> list[str]:
-    """Series the reader can keep private for ``year``: every series of a
-    visible book with reading in the year, the most read in that year first
-    (ties by name), so the series a reader is likely to mean are on top.
-    Spellings that are one series under ``series_key`` are one choice, named
-    by the spelling with the most reading."""
-    covered = rr.covered_book_ids(db, user.id)
-    first, last = date(year, 1, 1).isoformat(), date(year, 12, 31).isoformat()
-    secs: dict[int, int] = defaultdict(int)
-    for (bid, d), s in rr.book_day_seconds(db, user.id, day, covered).items():
-        if bid is not None and d and first <= d <= last and s > 0:
-            secs[bid] += s
-    if not secs:
-        return []
-    q = db.query(Book.id, Book.series).filter(Book.id.in_(list(secs)), Book.series.isnot(None))
-    vis = book_visibility_filter(db, user)
-    if vis is not True:
-        q = q.filter(vis)
-    per_key: dict[str, int] = defaultdict(int)
+def series_choices(db: Session, user: User, day: DayCtx, year: int, *,
+                   as_of: Optional[date] = None) -> list[str]:
+    """Series the reader can keep private for ``year``: the series of every
+    book the year's payload can name (``_nameable``, from the same facts
+    ``_assemble`` works from, so the panel can never miss a series a page
+    or a share link shows), the most read in that year first (ties by
+    name). Spellings that are one series under ``series_key`` are one
+    choice, named by the spelling with the most reading."""
+    return _choices(_facts(db, user, day, year, as_of or day.today()))
+
+
+def _nameable(F: SimpleNamespace) -> set[int]:
+    """Every book any block of the payload may name: read in the year, read
+    to the end or marked read in it, in an era, a handover, a binge, a night,
+    the fastest and longest, the way back, or rated in the year (also when
+    read in an earlier year). ``_assemble`` names no book outside this set,
+    and the Keep private choices are the series of exactly these books."""
+    ids: set = set(F.year_book_secs)
+    ids |= {bid for bid, _d in F.book_day}
+    ids |= {r["book_id"] for r in F.finished_rows}
+    for _wk, per in F.weeks:
+        for books in per.values():
+            ids |= set(books)
+    for g in F.gaps:
+        ids |= {g["from_book"], g["to_book"]}
+    for b in F.binges:
+        ids |= set(b["books"])
+    for _rank, m in F.night or []:
+        ids |= set(m.book_ids)
+    ids |= {sp["book"] for sp in F.spans}
+    if F.comeback:
+        ids |= set(F.comeback["books"])
+    ids |= {bid for bid, _r, _at in F.rated}
+    return {b for b in ids if b is not None and b in F.meta}
+
+
+def _choices(F: SimpleNamespace) -> list[str]:
+    secs: dict[str, int] = defaultdict(int)
     spellings: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    for bid, series in q.all():
+
+    def add(series: Optional[str], s: int) -> None:
         k = series_key(series)
         if k:
-            per_key[k] += secs[bid]
-            spellings[k][series] += secs[bid]
+            secs[k] += s
+            spellings[k][series] += s
+
+    for bid in _nameable(F):
+        add(F.meta[bid].series, F.year_book_secs.get(bid, 0))
+    for p in F.pace or []:  # pace names series, not books: every one is offered
+        add(p[3], 0)
     name = {k: min(sp, key=lambda n: (-sp[n], n)) for k, sp in spellings.items()}
-    return [name[k] for k in sorted(per_key, key=lambda k: (-per_key[k], name[k].casefold()))]
+    return [name[k] for k in sorted(secs, key=lambda k: (-secs[k], name[k].casefold()))]
 
 
 def yearbook(db: Session, user: User, day: DayCtx, year: int, *,
@@ -968,9 +1023,11 @@ def _assemble(F: SimpleNamespace, private: PrivateSeries) -> dict:
     block, while its reading still counts in every total and count."""
     meta = F.meta
     used: set[int] = set()
+    # Only books whose series the Keep private panel offers may be named.
+    nameable = _nameable(F)
 
     def hidden(bid: Optional[int]) -> bool:
-        return bid is None or bid not in meta or meta[bid].series in private
+        return bid is None or bid not in nameable or meta[bid].series in private
 
     def ref(bid: int) -> int:
         used.add(bid)

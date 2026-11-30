@@ -319,9 +319,12 @@ import { withBase } from '../../lib/path'
   <p>
     This happens on the server before anything reaches the page, so a private series is not in
     the data your browser receives either. Only series can be kept private, not single books
-    without a series. A series is matched by its name regardless of upper and lower case, extra
-    spaces and accent encoding, so "Copper Gate" also covers a book filed under "copper gate ".
-    A series renamed after you ticked it is a new name: tick it again.
+    without a series. The panel lists every series the year's pages can name, also a series you
+    only rated or marked as read that year. A series is matched by its name regardless of upper
+    and lower case, extra or invisible spaces, the kind of dash, full-width letters and accent
+    encoding, so "Copper Gate" also covers a book filed under "copper gate ". Letters from another
+    alphabet that only look the same (a Cyrillic "о" for a Latin "o") make a different series,
+    listed on its own. A series renamed after you ticked it is a new name: tick it again.
   </p>
 
   <h2>Share link</h2>

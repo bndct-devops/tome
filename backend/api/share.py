@@ -326,7 +326,7 @@ def _yearbook_snapshot(db: Session, user: User, year: int, body: Optional[Yearbo
     if body.private is None:
         keep = stored_private(db, user.id)
     else:
-        keep = clean_private_names(body.private)
+        keep = clean_private_names(body.private, db, user)
     # The stats per-request memo (see backend.api.stats._memoized_db), only
     # around the read: this request writes afterwards.
     db.info["rr_clusters"] = {}
@@ -356,6 +356,16 @@ def _yearbook_in_season(db: Session, body: Optional[YearbookShareIn], year: int)
     refuse_future_year(year, day)
 
 
+def _yearbook_links_held(db: Session, user: User) -> int:
+    return db.query(ShareLink).filter(ShareLink.owner_id == user.id, ShareLink.year.isnot(None)).count()
+
+
+def _too_many_links() -> HTTPException:
+    return HTTPException(status_code=409, detail=(
+        f"You already have {YEARBOOK_MAX_LINKS_PER_USER} Yearbook links. "
+        "Revoke one before making another."))
+
+
 def _own_yearbook_link(db: Session, user: User, year: int) -> Optional[ShareLink]:
     return db.query(ShareLink).filter_by(owner_id=user.id, year=year).first()
 
@@ -382,17 +392,23 @@ def create_yearbook_share(
     link = _own_yearbook_link(db, current_user, year)
     if link is not None:
         return _yearbook_link_out(link, year)
-    held = db.query(ShareLink).filter(ShareLink.owner_id == current_user.id, ShareLink.year.isnot(None)).count()
-    if held >= YEARBOOK_MAX_LINKS_PER_USER:
-        raise HTTPException(status_code=409, detail=(
-            f"You already have {YEARBOOK_MAX_LINKS_PER_USER} Yearbook links. "
-            "Revoke one before making another."))
+    if _yearbook_links_held(db, current_user) >= YEARBOOK_MAX_LINKS_PER_USER:
+        raise _too_many_links()
     expires_at = _expiry_from(ShareCreate(expires_in_days=body.expires_in_days) if body else None)
     raw, taken = _yearbook_snapshot(db, current_user, year, body)
     link = ShareLink(token=secrets.token_urlsafe(16), owner_id=current_user.id,
                      expires_at=expires_at, year=year, payload_json=raw, snapshot_at=taken)
     db.add(link)
     try:
+        # The cap is held by counting again inside the transaction that
+        # inserts: SQLite lets one writer at a time hold that transaction
+        # (the INSERT takes the write lock), so a create counts every link
+        # another create committed before it, and the one over the cap
+        # rolls back. The count above only saves the snapshot work.
+        db.flush()
+        if _yearbook_links_held(db, current_user) > YEARBOOK_MAX_LINKS_PER_USER:
+            db.rollback()
+            raise _too_many_links()
         db.commit()
     except IntegrityError:
         # A second create for the same year won the race: theirs stands.
@@ -723,7 +739,18 @@ def public_share(
     return out
 
 
-@router.get("/share/{token}/card.jpg")
+def head_like_get(request: Request, response: Response) -> Response:
+    """For a HEAD request: ``response``'s status and headers (also its
+    Content-Length) without the body. Link preview crawlers often send HEAD
+    before GET. A file response already answers HEAD on its own."""
+    if request.method != "HEAD" or getattr(response, "path", None) is not None:
+        return response
+    out = Response(status_code=response.status_code)
+    out.raw_headers = list(response.raw_headers)
+    return out
+
+
+@router.api_route("/share/{token}/card.jpg", methods=["GET", "HEAD"])
 def public_share_card(
     token: str,
     request: Request,
@@ -747,7 +774,7 @@ def public_share_card(
     }
     if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
         return Response(status_code=304, headers=headers)
-    return Response(content=link.preview_jpeg, media_type="image/jpeg", headers=headers)
+    return head_like_get(request, Response(content=link.preview_jpeg, media_type="image/jpeg", headers=headers))
 
 
 # ── The page at /share/<token>: link preview tags (served by backend.main) ────

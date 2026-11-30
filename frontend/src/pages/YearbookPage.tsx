@@ -144,7 +144,8 @@ function Story({ data, onClose, initialPage, onPageChange, currentId, onData }: 
     const next = await api.get<YearbookData>(`/stats/yearbook?year=${data.year}&${tzQuery()}`)
     onData(next)
   }, [data.year, onData])
-  const linkSection = useCallback(({ privateRev }: { privateRev: number }) => <YearbookLinkSection year={data.year} privateRev={privateRev} />, [data.year])
+  const linkSection = useCallback(({ privateRev, privateSaving }: { privateRev: number; privateSaving: boolean }) =>
+    <YearbookLinkSection year={data.year} privateRev={privateRev} privateSaving={privateSaving} />, [data.year])
   const saver = useYearbookSaver({ data, currentId, reload, linkSection })
   return (
     <>

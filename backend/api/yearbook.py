@@ -23,6 +23,7 @@ card's dismiss keep answering (the offer is then null).
 from __future__ import annotations
 
 import unicodedata
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
@@ -41,9 +42,10 @@ from backend.services.yearbook import PrivateSeries, series_key
 router = APIRouter(tags=["stats"])
 
 MAX_PRIVATE_SERIES = 500
-# A private series name longer than this is refused (422), never cut: a cut
-# name could stop matching its series. Book series names are free text, so
-# the limit is far above any real name.
+# A private series name is never cut (a cut name could stop matching its
+# series). A name longer than this is taken only when it is the series of a
+# book the reader can see (book series names are free text with no limit, so
+# every offered choice stays tickable); any other longer name is refused (422).
 SERIES_NAME_MAX = 4096
 
 
@@ -56,21 +58,39 @@ def _tz_query():
     return Query(None, max_length=TZ_NAME_MAX, description="IANA timezone name for DST-correct day bucketing")
 
 
-def clean_private_names(names) -> list[str]:
+def _long_series_keys(db: Session, user: User) -> set[str]:
+    """Keys of the series longer than SERIES_NAME_MAX of books ``user`` can see."""
+    from sqlalchemy import func
+
+    from backend.core.permissions import book_visibility_filter
+    from backend.models.book import Book
+    q = db.query(Book.series).filter(Book.series.isnot(None), func.length(Book.series) > SERIES_NAME_MAX)
+    vis = book_visibility_filter(db, user)
+    if vis is not True:
+        q = q.filter(vis)
+    return {series_key(r[0]) for r in q.distinct().all()}
+
+
+def clean_private_names(names, db: Session, user: User) -> list[str]:
     """Names from a client for the private list: NFC and trimmed, empty ones
-    dropped, one per ``series_key`` (first spelling wins). 422 when a name is
-    longer than SERIES_NAME_MAX. Used for the stored list, the share body and
-    the ``private=`` query, so every way in follows one rule."""
+    dropped, one per ``series_key`` (first spelling wins). A name longer than
+    SERIES_NAME_MAX is taken only when it is the series of a book ``user``
+    can see, else 422. Used for the stored list, the share body and the
+    ``private=`` query, so every way in follows one rule."""
     out: list[str] = []
     seen: set[str] = set()
+    long_keys: Optional[set[str]] = None
     for raw in names or ():
         if not isinstance(raw, str):
             continue
         name = unicodedata.normalize("NFC", raw).strip()
-        if len(name) > SERIES_NAME_MAX:
-            raise HTTPException(status_code=422,
-                                detail=f"A series name is longer than {SERIES_NAME_MAX} characters")
         k = series_key(name)
+        if len(name) > SERIES_NAME_MAX:
+            if long_keys is None:
+                long_keys = _long_series_keys(db, user)
+            if k not in long_keys:
+                raise HTTPException(status_code=422,
+                                    detail=f"A series name is longer than {SERIES_NAME_MAX} characters")
         if not k or k in seen:
             continue
         seen.add(k)
@@ -170,7 +190,7 @@ def put_yearbook_private(
     current_user: User = Depends(get_current_user),
 ) -> dict:
     yearbook_offer.ensure_open(db, DayCtx(tz_offset, tz))
-    wanted = {series_key(n): n for n in clean_private_names(body.series)}
+    wanted = {series_key(n): n for n in clean_private_names(body.series, db, current_user)}
     kept: set[str] = set()
     for row in db.query(YearbookPrivateSeries).filter(YearbookPrivateSeries.user_id == current_user.id).all():
         k = series_key(row.series_name)
@@ -200,7 +220,7 @@ def get_yearbook(
     yearbook_offer.ensure_open(db, day)
     if private is not None and len(private) > MAX_PRIVATE_SERIES:
         raise HTTPException(status_code=422, detail=f"At most {MAX_PRIVATE_SERIES} series can be kept private")
-    keep = stored_private(db, current_user.id) if private is None else clean_private_names(private)
+    keep = stored_private(db, current_user.id) if private is None else clean_private_names(private, db, current_user)
     if year is None:
         year = yearbook_offer.today_for(day).year
     # A future year has nothing in it, and 9999 would overflow the date math.

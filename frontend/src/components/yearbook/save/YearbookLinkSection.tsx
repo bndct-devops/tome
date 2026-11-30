@@ -39,7 +39,11 @@ function zoneBody() {
   return { tz_offset: new Date().getTimezoneOffset(), ...(tz ? { tz } : {}) }
 }
 
-export function YearbookLinkSection({ year, privateRev }: { year: number; privateRev: number }) {
+export function YearbookLinkSection({ year, privateRev, privateSaving = false }: {
+  year: number; privateRev: number
+  /** A keep-private change is still being saved: a link made now would hold the old list. */
+  privateSaving?: boolean
+}) {
   const { t, i18n } = useLingui()
   const [link, setLink] = useState<YearbookLink | null | undefined>(undefined) // undefined = loading
   const [expiryDays, setExpiryDays] = useState<number | null>(null)
@@ -89,13 +93,13 @@ export function YearbookLinkSection({ year, privateRev }: { year: number; privat
     }
   }, [year])
 
-  const create = () => run(async () => {
+  const create = () => privateSaving ? undefined : run(async () => {
     const r = await api.post<YearbookLink>(`/stats/yearbook/${year}/share`, { ...zoneBody(), ...(expiryDays ? { expires_in_days: expiryDays } : {}) })
     setLink(r)
     setChangedSince(false)
     if (!r.card?.image) void makePicture(r)
   })
-  const refresh = () => run(async () => {
+  const refresh = () => privateSaving ? undefined : run(async () => {
     const r = await api.post<YearbookLink>(`/stats/yearbook/${year}/share/refresh`, zoneBody())
     setLink(r)
     setChangedSince(false)
@@ -155,7 +159,7 @@ export function YearbookLinkSection({ year, privateRev }: { year: number; privat
             })}
           </div>
           <div className="lbtns">
-            <button type="button" className="lbtn pri" onClick={create} disabled={busy}><Trans>Create link</Trans></button>
+            <button type="button" className="lbtn pri" onClick={create} disabled={busy || privateSaving}><Trans>Create link</Trans></button>
           </div>
         </>
       ) : (
@@ -181,7 +185,7 @@ export function YearbookLinkSection({ year, privateRev }: { year: number; privat
               onRetry={() => { void makePicture(link) }} />
           )}
           <div className="lbtns">
-            <button type="button" className="lbtn" onClick={refresh} disabled={busy}><Trans>Refresh link</Trans></button>
+            <button type="button" className="lbtn" onClick={refresh} disabled={busy || privateSaving}><Trans>Refresh link</Trans></button>
             <button type="button" className="lbtn danger" onClick={revoke} disabled={busy}><Trans>Revoke link</Trans></button>
             {copied && <span className="lok" role="status"><Trans>Copied</Trans></span>}
           </div>
