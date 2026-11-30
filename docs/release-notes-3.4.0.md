@@ -10,7 +10,7 @@ A lot landed in 2026: a whole new look, performance improvements, a reading cale
 
 **Yearbook.** Your reading year as a story you page through, built from what your server recorded. Hours, books finished, the series you lived in and the ones you binged, your latest night, how fast you read, your fastest and longest book, the days you read, your favourites and the books you gave one star. A page with too little to say is left out, so a light year gets a shorter story and never a false line. Mine says 378 hours, not a single day missed, and one night that ended at 05:48.
 
-![Yearbook, the first page](https://raw.githubusercontent.com/bndct-devops/tome/main/docs/screenshots/yearbook.png)
+![Yearbook, the first page](https://raw.githubusercontent.com/bndct-devops/tome/main/docs/screenshots/yearbook.jpg)
 
 **Save it or share it.** Every page saves as an image, wide or tall, or all pages as a zip. You can also create a public link: it is served by your own server, shows a frozen copy of your year, can expire, and gets a preview card in chat apps.
 
