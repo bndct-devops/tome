@@ -1,0 +1,485 @@
+/* Yearbook: the story pages. Ported from the approved mockup (look "cover").
+   Its own dark surface in every Tome theme. Everything is sized in container
+   units of .yb-stage, so a page renders the same at any fixed size (the saved
+   images) as in the window: one design unit (1em inside .yb-page) is 1% of the
+   stage width on a landscape stage and 2.22% on a portrait one.
+   Headings and numbers are Onest 700/800, text Onest 400-600. */
+
+.yb-root{position:fixed;inset:0;z-index:60;background:#0c0b0a;color:#f4f1ec;font-family:Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.yb-stage{--hue:20;position:absolute;inset:0;container-type:size;overflow:hidden;background:#0c0b0a;color:#f4f1ec;font-family:Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+.yb-stage.fixed{position:relative;inset:auto}
+.yb-stage *{box-sizing:border-box;margin:0;padding:0}
+.yb-stage .yb-grad{position:absolute;inset:0;background:radial-gradient(120% 90% at 18% 0%,oklch(0.36 0.09 var(--hue)) 0%,oklch(0.21 0.05 var(--hue)) 42%,oklch(0.12 0.022 var(--hue)) 100%);transition:background .6s}
+.yb-stage .yb-bg{display:block;position:absolute;left:-14%;top:-14%;width:128%;height:128%;max-width:none;object-fit:cover;filter:blur(64px) saturate(1.5) brightness(.55)}
+.yb-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,7,6,.15),rgba(8,7,6,.62));pointer-events:none;z-index:1}
+
+/* Phone screens (DECISIONS.md, "iPhone"). The app runs edge to edge
+   (viewport-fit=cover, translucent status bar), so on an iPhone the status
+   bar, the Dynamic Island and the home indicator lie over the Yearbook. The
+   insets are custom properties so a test can set them (no browser engine in a
+   test emulates env()). --yb-top also clears the soft blur iOS 26 draws under
+   the status bar, which reaches about 28 px below it; without insets it is 0.
+   --yb-bleed: the backdrop reaches this far below the window, since a Home
+   Screen app on iOS 26 can leave a strip of screen under the window's fixed
+   box. On a screen without insets the stage keeps exactly the window's box. */
+:root{--yb-safe-top:env(safe-area-inset-top,0px);--yb-safe-right:env(safe-area-inset-right,0px);--yb-safe-bottom:env(safe-area-inset-bottom,0px);--yb-safe-left:env(safe-area-inset-left,0px);--yb-top:calc(var(--yb-safe-top) + min(28px,var(--yb-safe-top)*.45));--yb-bleed:120px}
+.yb-root{bottom:calc(-1*var(--yb-bleed))}
+/* The live stage is the safe box (its container units, controls and tap zones
+   stay clear of the status bar and the home indicator); its backdrop layers
+   reach every edge of the screen and the bleed. Pinch and double-tap do not
+   zoom the story (it pages by tap and swipe and scrolls nowhere). */
+.yb-root>.yb-stage{inset:var(--yb-top) var(--yb-safe-right) calc(var(--yb-bleed) + var(--yb-safe-bottom)) var(--yb-safe-left);overflow:visible;touch-action:none}
+.yb-root>.yb-stage>.yb-grad,.yb-root>.yb-stage::after{inset:calc(-1*var(--yb-top)) calc(-1*var(--yb-safe-right)) calc(-1*(var(--yb-bleed) + var(--yb-safe-bottom))) calc(-1*var(--yb-safe-left))}
+.yb-root>.yb-stage>.yb-grad{background:radial-gradient(120% 90% at 18% 0%,oklch(0.36 0.09 var(--hue)) 0%,oklch(0.21 0.05 var(--hue)) 42%,oklch(0.12 0.022 var(--hue)) 100%) top/100% calc(100% - var(--yb-bleed)) no-repeat,oklch(0.12 0.022 var(--hue))}
+.yb-root>.yb-stage::after{background:linear-gradient(180deg,rgba(8,7,6,.15),rgba(8,7,6,.62)) top/100% calc(100% - var(--yb-bleed)) no-repeat,linear-gradient(rgba(8,7,6,.62),rgba(8,7,6,.62)) bottom/100% var(--yb-bleed) no-repeat}
+
+.yb-page{position:absolute;inset:0;z-index:2;display:grid;font-size:min(1cqw,1.72cqh);padding:7.5em 6.5em 6.5em}
+.yb-page.split{grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:5em;align-items:center}
+.yb-page.full{grid-template-rows:auto minmax(0,1fr);gap:2.4em;padding-bottom:8em}
+.yb-page .txt{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.yb-page .vis{min-width:0;min-height:0;position:relative;display:flex;flex-direction:column;justify-content:safe center}
+.yb-page .in{animation:yb-rise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*110ms)}
+@keyframes yb-rise{from{opacity:0;transform:translateY(1.6em)}to{opacity:1;transform:none}}
+.yb-page .kicker{font:600 1.35em Onest;color:oklch(0.86 0.10 var(--hue))}
+.yb-page .big{font:800 15em/0.86 Onest;letter-spacing:-.05em;margin-top:.12em;white-space:nowrap}
+.yb-page .big.mid{font-size:11em}.yb-page .big.sm{font-size:7.5em;line-height:.95}
+.yb-page .big small{font-size:.36em;letter-spacing:-.02em;font-weight:700;margin-left:.25em}
+.yb-page .unit{font:700 3.3em/1.02 Onest;letter-spacing:-.02em;margin-top:.35em;text-wrap:balance}
+.yb-page .unit.head{font-size:4.6em}
+.yb-page .lead{font:500 2.05em/1.25 Onest;margin-top:.9em;max-width:19em;text-wrap:balance}
+.yb-page .sub{font:400 1.4em/1.45 Onest;color:rgba(244,241,236,.72);margin-top:1em;max-width:27em;text-wrap:pretty}
+.yb-page .sub.wide{max-width:44em}
+.yb-page .sub b,.yb-page .lead b{color:#fff;font-weight:600}
+.yb-stage .cv{display:block;border-radius:.45em;box-shadow:0 1em 2.4em rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.1);object-fit:cover;background:#222;aspect-ratio:2/3;max-width:none}
+.yb-stage .cv.blank{display:flex;align-items:flex-end;padding:.7em;overflow:hidden;background:oklch(0.42 0.06 var(--h,20));color:rgba(255,255,255,.85);font:600 1em/1.15 Onest;text-wrap:balance}
+.yb-stage .cv.blank span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:max(.6em,min(1em,var(--fs,1em)))}
+/* A cover in the story (Cover.tsx): the book's own colour until its picture has
+   loaded and decoded, then the picture fades in (at once when it came from the
+   cache). Its alt text never shows. The block is sized as the bare <img>
+   was and the picture lies over it. No overflow:hidden on the block: it
+   would let the wall's grid rows squeeze it (a scroll container has no
+   automatic minimum height). The fan keeps its absolute position
+   (.yb-page .fan .cv comes later). A still render draws a plain <img class="cv">. */
+.yb-stage .cv.ld{position:relative}
+.yb-stage .cv.ld>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;border-radius:inherit;color:transparent;opacity:0}
+.yb-stage .cv.ld.ld-fade>img{opacity:1;transition:opacity .18s ease-out}
+.yb-stage .cv.ld.ld-shown>img{opacity:1}
+
+.yb-stage .bars{position:absolute;top:1.2em;left:1.6em;right:1.6em;display:flex;gap:.4em;z-index:5;font-size:min(1cqw,1.72cqh)}
+.yb-stage .bars i{flex:1;height:.26em;min-height:2px;border-radius:9px;background:rgba(255,255,255,.2)}
+.yb-stage .bars i.done,.yb-stage .bars i.cur{background:rgba(255,255,255,.9)}
+.yb-stage .brand{position:absolute;top:2.6em;left:5.42em;z-index:5;font:700 1.2em Onest;letter-spacing:.02em;opacity:.75;display:flex;gap:.5em;align-items:center;font-size:min(1.2cqw,2.06cqh);white-space:nowrap}
+.yb-stage .brand svg{width:1.15em;height:1.15em}
+.yb-stage .brand .site{display:none;font-weight:500;opacity:.75;margin-left:.2em}
+.yb-stage.export .brand .site{display:inline}
+.yb-stage .asof{position:absolute;top:5em;left:6.5em;z-index:5;font:500 1em Onest;color:rgba(255,255,255,.55);font-size:min(1cqw,1.72cqh);white-space:nowrap}
+.yb-stage .ctl{position:absolute;top:2.2em;right:6.5em;z-index:6;display:flex;gap:.8em;font-size:min(1cqw,1.72cqh)}
+.yb-stage .chrome{position:absolute;right:6.5em;bottom:2.6em;z-index:6;display:flex;gap:.8em;align-items:center;font-size:min(1cqw,1.72cqh)}
+/* Chrome buttons: a dark frosted backing, so they read over a wall of covers
+   and stay quiet over the plain blurred backdrop. */
+.yb-stage .btn{font:500 1.15em Onest;color:#fff;background:rgba(14,13,12,.62);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.16);border-radius:.7em;padding:.7em 1.3em;display:flex;gap:.55em;align-items:center;cursor:pointer;box-shadow:0 .3em 1.2em rgba(0,0,0,.28)}
+.yb-stage .btn:hover{background:rgba(52,49,46,.78)}
+.yb-stage .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.yb-stage .btn:disabled{color:rgba(255,255,255,.35);cursor:default}
+.yb-stage .btn:disabled:hover{background:rgba(14,13,12,.62)}
+.yb-stage .btn svg{width:1.2em;height:1.2em}
+.yb-stage .btn.ic{padding:.7em}
+.yb-stage .count{position:absolute;left:6.5em;bottom:3.2em;font:500 1.1em Onest;color:rgba(255,255,255,.45);z-index:6;font-size:min(1.1cqw,1.9cqh)}
+.yb-stage .thanks{position:absolute;left:50%;bottom:3em;translate:-50% 0;z-index:6;width:max-content;max-width:36em;text-align:center;font:400 1.15em/1.45 Onest;color:rgba(255,255,255,.62);font-size:min(1.1cqw,1.9cqh);opacity:0;pointer-events:none;transition:opacity .6s ease .9s;user-select:text;-webkit-user-select:text}
+.yb-stage .thanks.on{opacity:1;pointer-events:auto}
+.yb-stage .thanks a{color:rgba(255,255,255,.92);text-decoration:underline;text-underline-offset:.2em;text-decoration-color:rgba(255,255,255,.35)}
+.yb-stage .thanks a:hover{text-decoration-color:currentColor}
+.yb-stage.export .thanks,.yb-stage.export .chrome,.yb-stage.export .count,.yb-stage.export .ctl,.yb-stage.export .bars{display:none}
+/* The link preview picture (YearbookFrame preview): the page alone and larger, since chat apps show it small. */
+.yb-stage.og .brand,.yb-stage.og .yb-page .txt{display:none}
+.yb-stage.og .yb-page{font-size:min(1.21cqw,2.3cqh);padding:2.4em 2.6em;grid-template-rows:minmax(0,1fr);gap:0}
+.yb-stage.og .yb-page .card{max-width:none}
+
+/* opening */
+.yb-page .fan{position:relative;height:36em}
+.yb-page .fan .cv{position:absolute;width:19em;left:50%;top:50%;transform-origin:50% 130%}
+.yb-page .fan .cv.f0{transform:translate(-50%,-50%) rotate(-15deg) translateX(-11em)}
+.yb-page .fan .cv.f1{transform:translate(-50%,-50%) rotate(14deg) translateX(11em)}
+.yb-page .fan .cv.f2{transform:translate(-50%,-54%);z-index:2}
+/* wall */
+.yb-page .wallbox{position:absolute;top:0;bottom:0;right:0;width:58%;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 22%);mask-image:linear-gradient(to right,transparent 0,#000 22%)}
+.yb-page .wall{position:absolute;inset:-12% -8%;display:grid;grid-template-columns:repeat(10,1fr);gap:.9em;transform:rotate(-8deg);align-content:center;animation:yb-drift 60s ease-in-out infinite alternate}
+.yb-page .wall .cv{width:100%;box-shadow:0 .5em 1.4em rgba(0,0,0,.45)}
+@keyframes yb-drift{from{translate:0 0}to{translate:0 -7em}}
+.yb-page .shelf{display:grid;grid-template-columns:repeat(7,1fr);gap:1.2em;align-content:center}
+.yb-page .shelf .cv{width:100%}
+.yb-page .mbars{display:flex;gap:.35em;align-items:flex-end;height:5em;margin-top:2em;max-width:24em}
+.yb-page .mbars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.4em;height:100%}
+.yb-page .mbars i{width:100%;border-radius:.25em;background:rgba(255,255,255,.28);min-height:2px}
+.yb-page .mbars i.hi{background:oklch(0.84 0.12 var(--hue))}
+.yb-page .mbars span{font:500 .85em Onest;color:rgba(255,255,255,.5)}
+.yb-page .mcap{font:400 1.05em Onest;color:rgba(255,255,255,.55);margin-top:.7em}
+/* eras */
+.yb-page .months-ax{display:flex;font:500 1em Onest;color:rgba(255,255,255,.4);margin:0 0 1.2em}
+.yb-page .months-ax span{flex:1}
+.yb-page .eras{display:flex;gap:.5em;align-items:flex-start}
+.yb-page .era{flex:var(--w) 1 0;min-width:0;display:flex;flex-direction:column;gap:.9em}
+.yb-page .era .cv{width:6.3em;height:9.45em;align-self:flex-start;flex:none}
+.yb-page .era .nocv{width:0;height:9.45em;flex:none}
+.yb-page .era .bar{height:.7em;border-radius:99px;background:oklch(0.78 0.13 var(--h))}
+.yb-page .era b{font:700 1.2em/1.15 Onest;display:block}
+.yb-page .era .lbl span{font:400 1.1em Onest;color:rgba(255,255,255,.62);display:block;margin-top:.3em;white-space:nowrap}
+.yb-page .era.tiny .cv{visibility:hidden;width:0}.yb-page .era.tiny .lbl{display:none}
+.yb-page .era.tiny .bar{background:rgba(255,255,255,.3)}
+.yb-page .detour{font:400 1.1em Onest;color:rgba(255,255,255,.55);margin-top:1.4em}
+.yb-page .detour i{display:inline-block;width:1.6em;height:.6em;border-radius:99px;background:rgba(255,255,255,.3);margin-right:.6em}
+/* gantt */
+.yb-page .gantt{display:grid;grid-template-columns:15em minmax(0,1fr);gap:.45em 1.5em;align-items:center;font-size:var(--gz,1em)}
+.yb-page .gantt .grow{display:contents}
+.yb-page .gantt b{font:500 1.1em Onest;white-space:nowrap;display:flex;justify-content:flex-end;gap:.3em;min-width:0;color:rgba(255,255,255,.85)}
+.yb-page .gantt b .tt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.yb-page .gantt b .ix{flex:none}
+.yb-page .gantt b.other{color:rgba(255,255,255,.55)}
+.yb-page .gantt .track{position:relative;height:1.15em}
+.yb-page .gantt .track i{position:absolute;top:0;bottom:0;border-radius:99px;background:oklch(0.78 0.13 var(--h));min-width:.5em}
+.yb-page .gantt .track i.other{background:rgba(255,255,255,.3)}
+.yb-page .gantt .ax{display:flex;font:500 1em Onest;color:rgba(255,255,255,.4);grid-column:2}
+.yb-page .gantt .ax span{flex:1}
+/* gaps */
+.yb-page .tiles{display:grid;grid-template-columns:repeat(var(--cols,15),1fr);gap:.55em}
+.yb-page .tiles i{aspect-ratio:2/3;border-radius:.3em;background:oklch(0.82 0.13 var(--hue))}
+.yb-page .tiles i.no{background:rgba(255,255,255,.12)}
+.yb-page .legend{display:flex;gap:2em;font:400 1.1em Onest;color:rgba(255,255,255,.6);margin-top:1em;flex-wrap:wrap}
+.yb-page .legend i{display:inline-block;width:.8em;height:.8em;border-radius:.2em;margin-right:.5em;background:oklch(0.82 0.13 var(--hue));vertical-align:-.05em}
+.yb-page .legend i.no{background:rgba(255,255,255,.18)}
+.yb-page .facts{display:flex;flex-direction:column;margin-top:2.2em}
+.yb-page .fact{display:flex;justify-content:space-between;align-items:baseline;gap:1.5em;border-top:1px solid rgba(255,255,255,.14);padding:1em 0}
+.yb-page .fact span{font:500 1.4em Onest;color:rgba(255,255,255,.9)}
+.yb-page .fact small{display:block;font:400 1.1em Onest;color:rgba(255,255,255,.55);margin-top:.3em}
+.yb-page .fact b{font:700 2.1em Onest;white-space:nowrap}
+/* binges */
+.yb-page .binge{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3em 2em;align-items:center;border-top:1px solid rgba(255,255,255,.13);padding:1.1em 0}
+.yb-page .binge:first-child{border-top:0}
+.yb-page .binge b{grid-column:1;grid-row:1;align-self:end;font:700 1.6em Onest}
+.yb-page .binge span{grid-column:1;grid-row:2;align-self:start;font:400 1.15em Onest;color:rgba(255,255,255,.65)}
+.yb-page .binge span em{font-style:normal;color:#fff;font-weight:500}
+.yb-page .binge .strip{display:flex;grid-column:2;grid-row:1/3;justify-content:flex-end;padding-left:1.5em}
+.yb-page .binge .strip .cv{width:3.5em;margin-left:-1.5em;box-shadow:-.4em .3em 1em rgba(0,0,0,.5);border-radius:.25em;font-size:.5em}
+.yb-page .binge .strip .cv:not(.blank){font-size:1em}
+/* night */
+.yb-page .clock{width:min(100%,34em);display:block;margin:0 auto;overflow:visible}
+/* fastest and longest */
+.yb-page .duel{display:grid;grid-template-columns:1fr 1fr;gap:2.5em;align-items:stretch}
+.yb-page .dcard{background:rgba(8,7,6,.5);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:2em;display:flex;flex-direction:column;gap:1.2em}
+.yb-page .dcard .top{display:flex;gap:1.6em;align-items:flex-end}
+.yb-page .dcard .cv{width:9em;flex:none}
+.yb-page .dcard .lab{font:500 1em Onest;letter-spacing:.14em;text-transform:uppercase;color:oklch(0.86 0.10 var(--hue))}
+.yb-page .dcard .n{font:800 5em/1 Onest;letter-spacing:-.03em;margin-top:.1em;white-space:nowrap}
+.yb-page .dcard .n small{font-size:.38em;font-weight:700;margin-left:.2em}
+.yb-page .dcard h3{font:700 1.5em/1.15 Onest}
+.yb-page .dcard p{font:400 1.1em Onest;color:rgba(255,255,255,.65);margin-top:.3em}
+.yb-page .dcard p.note{color:rgba(255,255,255,.6);margin-top:0}
+.yb-page .days{display:flex;gap:.22em;flex-wrap:wrap}
+.yb-page .days i{width:.85em;height:.85em;border-radius:.2em;background:rgba(255,255,255,.1)}
+.yb-page .days i.r{background:oklch(0.84 0.13 var(--hue))}
+/* heat */
+/* On a portrait stage the columns are given (one per week), so the width decides the cell size in every engine: Safari on an iPhone sized the cells from the row height and ran the grid off the screen. A landscape stage keeps its first rule (desktop unchanged). */
+.yb-page .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:.28em}
+@container (max-aspect-ratio: 1/1){.yb-page .heat{grid-template-columns:repeat(var(--cols,53),minmax(0,1fr));grid-template-rows:repeat(7,auto)}}
+.yb-page .heat i{aspect-ratio:1;border-radius:.2em;background:rgba(255,255,255,.07)}
+.yb-page .heatm{position:relative;height:1.4em;font:500 1em Onest;color:rgba(255,255,255,.45);margin-top:.7em}
+.yb-page .heatm span{position:absolute;top:0;white-space:nowrap}
+/* projection */
+.yb-page .proj svg{width:100%;height:100%;display:block;overflow:visible}
+/* favourites */
+.yb-page .favs{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4em;max-width:34em;margin:0 auto;width:100%}
+.yb-page .favs .cv{width:100%}
+/* one star */
+.yb-page .onestar{display:flex;flex-direction:column;align-items:center;gap:2.4em}
+.yb-page .onestar .lead-cv{width:20em}
+.yb-page .onestar .also{display:flex;gap:1em;align-items:center;justify-content:center;flex-wrap:nowrap}
+.yb-page .onestar .also .cv{width:5.4em}
+.yb-page .onestar .also .cv.blank{font-size:.55em;width:9.8em}
+.yb-page .onestar .more{font:500 1.2em Onest;color:rgba(255,255,255,.6);margin-left:.4em}
+.yb-page .onestar-line{display:flex;gap:.45em;align-items:baseline}
+.yb-page .onestar-line .star{width:.9em;height:.9em;flex:none;translate:0 .1em;color:oklch(0.86 0.12 var(--hue));fill:currentColor}
+/* pace */
+.yb-page .pacebars{display:flex;gap:.7em;align-items:flex-end;height:17em}
+.yb-page .pacebars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.5em;height:100%}
+.yb-page .pacebars b{font:600 1em Onest;color:rgba(255,255,255,.8)}
+.yb-page .pacebars i{width:100%;border-radius:.4em .4em .15em .15em;background:rgba(255,255,255,.2)}
+.yb-page .pacebars .dk i{background:oklch(0.82 0.12 var(--hue))}
+.yb-page .pacebars span{font:500 1em Onest;color:rgba(255,255,255,.5)}
+/* summary card */
+.yb-page .card{background:rgba(8,7,6,.5);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:2.6em 3em;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:2.2em 3em;align-items:center;max-width:66em;margin:0 auto;width:100%;transition:rotate .2s ease-out}
+.yb-page .card>*{min-width:0}
+.yb-page .card h2{font:800 4em/.98 Onest;letter-spacing:-.03em}
+.yb-page .card h2 span{color:oklch(0.86 0.12 var(--hue))}
+.yb-page .card .arch{font:500 1.4em Onest;color:rgba(255,255,255,.7);margin-top:.8em}
+.yb-page .card ol{list-style:none;margin-top:1.6em;display:flex;flex-direction:column;gap:.5em;font:400 1.15em Onest;color:rgba(255,255,255,.7)}
+.yb-page .card ol b{color:#fff;font-weight:500}
+.yb-page .quad{display:grid;grid-template-columns:1fr 1fr;gap:2em 2em}
+.yb-page .quad b{display:block;font:800 4em/1 Onest;letter-spacing:-.03em;white-space:nowrap}
+.yb-page .quad span{font:400 1.15em Onest;color:rgba(255,255,255,.65)}
+.yb-page .card .strip{display:flex;grid-column:1/-1;overflow:hidden;min-width:0;padding:1em 0 1.6em;margin:-1em 0 -1.6em}
+.yb-page .card .strip .cv{width:5em;margin-right:-1.3em;box-shadow:-.5em .4em 1.4em rgba(0,0,0,.5);font-size:.6em}
+.yb-page .card .strip .cv:not(.blank){font-size:1em}
+/* Nine covers on a narrow card: they shrink to fit (same overlap) instead of running past the card's edge. A strip that fits is unchanged. */
+.yb-page .card .strip .cv{min-width:0}.yb-page .card .strip .cv:last-child{margin-right:0}
+.yb-page .card footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font:400 1.1em Onest;color:rgba(255,255,255,.55)}
+.yb-page .card footer b{font:700 1.4em Onest;color:#fff;display:flex;gap:.45em;align-items:center}
+.yb-page .card footer svg{width:1.2em;height:1.2em}
+
+/* portrait: one column */
+@container (max-aspect-ratio: 1/1){
+  .yb-page{font-size:min(2.22cqw,1.1cqh);padding:7.5em 3.2em 9em}
+  .yb-stage .bars,.yb-stage .chrome,.yb-stage .count,.yb-stage .ctl{font-size:min(2.22cqw,1.1cqh)}
+  .yb-stage .brand{font-size:2.6cqw;left:2.6em}
+  .yb-stage .asof{font-size:2.5cqw;left:2.7em;top:4.4em;white-space:normal;right:2.7em}
+  /* The public page's line under the brand can take two lines; on a short phone the page's own top padding (height-based) would let the kicker run into it. */
+  .yb-stage.noted .yb-page{padding-top:max(7.5em,19cqw)}
+  .yb-stage .bars{left:1.8em;right:1.8em}
+  .yb-stage .ctl{right:1.8em;top:2em}
+  .yb-stage .chrome{right:0;left:0;justify-content:center;bottom:2.4em}
+  .yb-stage .chrome .ic,.yb-stage .count{display:none}
+  .yb-page.split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2.4em;align-items:start}
+  .yb-page .txt{justify-content:flex-start}.yb-page .vis{justify-content:safe center}
+  .yb-page .big{font-size:15em}.yb-page .big.mid{font-size:11em}.yb-page .big.sm{font-size:7.4em}
+  .yb-page .unit{font-size:3.4em}.yb-page .lead{font-size:2.2em}.yb-page .sub{font-size:1.65em}
+  .yb-page .fan{height:27em}.yb-page .fan .cv{width:15em}
+  .yb-page .fan .cv.f0{transform:translate(-50%,-50%) rotate(-14deg) translateX(-8em)}
+  .yb-page .fan .cv.f1{transform:translate(-50%,-50%) rotate(13deg) translateX(8em)}
+  .yb-page .wallbox{top:50em;left:0;width:auto;bottom:0;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 62%,transparent 88%);mask-image:linear-gradient(to bottom,transparent 0,#000 14%,#000 62%,transparent 88%)}
+  .yb-page .wall{grid-template-columns:repeat(8,1fr);inset:-4% -22%;align-content:start}
+  .yb-page .eras{flex-direction:column;align-items:stretch;gap:0}
+  .yb-page .era{flex:none;display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:.2em 1.4em;align-items:center;padding:.6em 0;border-top:1px solid rgba(255,255,255,.12)}
+  .yb-page .era .cv{grid-row:span 3;width:4.6em;height:auto}
+  .yb-page .era .nocv{grid-row:span 3;width:4.6em;height:6.9em}
+  .yb-page .era .bar{width:calc(var(--w)*var(--wu,5%));order:3;height:.6em}
+  .yb-page .era b{font-size:1.75em}.yb-page .era .lbl span{font-size:1.4em;margin:0}
+  .yb-page .era.tiny{display:none}.yb-page .months-ax{display:none}
+  .yb-page[data-id=eras] .sub{font-size:1.45em}
+  .yb-page .legend{font-size:1.3em;gap:1.2em}.yb-page .tiles{gap:.45em}
+  .yb-page .fact span{font-size:1.75em}.yb-page .fact small{font-size:1.4em}.yb-page .fact b{font-size:2.6em}
+  .yb-page .facts{margin-top:1.6em}
+  .yb-page[data-id=gaps] .sub{display:none}
+  .yb-page .binge b{font-size:1.9em}.yb-page .binge span{font-size:1.4em}.yb-page .binge .strip .cv{width:3.4em;margin-left:-2.1em}
+  .yb-page .binge:nth-child(n+5){display:none}
+  /* On a phone, eight covers per binge leave the series name room for one line, so four rows stay clear of the Save button. */
+  .yb-stage:not(.export) .binge .strip .cv:nth-child(n+9){display:none}
+  .yb-page .duel{grid-template-columns:1fr;gap:1.4em}.yb-page .dcard{padding:1.3em;gap:.7em}.yb-page .dcard .cv{width:6em}
+  .yb-page .dcard .lab{font-size:1.3em}.yb-page .dcard h3{font-size:1.8em}.yb-page .dcard p{font-size:1.4em}.yb-page .days i{width:1em;height:1em}
+  .yb-page[data-id=fast] .dcard>p.note{display:none}
+  .yb-page[data-id=pace] .facts{display:none}
+  .yb-page .heatm{font-size:1.3em}
+  .yb-page .favs{max-width:31em}
+  .yb-page .onestar{gap:1.8em}.yb-page .onestar .lead-cv{width:21em}.yb-page .onestar .also .cv{width:6em}.yb-page .onestar .more{font-size:1.5em}
+  .yb-page .card{grid-template-columns:minmax(0,1fr);gap:2em;padding:2.6em}.yb-page .card h2{font-size:4.2em}.yb-page .card .arch{font-size:1.6em}.yb-page .card ol{font-size:1.45em}
+  .yb-page .quad b{font-size:4.6em}.yb-page .quad span{font-size:1.45em}.yb-page .card .strip .cv{width:6.2em;margin-right:-1.9em}.yb-page .card footer{font-size:1.35em}
+  .yb-page .proj{height:26em}
+  .yb-page .mbars{max-width:none}.yb-page .mbars span{font-size:1.2em}.yb-page .mcap{font-size:1.4em}
+  .yb-page .shelf{grid-template-columns:repeat(5,1fr)}
+  .yb-page .gantt{grid-template-columns:16em minmax(0,1fr);gap:.7em 1em}.yb-page .gantt b{font-size:1.35em}.yb-page .gantt .track{height:1.3em}.yb-page .gantt .ax{font-size:1.15em}
+  /* a tall stage uses its height: up to 20 books, title over bar, rows spread out */
+  .yb-page[data-id=gantt] .vis{justify-content:flex-start}
+  .yb-page .gantt.stack{display:flex;flex-direction:column;align-items:stretch;width:100%;height:100%;max-height:100%;min-height:0}
+  .yb-page .gantt.stack .grow{display:flex;flex-direction:column;justify-content:center;gap:.35em;flex:1 1 0;min-height:0;max-height:7.5em}
+  .yb-page .gantt.stack b{justify-content:flex-start;font-size:1.7em;line-height:1.15}
+  .yb-page .gantt.stack .track{height:1.5em;flex:none}
+  .yb-page .gantt.stack .ax{flex:none;font-size:1.35em;margin-top:.9em}
+  /* the visual takes the room under the text and sits in its middle */
+  .yb-page.split .vis{align-self:stretch}
+  .yb-page .tiles{grid-template-columns:repeat(var(--pcols,10),1fr);gap:.6em}
+  .yb-page .fan{height:33em}.yb-page .fan .cv{width:17em}
+  .yb-page .fan .cv.f0{transform:translate(-50%,-50%) rotate(-14deg) translateX(-8.5em)}
+  .yb-page .fan .cv.f1{transform:translate(-50%,-50%) rotate(13deg) translateX(8.5em)}
+  .yb-page .clock{width:min(100%,44em)}
+  .yb-page .era{grid-template-columns:5.8em minmax(0,1fr);padding:.8em 0}
+  .yb-page .era .cv{width:5.8em}.yb-page .era .nocv{width:5.8em;height:8.7em}
+  .yb-page .era b{font-size:2em}.yb-page .era .lbl span{font-size:1.5em}.yb-page .era .bar{height:.75em}
+  .yb-page .detour{font-size:1.35em}
+  /* six or more named eras: compact rows, so the list stays above the Save button */
+  .yb-page .eras:has(>.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)) .era{grid-template-columns:3.9em minmax(0,1fr);padding:.45em 0}
+  .yb-page .eras:has(>.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)) .era .cv{width:3.9em;height:auto}
+  .yb-page .eras:has(>.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)) .era .nocv{width:3.9em;height:5.85em}
+  .yb-page .eras:has(>.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)~.era:not(.tiny)) .era b{font-size:1.7em}
+  .yb-page .binge{padding:1.4em 0}.yb-page .binge b{font-size:2.1em}.yb-page .binge span{font-size:1.5em}.yb-page .binge .strip .cv{width:4.4em;margin-left:-2.6em}
+  .yb-page .favs{max-width:40em}
+  .yb-page .days i{width:1.25em;height:1.25em}.yb-page .dcard .cv{width:7.5em}.yb-page .dcard .n{font-size:5.6em}
+  .yb-page .proj{height:34em}
+  .yb-page .proj text.mo{font-size:19px}.yb-page .proj text.now{font-size:20px}.yb-page .proj text.end{font-size:28px}
+  .yb-page .heatm{font-size:1.4em}
+  /* the thank-you line sits under the card on the live last page (never in an image) */
+  .yb-stage:not(.export) .yb-page[data-id=card]{padding-bottom:15em}
+  .yb-page .pacebars b{font-size:1.2em}.yb-page .pacebars span{font-size:1.2em}.yb-page .pacebars{height:20em;gap:.5em}
+  .yb-stage .thanks{font-size:2.9cqw;bottom:6.8em;max-width:28em;width:auto;left:2em;right:2em;translate:none}
+}
+
+/* Phone: the band. On an iPhone in Home Screen mode (iOS 26) the page ends one
+   status-bar height above the bottom of the screen and iOS fills the rest with
+   the page background; nothing the page draws reaches it (the bleed above does
+   not). So on a touch screen in portrait the bottom of the stage fades into that
+   colour (--yb-band; useYearbookScreen sets the page background and theme-color
+   to it) over its last 30%, eased, above the backdrop and the pages but under
+   the controls. The panel's footer and the loading screen end in it the same way.
+   Desktop and saved images never get this. */
+:root{--yb-band:#0c0b0a;--yb-fade:linear-gradient(to bottom,rgb(12 11 10/0) 0%,rgb(12 11 10/.03) 16%,rgb(12 11 10/.09) 30%,rgb(12 11 10/.2) 45%,rgb(12 11 10/.38) 60%,rgb(12 11 10/.6) 75%,rgb(12 11 10/.84) 89%,var(--yb-band) 100%)}
+@media (pointer:coarse) and (orientation:portrait){
+  .yb-root>.yb-stage::before{content:"";position:absolute;left:calc(-1*var(--yb-safe-left));right:calc(-1*var(--yb-safe-right));bottom:calc(-1*var(--yb-safe-bottom));height:calc(30% + var(--yb-safe-bottom));z-index:4;pointer-events:none;background:var(--yb-fade)}
+  .yb-root .yb-sheet .foot{background:linear-gradient(#151413 45%,var(--yb-band))}
+  .yb-veil::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30%;pointer-events:none;background:var(--yb-fade)}
+}
+
+/* On a live phone the fan is held to the stage's width (the side covers ran past both screen edges); saved images keep the larger fan. */
+@container (max-aspect-ratio: 1/1){.yb-stage:not(.export) .yb-page .fan{font-size:min(1em,1.85cqw)}}
+
+/* mouse extras and entrances (never in a still render, never under reduced motion) */
+.yb-page .fan,.yb-page .favs,.yb-page .shelf,.yb-page .dcard .top,.yb-page .binge .strip,.yb-page .card .strip,.yb-page .era,.yb-page .tiltbox,.yb-page .onestar .also{perspective:900px}
+.yb-stage .cv{transition:rotate .18s ease-out,scale .18s ease-out,translate .18s ease-out,filter .18s}
+.yb-stage .cv.hot{filter:brightness(1.1) saturate(1.08);z-index:5;position:relative}
+.yb-page .fan .cv.hot{z-index:6;position:absolute}
+.yb-stage.tilt .binge .strip .cv:hover,.yb-stage.tilt .card .strip .cv:hover,.yb-stage.tilt .onestar .also .cv:hover{translate:0 -.7em;z-index:5;position:relative}
+.yb-stage.tilt .wall .cv:hover{scale:1.14;z-index:5;position:relative;filter:brightness(1.12)}
+.yb-page .tiles i{animation:yb-pop .45s cubic-bezier(.2,.9,.3,1.3) both;animation-delay:calc(var(--n)*22ms + 350ms)}
+@keyframes yb-pop{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
+.yb-page .pacebars i,.yb-page .mbars i{transform-origin:bottom;animation:yb-growy .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--n)*45ms + 350ms)}
+@keyframes yb-growy{from{transform:scaleY(0)}to{transform:none}}
+.yb-page .era .bar,.yb-page .gantt .track i{transform-origin:left;animation:yb-growx .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--n)*130ms + 400ms)}
+.yb-page .gantt .track i{animation-delay:calc(var(--n)*60ms + 400ms)}
+@keyframes yb-growx{from{transform:scaleX(0)}to{transform:none}}
+.yb-page .heat i{animation:yb-fade .5s both;animation-delay:calc(var(--c)*9ms + 300ms)}
+@keyframes yb-fade{from{opacity:0}to{opacity:1}}
+.yb-page .proj .line{stroke-dasharray:1;animation:yb-draw 1.6s cubic-bezier(.3,.6,.2,1) .4s both}
+.yb-page .proj .fut{animation:yb-fade .5s 1.9s both}
+@keyframes yb-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.yb-page .clock line{animation:yb-fade .4s both;animation-delay:calc(var(--n)*25ms + 350ms)}
+.yb-stage.fine .clock line[data-tip]:hover{stroke:#fff}
+.yb-page .proj .scrub{pointer-events:none;opacity:0}
+.yb-stage.fine .proj:hover .scrub{opacity:1}
+.yb-stage.fine [data-tip]{cursor:default}
+.yb-stage.fine .pacebars div:hover i,.yb-stage.fine .mbars div:hover i{filter:brightness(1.25)}
+.yb-stage.fine .heat i[data-tip]:hover,.yb-stage.fine .gantt .track i:hover,.yb-stage.fine .era:hover .bar,.yb-stage.fine .tiles i:hover{outline:2px solid rgba(255,255,255,.8);outline-offset:1px}
+.yb-stage.still *,.yb-stage.still *::before,.yb-stage.still *::after{animation:none!important;transition:none!important}
+.yb-stage.still .thanks{transition:none}
+@media (prefers-reduced-motion:reduce){
+  .yb-stage *{animation:none!important}
+  .yb-stage .cv,.yb-stage .cv.ld>img,.yb-page .card,.yb-stage .thanks,.yb-stage .yb-grad{transition:none!important}
+}
+
+.yb-tip{position:fixed;z-index:80;pointer-events:none;background:rgba(12,11,10,.94);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 12px;font:500 13px/1.4 Onest,system-ui,sans-serif;color:#fff;opacity:0;transition:opacity .12s;max-width:260px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.yb-tip.on{opacity:1}
+.yb-tip small{display:block;font:400 12px Onest,system-ui,sans-serif;color:rgba(255,255,255,.65)}
+
+/* loading, empty and error states share the stage */
+.yb-state{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:2em;font-size:min(1cqw,1.72cqh)}
+.yb-state .box{max-width:44em;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1.2em}
+.yb-state h1{font:800 4.4em/1.02 Onest;letter-spacing:-.02em;text-wrap:balance}
+.yb-state p{font:400 1.5em/1.45 Onest;color:rgba(244,241,236,.72);text-wrap:pretty}
+.yb-state .row{display:flex;gap:.8em;flex-wrap:wrap;justify-content:center;margin-top:.8em}
+.yb-state .btn{font-size:1.3em}
+.yb-loading{animation:yb-fade .3s .4s both}
+.yb-loading i{display:block;width:3em;height:3em;border-radius:99px;border:.25em solid rgba(255,255,255,.18);border-top-color:rgba(255,255,255,.8);animation:yb-spin 1s linear infinite}
+@keyframes yb-spin{to{transform:rotate(360deg)}}
+@container (max-aspect-ratio: 1/1){
+  .yb-state{font-size:min(2.22cqw,1.1cqh)}
+  .yb-state h1{font-size:4em}.yb-state p{font-size:1.7em}.yb-state .btn{font-size:1.6em}
+}
+
+/* Save: the split button in the chrome (it stays on the phone, where previous and next hide) */
+.yb-stage .yb-split{display:flex}
+.yb-stage .yb-split .btn.main{border-radius:.7em 0 0 .7em;padding-right:1em}
+.yb-stage .yb-split .btn.more{border-radius:0 .7em .7em 0;border-left-color:rgba(255,255,255,.1);padding:.7em .8em}
+.yb-stage .yb-split .btn[aria-busy=true]{cursor:progress}
+@container (max-aspect-ratio: 1/1){.yb-stage .yb-split .btn{font-size:1.5em}}
+
+/* Save: the panel */
+.yb-scrim{position:fixed;inset:0;z-index:70}
+.yb-sheet{position:fixed;top:0;right:0;bottom:0;z-index:71;width:390px;max-width:100vw;background:#151413;border-left:1px solid rgba(255,255,255,.12);padding:26px 24px 32px;overflow:auto;overscroll-behavior:contain;font:400 14px/1.45 Onest,system-ui,sans-serif;color:#f4f1ec;transform:translateX(102%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.7,.2,1),visibility 0s .25s;box-shadow:-30px 0 80px rgba(0,0,0,.5);-webkit-font-smoothing:antialiased}
+.yb-sheet.on{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.yb-sheet *{box-sizing:border-box;margin:0}
+.yb-sheet h2{font:700 22px Onest,system-ui,sans-serif;display:flex;justify-content:space-between;align-items:center}
+.yb-sheet h2 .x{background:none;border:0;color:rgba(255,255,255,.65);cursor:pointer;padding:6px;margin:-6px;border-radius:8px;display:grid;place-items:center}
+.yb-sheet h2 .x svg{width:20px;height:20px}
+.yb-sheet h2 .x:hover{color:#fff;background:rgba(255,255,255,.08)}
+.yb-sheet h3{font:500 12px Onest,system-ui,sans-serif;color:rgba(255,255,255,.55);margin:22px 0 9px}
+.yb-sheet .seg{display:flex;background:rgba(255,255,255,.07);border-radius:10px;padding:3px;gap:3px}
+.yb-sheet .seg label{flex:1;text-align:center;color:rgba(255,255,255,.75);font:500 13px Onest,system-ui,sans-serif;padding:8px 6px;border-radius:8px;cursor:pointer;position:relative}
+.yb-sheet .seg label:hover{color:#fff}
+.yb-sheet .seg label.on{background:#f4f1ec;color:#141312}
+.yb-sheet .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.yb-sheet .seg label:has(input:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.yb-sheet .plist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.yb-sheet .priv{display:flex;flex-direction:column;gap:6px}
+.yb-sheet .plist label,.yb-sheet .priv label{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.05);border-radius:8px;padding:7px 9px;cursor:pointer;font-size:13px;min-width:0}
+.yb-sheet .plist label span,.yb-sheet .priv label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.yb-sheet input[type=checkbox]{accent-color:#f4f1ec;flex:none;width:15px;height:15px}
+.yb-sheet input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.yb-sheet .priv label:has(input:disabled){cursor:progress;opacity:.7}
+.yb-sheet p.note{font-size:12.5px;color:rgba(255,255,255,.55);margin-top:8px}
+.yb-sheet{display:flex;flex-direction:column}
+.yb-sheet .foot{position:sticky;bottom:-32px;margin:24px -24px -32px;padding:16px 24px 24px;background:#151413;border-top:1px solid rgba(255,255,255,.08)}
+/* Phone: the panel clears the status bar (and the blur under it) and the home indicator, scrolls but never zooms, and its colour reaches the bottom of the screen (the shadow fills the strip under the window, see --yb-bleed). */
+.yb-sheet{padding:max(26px,calc(var(--yb-top) + 14px)) calc(24px + var(--yb-safe-right)) calc(32px + var(--yb-safe-bottom)) 24px;touch-action:pan-y;box-shadow:-30px 0 80px rgba(0,0,0,.5),0 var(--yb-bleed) 0 #151413}
+.yb-sheet .foot{bottom:calc(-32px - var(--yb-safe-bottom));margin:24px calc(-24px - var(--yb-safe-right)) calc(-32px - var(--yb-safe-bottom)) -24px;padding:16px calc(24px + var(--yb-safe-right)) calc(24px + var(--yb-safe-bottom)) 24px}
+.yb-scrim{touch-action:none}
+/* A phone-wide window: the panel takes the whole width (a 12 px strip of the story at its side read as a mistake). */
+@media (max-width:440px){.yb-sheet{width:100%;border-left:0}}
+.yb-sheet .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.yb-sheet .acts button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;font:500 14px Onest,system-ui,sans-serif;padding:12px 6px;border-radius:12px;cursor:pointer}
+.yb-sheet .acts button:hover:not(:disabled){background:rgba(255,255,255,.16)}
+.yb-sheet .acts button.pri{background:#f4f1ec;color:#141312;border-color:#f4f1ec}
+.yb-sheet .acts button:disabled{opacity:.35;cursor:not-allowed}
+.yb-sheet .acts button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.yb-sheet .status{min-height:20px;margin-top:12px;font-size:13px;color:rgba(255,255,255,.85);overflow-wrap:anywhere}
+
+/* Save: the toast after the main button */
+.yb-toast{position:fixed;left:50%;bottom:96px;translate:-50% 0;z-index:72;background:#f4f1ec;color:#141312;font:500 14px Onest,system-ui,sans-serif;padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.yb-toast{bottom:calc(96px + var(--yb-safe-bottom))}
+.yb-toast.on{opacity:1}
+.yb-toast:empty{display:none}
+
+/* Save: the loading screen ("light up") */
+.yb-veil{position:fixed;inset:0;z-index:75;background:#0b0a09;display:grid;place-items:center;overflow:hidden;color:#f4f1ec;font:500 16px Onest,system-ui,sans-serif;opacity:0;transition:opacity .2s;pointer-events:auto;-webkit-font-smoothing:antialiased}
+.yb-veil{touch-action:none;box-shadow:0 var(--yb-bleed) 0 #0b0a09}
+.yb-veil.on{opacity:1}
+.yb-veil .vbg{position:absolute;inset:-14%;display:flex;filter:blur(70px) saturate(1.5) brightness(.5)}
+.yb-veil .vbg img,.yb-veil .vbg i{flex:1;min-width:0;height:100%;object-fit:cover;opacity:0;transition:opacity 1s;display:block}
+.yb-veil .vbg i{background:oklch(0.42 0.06 var(--h,20))}
+.yb-veil .vbg .on{opacity:1}
+.yb-veil .vbox{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;transform:scale(1.45)}
+.yb-veil .vshelf{display:grid;gap:7px;justify-content:center;margin:0 auto}
+.yb-veil .vshelf img,.yb-veil .vshelf i{display:block;width:46px;height:69px;border-radius:4px;object-fit:cover;filter:grayscale(1) brightness(.35);transition:filter .5s,scale .4s cubic-bezier(.2,1.6,.4,1),box-shadow .4s}
+.yb-veil .vshelf i{background:oklch(0.42 0.06 var(--h,20))}
+.yb-veil .vshelf .lit{filter:none;scale:1.07;box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.yb-veil .vtitle{font:700 22px Onest,system-ui,sans-serif;margin-top:26px}
+.yb-veil .vsub{font:400 14px Onest,system-ui,sans-serif;color:rgba(244,241,236,.6);margin-top:6px;min-height:20px}
+@media (max-width:700px){.yb-veil .vbox{transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){
+  .yb-sheet,.yb-sheet.on,.yb-toast{transition:none}
+  .yb-veil,.yb-veil .vbg img,.yb-veil .vbg i,.yb-veil .vshelf img,.yb-veil .vshelf i{transition:none}
+  .yb-veil .vshelf .lit{scale:1}
+}
+
+/* Share: the link section of the panel */
+.yb-sheet .yb-link{margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
+.yb-sheet .yb-link h3{margin-top:18px}
+.yb-sheet .lurl{display:flex;gap:6px;align-items:center}
+.yb-sheet .lurl code{flex:1;min-width:0;height:38px;display:flex;align-items:center;padding:0 10px;border-radius:9px;background:rgba(255,255,255,.07);font:500 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#f4f1ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all;-webkit-user-select:all}
+.yb-sheet .lbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.yb-sheet .lbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;font:500 13px Onest,system-ui,sans-serif;padding:9px 14px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.yb-sheet .lbtn:hover:not(:disabled){background:rgba(255,255,255,.16)}
+.yb-sheet .lbtn.pri{background:#f4f1ec;color:#141312;border-color:#f4f1ec}
+.yb-sheet .lbtn.danger{color:#ffb4a8;border-color:rgba(255,140,120,.3);background:rgba(255,110,90,.08)}
+.yb-sheet .lbtn.danger:hover:not(:disabled){background:rgba(255,110,90,.16)}
+.yb-sheet .lbtn.ic{width:38px;height:38px;padding:0;justify-content:center;flex:none}
+.yb-sheet .lbtn svg{width:16px;height:16px}
+.yb-sheet .lbtn:disabled{opacity:.4;cursor:not-allowed}
+.yb-sheet .lbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.yb-sheet .lok{font-size:12.5px;color:rgba(255,255,255,.7)}
+.yb-sheet p.note.warn{color:#ffd29a}
+.yb-sheet .yb-unfurl{margin-top:14px}
+.yb-sheet .ucard{display:flex;flex-direction:column;max-width:340px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.yb-sheet .ucard img,.yb-sheet .ucard .uimg{display:block;width:100%;height:auto;aspect-ratio:1200/630;object-fit:cover;background:#0c0b0a}
+.yb-sheet .ucard .uimg.none{display:none}
+.yb-sheet .ucard .utext{display:flex;flex-direction:column;gap:2px;padding:9px 12px 11px;min-width:0}
+.yb-sheet .ucard .utext b{font:600 13.5px Onest,system-ui,sans-serif;color:#f4f1ec}
+.yb-sheet .ucard .utext span{font:400 12.5px/1.35 Onest,system-ui,sans-serif;color:rgba(255,255,255,.7)}
+.yb-sheet .ucard .utext .uhost{font-size:11.5px;color:rgba(255,255,255,.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yb-sheet .lretry{background:none;border:0;padding:0;color:#f4f1ec;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.yb-sheet .lretry:disabled{opacity:.5;cursor:not-allowed}
+.yb-sheet .lretry:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:3px}

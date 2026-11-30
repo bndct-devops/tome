@@ -187,6 +187,8 @@ export function NotificationBell() {
                     'mt-0.5 flex items-center justify-center w-9 h-9 rounded-full shrink-0',
                     n.kind === 'wish_fulfilled' || n.kind === 'goal_reached'
                       ? 'bg-success/15 text-success'
+                      : n.kind === 'yearbook'
+                        ? 'bg-primary/15 text-primary'
                       : n.kind === 'channel_blocked'
                         ? 'bg-destructive/15 text-destructive'
                         : 'bg-secondary text-muted-foreground'

@@ -17,6 +17,7 @@ from backend.core.security import get_current_user
 from backend.models.notification import Notification, NotificationChannel
 from backend.models.user import User
 from backend.services.audit import audit
+from backend.services.reading_day import TZ_NAME_MAX, TZ_OFFSET_LIMIT
 
 router = APIRouter(tags=["notifications"])
 
@@ -43,10 +44,20 @@ class NotificationOut(BaseModel):
 @router.get("/notifications", response_model=list[NotificationOut])
 def list_notifications(
     unread: Optional[bool] = Query(None, description="Filter to unread only when true"),
+    tz_offset: Optional[int] = Query(None, ge=-TZ_OFFSET_LIMIT, le=TZ_OFFSET_LIMIT,
+                                     description="Client timezone offset in minutes (JS getTimezoneOffset)"),
+    tz: Optional[str] = Query(None, max_length=TZ_NAME_MAX, description="IANA timezone name"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Return current user's notifications, newest first."""
+    """Return current user's notifications, newest first.
+
+    Also where the Yearbook notice is made (once per user and year, when the
+    rule in services/yearbook_offer.py offers one): the bell asks on every
+    page, so no scheduler is needed and only readers who open Tome are checked."""
+    from backend.services import yearbook_offer
+    from backend.services.reading_day import DayCtx
+    yearbook_offer.ensure_notice(db, current_user, DayCtx(tz_offset or 0, tz))
     q = db.query(Notification).filter(Notification.user_id == current_user.id)
     if unread is True:
         q = q.filter(Notification.read == False)  # noqa: E712

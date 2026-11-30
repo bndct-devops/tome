@@ -23,6 +23,7 @@ Built with FastAPI, React, and SQLite. Ships as a single Docker image.
 - **Reading stats** -- session tracking, streaks, time-of-day heatmaps, reading pace, completion estimates, genre trends, monthly comparisons, and per-book breakdowns -- all powered by real session data from your e-reader
 - **Reading goals** -- books a year or a month, minutes or pages a day or a week, reading days a week, or finishing a book or series by a date. Each goal shows how far ahead or behind pace you are, on Home and in Stats. [Details](https://tome.bndct.sh/docs/stats#goals)
 - **Calendar** -- every month of your reading as a calendar: the books you had open each day as chips, a card for any day with what you read, how far you got, your pace, and when you read. [Details](https://tome.bndct.sh/docs/calendar)
+- **Yearbook** -- your year in books as pages to click through: hours, the books read to the end, series by series, binges, late nights and pace, for any year with reading. It is seasonal: open from 1 December to 31 January (and for two weeks after the update), from Stats, Home and the bell, and not reachable the rest of the year; share links you already made keep working all year. `TOME_YEARBOOK_ALWAYS=true` keeps it open all year. Save the pages as images, keep a series private, or share a read-only link served by your own server. [Details](https://tome.bndct.sh/docs/yearbook)
 - **Hardcover sync** -- push your ratings (half-stars included), progress, and finish dates to your [Hardcover](https://hardcover.app) profile. One-way, opt-in, per-user; nothing is ever deleted on Hardcover. If you don't know Hardcover yet: it's the indie, ad-free Goodreads alternative with a public API -- well worth a look even without Tome. [Details](https://tome.bndct.sh/docs/hardcover)
 - **Metadata from 3 sources** -- fetch and compare metadata from [Hardcover](https://hardcover.app), Google Books, and OpenLibrary with a side-by-side diff UI
 - **Built-in reader** -- EPUBs, manga (CBZ/CBR), and PDFs render directly in the browser. Two-page spread, RTL mode, webtoon scroll, pinch-to-zoom on mobile. [Details](docs/reader.md)
@@ -155,6 +156,7 @@ Did click? **Don't run it on your laptop long-term.** Move `~/Tome` to an always
 | `TOME_HARDCOVER_TOKEN` | No | -- | [Hardcover](https://hardcover.app) API token for metadata |
 | `TOME_AUTO_IMPORT` | No | `false` | Auto-import files from the bindery on a schedule |
 | `TOME_AUTO_IMPORT_INTERVAL` | No | `300` | Seconds between auto-import scans |
+| `TOME_YEARBOOK_ALWAYS` | No | `false` | Keep the Yearbook open all year instead of 1 December to 31 January. The Home card and bell notice still come only in their season |
 | `TOME_SCAN_WORKERS` | No | `1` | Parallel scan workers (>1 = multi-process; ~60–80 MB each) |
 | `TOME_LOG_LEVEL` | No | `INFO` | Level of Tome's own log lines: `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `TOME_KOSYNC_POSITION_BRIDGE` | No | `false` | Experimental: let TomeSync plugin devices pick up progress pushed by third-party KOSync clients for library books (read-only bridge). Books Tome only knows from a reader, without a file, always do |

@@ -1,0 +1,419 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro'
+import SectionHero from '../../components/SectionHero.astro'
+import DocsMeta from '../../components/DocsMeta.astro'
+import Callout from '../../components/Callout.astro'
+import { ThemedShot } from '../../components/ThemedShot'
+import { withBase } from '../../lib/path'
+---
+<DocsLayout title="Yearbook" description="Your year in books as pages you click through: what it counts and how, saving images, keeping a series private, and sharing it as a link from your own server.">
+  <SectionHero section="features" />
+  <h1>Yearbook</h1>
+  <p>
+    The Yearbook is your year of reading told as a short story of pages you click through: how
+    long you read, the books you read to the end, the series that ran through the year, your
+    latest night, your pace, your days with a book. It is a Wrapped-style year in review, built
+    by your own Tome server from your own reading. You can save the pages as images or share them
+    as a link that your server serves.
+  </p>
+  <DocsMeta />
+
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-open" alt="The first Yearbook page: the year in large type, the hours read and the sittings, and the covers of the three series read most, fanned out" />
+  </div>
+
+  <h2>When it is available</h2>
+  <p>
+    The Yearbook is seasonal. It is open from <strong>1 December to 31 January</strong>, both
+    days included, and for the first two weeks after your server first runs a version with
+    Yearbook. The dates are your own reading day, in your time zone with the 4 am rollover.
+  </p>
+  <p>
+    The rest of the year it is not reachable: no Stats button, no Home card, no notice, no link on
+    the Year in review tile, and opening <code>/yearbook</code> shows a short page saying when it
+    comes back. Keep private and making or refreshing a share link wait for the season too.
+    Share links you already made keep working all year until they expire or you revoke them, and
+    Settings → Share links still lists them with Open, copy and revoke. Your reading is counted
+    all year as always; only the Yearbook pages wait.
+  </p>
+  <p>
+    An admin who wants it open all year can set <code>TOME_YEARBOOK_ALWAYS=true</code>. The
+    Stats button, the pages, Keep private and share links then work on every day; the Home card
+    and the bell notice still come only in December, January and the first two weeks.
+  </p>
+
+  <h2>Where to find it</h2>
+  <ul>
+    <li><strong>Stats</strong>: a <strong>Yearbook</strong> button next to the Stats title, on
+      every tab, while the Yearbook is open. It opens a menu of every year that has a Yearbook,
+      with the running year marked "so far", so earlier years can be opened in the season too.
+      The button is hidden when no year has one.</li>
+    <li><strong>Year in review</strong>: while the Yearbook is open, this tile on Stats has a link
+      "Open your Yearbook" under its numbers, for the year most of the tile's days fall in, when
+      that year has a Yearbook.</li>
+    <li><strong>Home</strong>: a card under the Home heading, at the times described below. Close
+      it with the X and it stays closed for that year, on every device.</li>
+    <li><strong>The bell</strong>: one notice per year, at the same times as the card.</li>
+    <li>The address is <code>/yearbook</code> for the current year and
+      <code>/yearbook/2025</code> for any other.</li>
+  </ul>
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-home" alt="Home with the Yearbook card under the heading: the year so far as a Yearbook, an Open Yearbook button and a close button" />
+  </div>
+  <div class="docs-shot-bare">
+    <ThemedShot client:load name="yearbook-bell" alt="The notification bell open, with one notice: Your 2026 so far in the Yearbook" />
+  </div>
+
+  <h3>When Home and the bell offer it</h3>
+  <p>
+    The Home card and the bell notice appear only inside the season, and say which year:
+  </p>
+  <ul>
+    <li><strong>In January</strong>: the year that just ended.</li>
+    <li><strong>In December</strong>: the running year, so far.</li>
+    <li><strong>For two weeks after your server first runs a version with Yearbook</strong>: from
+      July on the running year, before July the year that ended. If that year has nothing to
+      show, the other one.</li>
+    <li>On any other day, neither appears.</li>
+  </ul>
+  <p>
+    A year is offered only when it has enough to show: at least an hour of reading in it, or a
+    book marked read in it. The dates follow your own time zone.
+  </p>
+  <p>
+    Each year gets at most one notice, so a notice in December also covers that year in January.
+    A card you close in December stays closed for that year in January too. The notice stays in
+    the bell: it is never sent to ntfy, Gotify or a webhook, even when you have set one up for
+    other notices.
+  </p>
+  <p>
+    It opens over the app on a dark page of its own, the same in every theme. Each page takes
+    its colours and backdrop from a cover on it. Move with the arrow keys, A and D, or Space, click the
+    right side of the page for the next one and the left side for the previous one, scroll with
+    a mouse wheel or trackpad (one scroll is one page, down for the next and up for the previous),
+    or swipe on a phone. <code>Esc</code> or the close button takes you back. Hover a chart for
+    its exact values, or a cover for the book's series and volume and when you finished it and
+    how long you read it that year.
+  </p>
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-books" alt="The books page: 64 books read to the end, the words read, books finished per month, and a tilted wall of the covers of every book read to the end" />
+  </div>
+  <figure style="margin: 1.5rem auto; max-width: 360px;">
+    <ThemedShot client:load name="mobile-yearbook" alt="The last Yearbook page on a phone: the summary card with the hours, books, days with a book and words, short lines about the year and a strip of covers" />
+  </figure>
+
+  <h2>Any year, and the year so far</h2>
+  <p>
+    A Yearbook exists for every year you have reading in, and in the season you can open any of
+    them. In December (and in the introduction weeks) the current year is still running: it covers 1 January to today
+    (or to yesterday when you have not read yet today, since today is not a missed day yet) and
+    says so: shares of the year are "of the year so far", and one page projects where you will be
+    on 31 December at the pace of your last 60 days. Once the year is over, the same pages cover
+    the whole year and the projection is gone.
+  </p>
+  <p>
+    Days and hours are your local time, with the same 4 am rollover as
+    <a href={withBase("/docs/stats")}>Reading stats</a>: reading at 2:30 am belongs to the
+    evening before. Total time, pages and reading days match Stats for the same year.
+  </p>
+
+  <h2>Where the numbers come from</h2>
+  <p>
+    Everything that writes reading sessions to Tome feeds the Yearbook, the same sources Stats
+    uses:
+  </p>
+  <ul>
+    <li><a href={withBase("/docs/koreader")}>KOReader with the TomeSync plugin</a>, including
+      sessions carried over from an offline device with a sync code.</li>
+    <li>The <a href={withBase("/docs/reader")}>built-in web reader</a>.</li>
+    <li><a href={withBase("/docs/xteink")}>Xteink readers</a> on CrossPoint or CrossInk, through
+      the plugin or the built-in sync.</li>
+    <li>Imported reading history: KOReader's statistics file and a CrossPoint Sync account
+      export. Where imported KOReader page statistics and live plugin sessions describe the same
+      sitting, it counts once, as in Stats.</li>
+    <li>Sessions you log by hand on a book's page.</li>
+  </ul>
+  <p>
+    <a href={withBase("/docs/sync-clients")}>KOSync apps</a> send positions but no reading time.
+    Their positions still help tell whether a book was read to the end. A Goodreads or
+    StoryGraph import brings read marks and ratings, no reading time. Ratings appear on the
+    favourites page and the one-star page.
+  </p>
+  <p>
+    Books are named only when you can see them in the library. Your totals count all of your
+    own reading, as Stats does.
+  </p>
+
+  <h2>How it counts</h2>
+  <p>
+    A few rules decide the numbers. They exist so that each number means what it says.
+  </p>
+
+  <h3>Sittings</h3>
+  <p>
+    A <strong>sitting</strong> is one sit-down. Reading that pauses for less than 20 minutes is
+    the same sitting, even when you move on to the next volume. A <strong>real sitting</strong>{' '}
+    is one of five minutes or more. Shorter ones, such as opening a book to check a page, count
+    in your total time but never decide when a book started or ended, a gap between volumes or a
+    binge.
+  </p>
+
+  <h3>Books read to the end</h3>
+  <p>
+    Books are counted from your reading, not from the read mark. A book counts as read to the
+    end in a year when:
+  </p>
+  <ul>
+    <li>your furthest position in it, from the reading itself, is at 97% or more (marking a book
+      read sets it to 100% without any reading, so that is not used);</li>
+    <li>its last real sitting falls in that year;</li>
+    <li>when Tome knows its word count, the time you spent on it gives a believable speed,
+      between 120 and 600 words a minute.</li>
+  </ul>
+  <p>
+    The books page says how many of these you never marked as read. A book you marked read in
+    the year with no reading in it (finished long ago, or marked by an import), or with too
+    little reading to pass the rules above, is not counted, and the page says how many there
+    were. Words read are the word counts of the books read to
+    the end.
+  </p>
+
+  <h3>Series by series</h3>
+  <p>
+    For every week (Monday to Sunday) Tome takes the series you read most. Weeks in a row with
+    the same series join into one era. The page shows the eras across the year and how much of a
+    typical week the leading series took. Eras too short to hold a cover are shown as short
+    detours. In a year without clear eras, a book-by-book timeline takes this place.
+  </p>
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-eras" alt="The series-by-series page: one era per series across the months, each with a cover, a coloured bar, the weeks and hours, and a line naming the one-week detours" />
+  </div>
+
+  <h3>Next volume within five minutes</h3>
+  <p>
+    For volumes that follow each other in a series (volume 3, then volume 4), the gap is the
+    time from the end of the last real sitting of one volume to the start of the first real
+    sitting of the next. The page counts how many of those gaps were under five minutes, and
+    shows the median and the longest. A next volume you started before going back to finish the
+    previous one is not a handover and is left out.
+  </p>
+
+  <h3>Binges</h3>
+  <p>
+    A <strong>binge</strong> is a run of consecutive volumes of one series where each next
+    volume was started within two days of the previous one. Each volume in it needs at least an
+    hour of reading. The biggest binge is the one with the most volumes. A run that crosses New
+    Year shows in both years, each with the volumes read in it.
+  </p>
+
+  <h3>Latest night</h3>
+  <p>
+    Sittings less than 20 minutes apart are joined. A night sitting starts between 19:00 and
+    05:00 and ends before 11:00 the next morning. The one that ended latest on the clock is your
+    latest night. The page also counts how many of your sittings ran past midnight.
+  </p>
+
+  <h3>Pace in words</h3>
+  <p>
+    Pace is words a minute, not pages a minute. A page is a different size on every device,
+    font and screen; a word is the same everywhere, so paces from different books and readers
+    can be compared. Tome takes sittings of ten minutes or more, multiplies the progress made in
+    each by the book's word count, and drops results below 100 or above 700 words a minute
+    (a skipped chapter or a book left open). It compares reading in the dark (sittings starting
+    from 21:00 to 05:00) with reading in daylight (06:00 to 18:00). When the difference also holds
+    inside each series you read both ways, the page says so: then it is not just one fast series
+    that you happened to read at night.
+    The page appears when both sides have at least ten hours and they differ by a clear margin.
+  </p>
+
+  <h3>Fastest and longest book</h3>
+  <p>
+    The time from the first to the last real sitting of a book, among the books read to the end
+    that have a word count.
+  </p>
+
+  <h3>The way back</h3>
+  <p>
+    Your longest stretch without reading, and the book that ended it. Shown when the break was
+    three weeks or longer.
+  </p>
+
+  <h3>Days with a book</h3>
+  <p>
+    Your total time as full days plus hours, and as a share of the year: of the days so far
+    while the year runs, of the whole year once it is over. Also your biggest day, your running
+    streak (counted across years, as on Stats) and the longest streak inside the year.
+  </p>
+
+  <h3>One star</h3>
+  <p>
+    When you gave a book one star (or half a star) that year, a page after the favourites shows
+    it, with one dry line from your reading: whether you read it to the end anyway, or how long
+    you gave it before you stopped. With several, the one you spent the most time on leads and
+    up to five more sit small beneath it. It uses the same rule as the favourites: the rating was
+    given in that year. Two stars never count. A book of a series you keep private never appears
+    here, and when only private books got one star, there is no page.
+  </p>
+
+  <h2>A lighter year</h2>
+  <p>
+    Each page appears only when there is enough behind it. A page with too little data is left
+    out rather than shown with a thin number, and a few pages have a simpler version for a
+    lighter year. A year of a dozen books shows fewer pages than a year of fifty, and every page
+    it shows is true.
+  </p>
+  <ul>
+    <li><strong>Read marks only, no reading time</strong> (for example a year brought in from a
+      Goodreads export): the Yearbook shows the books you marked as read, your favourites when
+      you rated some, and the summary card, and says that it has no reading time for that
+      year.</li>
+    <li><strong>Nothing at all</strong>: a short message, with buttons for the years that do have
+      a Yearbook.</li>
+  </ul>
+
+  <h2>Saving images</h2>
+  <p>
+    The save button in the corner repeats your last choice. The arrow next to it opens the
+    panel:
+  </p>
+  <ul>
+    <li><strong>What</strong>: <em>This page</em>, <em>All pages</em>, or <em>One image</em>{' '}
+      with all the pages you picked on one canvas.</li>
+    <li><strong>Shape</strong>: <em>Wide</em> (1920 by 1080 pixels) or <em>Tall</em> (1080 by
+      1920). Images are drawn at that size whatever the size of your window, so a phone and a
+      desktop make the same files.</li>
+    <li><strong>Pages to include</strong>: untick the pages you want to leave out.</li>
+    <li><strong>Share</strong> opens the system share sheet with the images attached,
+      <strong>Copy</strong> puts one image on the clipboard, and <strong>Save</strong> downloads
+      a PNG, or a zip when there are several.</li>
+  </ul>
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-save" alt="The share panel beside a Yearbook page: What, Shape, the Keep private list of series, the Link section and the Share, Copy and Save buttons" />
+  </div>
+  <p>
+    Files are named <code>tome-yearbook-2026-…</code> with the page and the shape, never a title.
+    Saved images carry a small "Tome Yearbook · tome.bndct.sh" line and none of the buttons.
+    While several images are made, a screen shows the covers of the chosen pages, each turning to
+    colour when its page is done.
+  </p>
+  <Callout variant="info" title="Share and Copy need https">
+    Browsers allow sharing and copying images only on a secure page. When Tome is opened over
+    plain http, the two buttons are greyed out with a short note, and Save still works. Share
+    also needs a browser with a share sheet for files, which most phones have and many desktop
+    browsers do not. Copy takes one image at a time.
+  </Callout>
+
+  <h2>Keep private</h2>
+  <p>
+    The panel lists the series you read that year under <strong>Keep private</strong>. A series
+    you tick:
+  </p>
+  <ul>
+    <li>still counts in every total: hours, books, days, streaks, pace;</li>
+    <li>is never named, and its covers and titles are not shown, on any page, in any image or in
+      a share link;</li>
+    <li>leaves no trace: no placeholder and no "private" label. In a timeline it is an unnamed
+      grey "Other reading" bar, and a page built around it moves on to the next series;</li>
+    <li>is remembered on the server for every year, until you untick it.</li>
+  </ul>
+  <p>
+    This happens on the server before anything reaches the page, so a private series is not in
+    the data your browser receives either. Only series can be kept private, not single books
+    without a series. The panel lists every series the year's pages can name, also a series you
+    only rated or marked as read that year. A series is matched by its name regardless of upper
+    and lower case, extra or invisible spaces, the kind of dash, full-width letters and accent
+    encoding, so "Copper Gate" also covers a book filed under "copper gate ". Letters from another
+    alphabet that only look the same (a Cyrillic "о" for a Latin "o") make a different series,
+    listed on its own. A series renamed after you ticked it is a new name: tick it again.
+  </p>
+
+  <h2>Share link</h2>
+  <p>
+    The panel's <strong>Link</strong> section, under Keep private, makes a public address for the
+    year's Yearbook. Pick an expiry (<em>Never expires</em>, the default, or 1, 7 or 30 days) and
+    press <strong>Create link</strong>. Anyone with the link can open it without an account.
+    Each year has one link.
+  </p>
+  <ul>
+    <li><strong>Your server serves it.</strong> The link points at your own Tome. It only works
+      for people who can reach your server: a server on your home network only, behind a VPN or
+      behind a sign-in gate is out of reach for everyone else. Nothing is uploaded anywhere.</li>
+    <li><strong>It is frozen.</strong> The link stores the Yearbook as it was when you made it,
+      with your keep-private choice of that moment. New reading, a renamed book or a series you
+      keep private later does not change it. The section says the date and time of the copy.</li>
+    <li><strong>Copy</strong>: the button next to the address puts it on the clipboard.</li>
+    <li><strong>Refresh link</strong> replaces what it shows with your Yearbook as it is now. The
+      address and the expiry stay the same.</li>
+    <li><strong>Revoke link</strong> stops it at once, without asking first, as for the other
+      share links.</li>
+    <li>The expiry cannot be changed on an existing link: revoke it and create a new one.</li>
+    <li>You can hold up to 20 Yearbook links at a time (one per year); revoke one to make room.
+      A link can only be made for a year that has begun.</li>
+    <li>When you tick or untick a series under Keep private while a link exists, the section
+      says that the link still shows the earlier copy until you refresh it. Nothing refreshes on
+      its own.</li>
+  </ul>
+  <p>
+    <strong>Settings → Share links</strong> lists it with your other share links as "Yearbook
+    2026", with the date of its copy and its expiry, and the same Open, copy and revoke buttons.
+    Creating, refreshing and revoking are recorded in the audit log.
+  </p>
+
+  <h3>Link preview in chat apps</h3>
+  <p>
+    Pasted into a chat app (Signal, WhatsApp, Discord, Slack, iMessage, Telegram), a Yearbook link
+    unfolds as a card: the title "Yearbook 2026", one line such as "372 hours of reading and 55
+    books read in 2026 so far.", and a picture of the summary card ("My 2026 in books"). In a
+    few places some apps cut the picture to a small square from its middle; that cannot be set
+    from your server. The line is in English whatever language you use Tome in, and never names you or a series.
+  </p>
+  <div class="docs-shot-bare">
+    <ThemedShot client:load name="yearbook-link" alt="The Link section with the address and a copy button, the date of the copy, and the preview as a chat app shows it: the picture, the host, the title Yearbook 2026 and one line with the hours and books" />
+  </div>
+  <ul>
+    <li><strong>Where the picture comes from.</strong> When you create or refresh the link, your
+      browser draws the summary card from the copy the link stores, so the picture never shows
+      more than the link does, and sends it to your server. The server checks it, writes it
+      again as its own JPEG and keeps it in the database with the link (in your data folder,
+      not in your library). The Link section shows the card as chat apps will.</li>
+    <li><strong>If the picture cannot be made</strong>, the link still works and the card has only
+      the title and the line; the section says so and offers to try again.</li>
+    <li><strong>It only appears where the chat app can reach your server.</strong> The app (for
+      Signal, the sender's phone) fetches the page and the picture from your Tome. On a server
+      only reachable at home the link arrives as a bare address.</li>
+    <li>Set <code>TOME_PUBLIC_URL</code> behind a reverse proxy so the picture's address is the
+      public one (Tome also honours <code>X-Forwarded-Proto</code>). We recommend setting it on
+      any server that is reachable from outside: without it, the addresses in the preview follow
+      the Host header of whoever asks for the page.</li>
+    <li><strong>Refresh</strong> removes the old picture at once and puts a new one in its place;
+      <strong>revoking</strong> the link, its expiry or deleting the account removes the picture
+      and the card with it.</li>
+  </ul>
+
+  <h3>What visitors see</h3>
+  <p>
+    The public page shows the same pages, read-only, with the covers from your server, and one
+    line under the Tome mark: "A reader's Yearbook, as it was on" the date of the copy. There is
+    no save button, no Keep private list, no close button and no links into Tome, so visitors
+    cannot save images from it. A link that expired, was revoked or never existed shows the same
+    "does not exist (or was revoked)" page as the other share links.
+  </p>
+  <div class="docs-shot">
+    <ThemedShot client:load name="yearbook-public" alt="The public page of a Yearbook link on its last page: the brand line with the date of the copy, the summary card, and only the previous and next buttons" />
+  </div>
+  <p>
+    It never shows your name or user name, your email, anything from a series you keep private,
+    file paths, downloads, or a way into the rest of your library. It is marked so that search
+    engines do not index it.
+  </p>
+
+  <h2>Privacy</h2>
+  <ul>
+    <li>The Yearbook is worked out on your server from data already on it. Nothing is sent to
+      another service.</li>
+    <li>Images are made in your browser. They exist only where you save, copy or share them.</li>
+    <li>Nothing counts how often the Yearbook is opened, saved or shared, and it is not part of
+      the optional <a href={withBase("/docs/telemetry")}>telemetry</a> report.</li>
+    <li>Tome never asks you to share or reminds you to.</li>
+  </ul>
+</DocsLayout>

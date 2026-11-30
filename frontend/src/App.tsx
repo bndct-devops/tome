@@ -35,6 +35,7 @@ const PAGE_LOADERS = {
   HighlightsPage: () => import('@/pages/HighlightsPage').then(m => ({ default: m.HighlightsPage })),
   ReadingCalendarPage: () => import('@/pages/ReadingCalendarPage').then(m => ({ default: m.ReadingCalendarPage })),
   LinkReaderPage: () => import('@/pages/LinkReaderPage').then(m => ({ default: m.LinkReaderPage })),
+  YearbookPage: () => import('@/pages/YearbookPage').then(m => ({ default: m.YearbookPage })),
 }
 const ReaderPage = lazy(() => import('@/pages/ReaderPage'))
 const OidcCallbackPage = lazy(PAGE_LOADERS.OidcCallbackPage)
@@ -49,6 +50,7 @@ const HardcoverPage = lazy(PAGE_LOADERS.HardcoverPage)
 const HighlightsPage = lazy(PAGE_LOADERS.HighlightsPage)
 const ReadingCalendarPage = lazy(PAGE_LOADERS.ReadingCalendarPage)
 const LinkReaderPage = lazy(PAGE_LOADERS.LinkReaderPage)
+const YearbookPage = lazy(PAGE_LOADERS.YearbookPage)
 
 function prefetchPages() {
   const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500))
@@ -171,6 +173,21 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        {/* Yearbook: full-bleed, its own dark surface; the fallback is that
+            surface too, so opening it never flashes the app's theme. */}
+        {['/yearbook', '/yearbook/:year'].map(path => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0c0b0a' }} />}>
+                  <YearbookPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         <Route
           path="/highlights"
           element={

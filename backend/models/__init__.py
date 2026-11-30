@@ -16,3 +16,4 @@ from backend.models.ko_stats import PageStat, StatsImport, KoStatsBookMatch, KoH
 from backend.models.download_event import DownloadEvent  # noqa: F401
 from backend.models.instance_setting import InstanceSetting  # noqa: F401
 from backend.models.device_inventory import DeviceInventory, DeviceBook  # noqa: F401
+from backend.models.yearbook import YearbookOffer, YearbookPrivateSeries  # noqa: F401

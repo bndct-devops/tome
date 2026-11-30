@@ -997,6 +997,10 @@ msgstr "{before} before sync"
 #~ msgid "{behind} behind pace"
 #~ msgstr "{behind} behind pace"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{bestDate}, {bestTitle}"
+msgstr "{bestDate}, {bestTitle}"
+
 #: src/pages/HighlightsPage.tsx
 msgid "{books, plural, one {{total} from # book} other {{total} from # books}}"
 msgstr "{books, plural, one {{total} from # book} other {{total} from # books}}"
@@ -1085,6 +1089,14 @@ msgstr "{count, plural, one {# book} other {# books}}"
 msgid "{count, plural, one {# volume} other {# volumes}}"
 msgstr "{count, plural, one {# volume} other {# volumes}}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{count, plural, one {book read} other {books read}}"
+msgstr "{count, plural, one {book read} other {books read}}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{count, plural, one {book} other {books}}"
+msgstr "{count, plural, one {book} other {books}}"
+
 #: src/pages/BookDetailPage.tsx
 #~ msgid "{count} sittings · {from} – {to}"
 #~ msgstr "{count} sittings · {from} – {to}"
@@ -1133,6 +1145,14 @@ msgstr "{daily} finished · {count} total"
 msgid "{dailyStreak, plural, one {day} other {days}}"
 msgstr "{dailyStreak, plural, one {day} other {days}}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{dayCount, plural, one {day} other {days}}"
+msgstr "{dayCount, plural, one {day} other {days}}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{dayCount, plural, one {in # day} other {in # days}}"
+msgstr "{dayCount, plural, one {in # day} other {in # days}}"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "{days, plural, one {across # reading day in {monthName}} other {across # reading days in {monthName}}}"
 msgstr "{days, plural, one {across # reading day in {monthName}} other {across # reading days in {monthName}}}"
@@ -1145,6 +1165,10 @@ msgstr "{days, plural, one {across # reading day in {monthName}} other {across #
 #: src/pages/WishlistPage.tsx
 msgid "{days}d ago"
 msgstr "{days}d ago"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{daysRead, plural, one {average across # day} other {average across # days}}"
+msgstr "{daysRead, plural, one {average across # day} other {average across # days}}"
 
 #: src/pages/BookDetailPage.tsx
 msgid "{dayStr}: {mins}m"
@@ -1161,6 +1185,14 @@ msgstr "{deleted, plural, one {Deleted # book} other {Deleted # books}}"
 #: src/pages/BookDetailPage.tsx
 msgid "{deltaStr}% vs last week"
 msgstr "{deltaStr}% vs last week"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{detourCount, plural, one {A one-week detour: {detours}} other {One-week detours: {detours}}}"
+msgstr "{detourCount, plural, one {A one-week detour: {detours}} other {One-week detours: {detours}}}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{detourCount, plural, one {A short detour: {detours}} other {Short detours: {detours}}}"
+msgstr "{detourCount, plural, one {A short detour: {detours}} other {Short detours: {detours}}}"
 
 #: src/components/stats/overview/Overview.tsx
 msgid "{diff, plural, one {last read # day ago} other {last read # days ago}}"
@@ -1242,6 +1274,10 @@ msgstr "{failed, plural, one {Upload failed for # file} other {Upload failed for
 msgid "{failedN} of {totalN} failed: {firstErr}"
 msgstr "{failedN} of {totalN} failed: {firstErr}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{fastestWpm} wpm"
+msgstr "{fastestWpm} wpm"
+
 #: src/components/stats/CompletionByType.tsx
 msgid "{fin} of {st} finished"
 msgstr "{fin} of {st} finished"
@@ -1262,6 +1298,10 @@ msgstr "{finished, plural, one {book} other {books}}"
 msgid "{first} to {last}"
 msgstr "{first} to {last}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{fiveStarCount, plural, one {five-star book} other {five-star books}}"
+msgstr "{fiveStarCount, plural, one {five-star book} other {five-star books}}"
+
 #: src/components/CoverAudit.tsx
 msgid "{flagged} of {scanned} books flagged (low-res = narrower than {minW}px)."
 msgstr "{flagged} of {scanned} books flagged (low-res = narrower than {minW}px)."
@@ -1272,9 +1312,14 @@ msgstr "{flagged} of {scanned} books flagged (low-res = narrower than {minW}px).
 #: src/components/stats/overview/charts.tsx
 #: src/components/stats/overview/Overview.tsx
 #: src/components/stats/widgets/insights.tsx
+#: src/components/yearbook/StoryPagesB.tsx
 #: src/pages/StatsPage.tsx
 msgid "{from} to {to}"
 msgstr "{from} to {to}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{from} to {to}, {hoursRead, plural, one {# hour} other {# hours}} of reading."
+msgstr "{from} to {to}, {hoursRead, plural, one {# hour} other {# hours}} of reading."
 
 #: src/pages/ReadingCalendarPage.tsx
 msgid "{from}% to {to}%"
@@ -1287,6 +1332,10 @@ msgstr "{fromDay} to …"
 #: src/components/stats/RangeControl.tsx
 msgid "{fromDay} to {toDay}"
 msgstr "{fromDay} to {toDay}"
+
+#: src/components/yearbook/charts.tsx
+msgid "{fromHour}:00 to {toHour}:00"
+msgstr "{fromHour}:00 to {toHour}:00"
 
 #: src/components/ScanSyncCodeModal.tsx
 #: src/components/stats/library/Sections.tsx
@@ -1339,6 +1388,10 @@ msgstr "{hidden, plural, one {Show # more} other {Show # more}}"
 #~ msgid "{hit}/7 days this week"
 #~ msgstr "{hit}/7 days this week"
 
+#: src/components/yearbook/format.ts
+msgid "{hourCount} h {minuteCount} min"
+msgstr "{hourCount} h {minuteCount} min"
+
 #: src/components/stats/library/Sections.tsx
 msgid "{hours, plural, one {hour} other {hours}}"
 msgstr "{hours, plural, one {hour} other {hours}}"
@@ -1359,12 +1412,38 @@ msgstr "{hours}h"
 msgid "{hours}h ago"
 msgstr "{hours}h ago"
 
+#. Projected hours at the end of the year; h = hours
+#: src/components/yearbook/charts.tsx
+msgid "{hoursAtYearEnd} h"
+msgstr "{hoursAtYearEnd} h"
+
+#: src/components/yearbook/charts.tsx
+msgid "{hoursRead, plural, one {{wordsPerMinute} words a minute, from # hour of reading} other {{wordsPerMinute} words a minute, from # hours of reading}}"
+msgstr "{hoursRead, plural, one {{wordsPerMinute} words a minute, from # hour of reading} other {{wordsPerMinute} words a minute, from # hours of reading}}"
+
+#: src/components/yearbook/charts.tsx
+msgid "{hoursRead, plural, one {# hour read} other {# hours read}}"
+msgstr "{hoursRead, plural, one {# hour read} other {# hours read}}"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{hoursRead, plural, one {hour read} other {hours read}}"
+msgstr "{hoursRead, plural, one {hour read} other {hours read}}"
+
+#. Label on the projection curve; h = hours
+#: src/components/yearbook/charts.tsx
+msgid "{hoursSoFar} h so far"
+msgstr "{hoursSoFar} h so far"
+
 #: src/components/NotificationBell.tsx
 #: src/lib/deviceBooks.ts
 #: src/lib/utils.ts
 #: src/pages/AdminPage.tsx
 msgid "{hrs}h ago"
 msgstr "{hrs}h ago"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "{imageCount, plural, one {Saved # image as {zipName}.} other {Saved # images as {zipName}.}}"
+msgstr "{imageCount, plural, one {Saved # image as {zipName}.} other {Saved # images as {zipName}.}}"
 
 #: src/pages/BinderyPage.tsx
 msgid "{imp} imported · {inc} incoming"
@@ -1462,6 +1541,10 @@ msgstr "{mins}m"
 msgid "{mins}m ago"
 msgstr "{mins}m ago"
 
+#: src/components/yearbook/format.ts
+msgid "{minuteCount} min"
+msgstr "{minuteCount} min"
+
 #: src/components/ScanSyncCodeModal.tsx
 msgid "{minutes} min"
 msgstr "{minutes} min"
@@ -1487,6 +1570,14 @@ msgstr "{months}mo ago"
 msgid "{more, plural, one {# more finished} other {# more finished}}"
 msgstr "{more, plural, one {# more finished} other {# more finished}}"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{n, plural, =3 {Three series. One at a time.} =4 {Four series. One at a time.} =5 {Five series. One at a time.} =6 {Six series. One at a time.} =7 {Seven series. One at a time.} =8 {Eight series. One at a time.} =9 {Nine series. One at a time.} =10 {Ten series. One at a time.} one {# series. One at a time.} other {# series. One at a time.}}"
+msgstr "{n, plural, =3 {Three series. One at a time.} =4 {Four series. One at a time.} =5 {Five series. One at a time.} =6 {Six series. One at a time.} =7 {Seven series. One at a time.} =8 {Eight series. One at a time.} =9 {Nine series. One at a time.} =10 {Ten series. One at a time.} one {# series. One at a time.} other {# series. One at a time.}}"
+
+#: src/components/yearbook/charts.tsx
+msgid "{n, plural, one {# book finished} other {# books finished}}"
+msgstr "{n, plural, one {# book finished} other {# books finished}}"
+
 #: src/components/stats/library/Sections.tsx
 msgid "{n, plural, one {# book read} other {# books read}}"
 msgstr "{n, plural, one {# book read} other {# books read}}"
@@ -1501,9 +1592,21 @@ msgstr "{n, plural, one {# book} other {# books}}"
 msgid "{n, plural, one {# day left} other {# days left}}"
 msgstr "{n, plural, one {# day left} other {# days left}}"
 
+#: src/components/yearbook/format.ts
+msgid "{n, plural, one {# hour} other {# hours}}"
+msgstr "{n, plural, one {# hour} other {# hours}}"
+
 #: src/pages/AdminPage.tsx
 msgid "{n, plural, one {# matching volume currently in the library.} other {# matching volumes currently in the library.}}"
 msgstr "{n, plural, one {# matching volume currently in the library.} other {# matching volumes currently in the library.}}"
+
+#: src/components/yearbook/format.ts
+msgid "{n, plural, one {# minute} other {# minutes}}"
+msgstr "{n, plural, one {# minute} other {# minutes}}"
+
+#: src/components/yearbook/format.ts
+msgid "{n, plural, one {# second} other {# seconds}}"
+msgstr "{n, plural, one {# second} other {# seconds}}"
 
 #: src/pages/DashboardPage.tsx
 msgid "{n, plural, one {# series} other {# series}}"
@@ -1807,6 +1910,10 @@ msgstr "{name}, {read}"
 msgid "{nDone, plural, one {# complete} other {# complete}}"
 msgstr "{nDone, plural, one {# complete} other {# complete}}"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{never, plural, one {# of them you never marked as read; Tome counted it from your reading.} other {# of them you never marked as read; Tome counted them from your reading.}}"
+msgstr "{never, plural, one {# of them you never marked as read; Tome counted it from your reading.} other {# of them you never marked as read; Tome counted them from your reading.}}"
+
 #: src/pages/DashboardPage.tsx
 msgid "{noFile, plural, one {Added {added} to library; # book without a file was left out} other {Added {added} to library; # books without a file were left out}}"
 msgstr "{noFile, plural, one {Added {added} to library; # book without a file was left out} other {Added {added} to library; # books without a file were left out}}"
@@ -1819,6 +1926,10 @@ msgstr "{noFile, plural, one {Not added: # book without a file stays out of libr
 msgid "{nOpen, plural, one {# in progress} other {# in progress}}"
 msgstr "{nOpen, plural, one {# in progress} other {# in progress}}"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{noReading, plural, one {# more is marked read with no reading this year, so it is not counted here.} other {# more are marked read with no reading this year, so they are not counted here.}}"
+msgstr "{noReading, plural, one {# more is marked read with no reading this year, so it is not counted here.} other {# more are marked read with no reading this year, so they are not counted here.}}"
+
 #: src/components/goals/figures.ts
 msgid "{of, plural, one {of # week} other {of the last # weeks}}"
 msgstr "{of, plural, one {of # week} other {of the last # weeks}}"
@@ -1830,6 +1941,10 @@ msgstr "{ok} of {total} approved"
 #: src/components/UploadModal.tsx
 msgid "{ok} uploaded"
 msgstr "{ok} uploaded"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
+msgstr "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
 
 #: src/pages/AdminPage.tsx
 msgid "{othersCount, plural, one {Delete # other} other {Delete # others}}"
@@ -1847,6 +1962,11 @@ msgstr "{p}% of your ratings"
 #: src/pages/BookDetailPage.tsx
 #~ msgid "{pacePerMin} pg/min"
 #~ msgstr "{pacePerMin} pg/min"
+
+#. Page counter: 3 / 12
+#: src/components/yearbook/YearbookStory.tsx
+msgid "{pageNo} / {pageCount}"
+msgstr "{pageNo} / {pageCount}"
 
 #: src/components/home/HomeTab.tsx
 #: src/components/stats/overview/charts.tsx
@@ -1982,6 +2102,10 @@ msgstr "{r}, all days"
 msgid "{range}, all days"
 msgstr "{range}, all days"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{ratedCount, plural, one {book rated} other {books rated}}"
+msgstr "{ratedCount, plural, one {book rated} other {books rated}}"
+
 #: src/components/stats/library/LibraryPage.tsx
 msgid "{rd} <0>of {ow} owned</0>"
 msgstr "{rd} <0>of {ow} owned</0>"
@@ -2009,6 +2133,14 @@ msgstr "{readCount} read · {readingCount} reading · {unreadCount} unread"
 #: src/components/stats/widgets/overview.tsx
 msgid "{readDays, plural, one {# day read} other {# days read}}"
 msgstr "{readDays, plural, one {# day read} other {# days read}}"
+
+#: src/components/yearbook/charts.tsx
+msgid "{readingTime} of reading"
+msgstr "{readingTime} of reading"
+
+#: src/components/yearbook/charts.tsx
+msgid "{readingTime} of reading this year"
+msgstr "{readingTime} of reading this year"
 
 #: src/pages/SharePage.tsx
 msgid "{readN} read · {unreadN} unread"
@@ -2046,6 +2178,10 @@ msgstr "{rest, plural, one {{st}: {names} and # more} other {{st}: {names} and #
 msgid "{rows, plural, one {# row} other {# rows}}"
 msgstr "{rows, plural, one {# row} other {# rows}}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{running, plural, one {# day} other {# days}}"
+msgstr "{running, plural, one {# day} other {# days}}"
+
 #: src/components/goals/charts.tsx
 msgid "{s} a day keeps pace"
 msgstr "{s} a day keeps pace"
@@ -2069,6 +2205,23 @@ msgstr "{sa}-star books took a median of {da}."
 #: src/pages/DashboardPage.tsx
 #~ msgid "{seconds}s"
 #~ msgstr "{seconds}s"
+
+#. A series and two of its volume numbers: Series 3 to 4
+#. A series and two of its volume numbers: Series 3 to 4
+#: src/components/yearbook/charts.tsx
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{series} {fromVolume} to {toVolume}"
+msgstr "{series} {fromVolume} to {toVolume}"
+
+#. Hover label on a cover: series and volume number
+#: src/components/yearbook/format.ts
+msgid "{series}, volume {volume}"
+msgstr "{series}, volume {volume}"
+
+#. A short detour in the eras page: series name and the date it started
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{seriesName} ({startDate})"
+msgstr "{seriesName} ({startDate})"
 
 #: src/components/MetadataManager.tsx
 msgid "{seriesName} Chapter {num}"
@@ -2115,6 +2268,10 @@ msgstr "{share}% of your highlights"
 msgid "{shareTxt} a month keeps pace for {tg}"
 msgstr "{shareTxt} a month keeps pace for {tg}"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{shortOf, plural, one {# more is marked read with too little reading this year to count as read to the end.} other {# more are marked read with too little reading this year to count as read to the end.}}"
+msgstr "{shortOf, plural, one {# more is marked read with too little reading this year to count as read to the end.} other {# more are marked read with too little reading this year to count as read to the end.}}"
+
 #: src/pages/DashboardPage.tsx
 #~ msgid "{shown, plural, one {# book} other {# books}}"
 #~ msgstr "{shown, plural, one {# book} other {# books}}"
@@ -2139,9 +2296,21 @@ msgstr "{size} to read"
 msgid "{skipped, plural, one {Nothing to upload, # file is already in your library} other {Nothing to upload, # files are already in your library}}"
 msgstr "{skipped, plural, one {Nothing to upload, # file is already in your library} other {Nothing to upload, # files are already in your library}}"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{slowestWpm} wpm"
+msgstr "{slowestWpm} wpm"
+
 #: src/components/goals/figures.ts
 msgid "{span}, since your data starts ({from})"
 msgstr "{span}, since your data starts ({from})"
+
+#: src/components/yearbook/charts.tsx
+msgid "{startDate} to {endDate}"
+msgstr "{startDate} to {endDate}"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{started, plural, one {book started} other {books started}}"
+msgstr "{started, plural, one {book started} other {books started}}"
 
 #: src/components/stats/library/LibraryPage.tsx
 #: src/components/stats/overview/Overview.tsx
@@ -2159,6 +2328,10 @@ msgstr "{success} uploaded, {failed} failed"
 #: src/components/Sidebar.tsx
 msgid "{themeName} theme"
 msgstr "{themeName} theme"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{time} of reading"
+msgstr "{time} of reading"
 
 #: src/components/stats/TimelineRibbon.tsx
 #~ msgid "{title} — {dur} between {from} and {to}"
@@ -2195,6 +2368,10 @@ msgstr "{total, plural, one {# volume} other {# volumes}}"
 #: src/components/home/HomeTab.tsx
 msgid "{total, plural, one {book} other {books}}"
 msgstr "{total, plural, one {book} other {books}}"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{total, plural, one {of # day} other {of # days}}"
+msgstr "{total, plural, one {of # day} other {of # days}}"
 
 #: src/components/stats/library/charts.tsx
 msgid "{total} books added"
@@ -2257,9 +2434,47 @@ msgstr "{v}k"
 msgid "{v}m"
 msgstr "{v}m"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{volumeCount, plural, one {volume} other {volumes}}"
+msgstr "{volumeCount, plural, one {volume} other {volumes}}"
+
 #: src/components/stats/widgets/insights.tsx
 msgid "{w}w"
 msgstr "{w}w"
+
+#. Length of a reading era: "5 weeks, 35 hours"
+#: src/components/yearbook/charts.tsx
+msgid "{weekCount, plural, one {# week} other {# weeks}}, {hourCount, plural, one {# hour} other {# hours}}"
+msgstr "{weekCount, plural, one {# week} other {# weeks}}, {hourCount, plural, one {# hour} other {# hours}}"
+
+#. Under an era bar: "5 weeks, 35 h"; h = hours
+#: src/components/yearbook/charts.tsx
+msgid "{weekCount, plural, one {# week} other {# weeks}}, {hoursShort} h"
+msgstr "{weekCount, plural, one {# week} other {# weeks}}, {hoursShort} h"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "{when} at {time}, then {more, plural, one {# more minute} other {# more minutes}} of reading"
+msgstr "{when} at {time}, then {more, plural, one {# more minute} other {# more minutes}} of reading"
+
+#: src/components/yearbook/charts.tsx
+msgid "{when} at {time}: {gap} between the two"
+msgstr "{when} at {time}: {gap} between the two"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{when}. You picked up <0>{title}</0> at {start} and kept going."
+msgstr "{when}. You picked up <0>{title}</0> at {start} and kept going."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{when}. You started at {start} and kept going."
+msgstr "{when}. You started at {start} and kept going."
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "{width} by {height} pixels, for a phone or stories."
+msgstr "{width} by {height} pixels, for a phone or stories."
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "{width} by {height} pixels, for a screen or a post."
+msgstr "{width} by {height} pixels, for a screen or a post."
 
 #: src/pages/BookDetailPage.tsx
 #~ msgid "{words} words"
@@ -2268,6 +2483,10 @@ msgstr "{w}w"
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{words} words in {dur}"
 msgstr "{words} words in {dur}"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{words}k words, {time} of reading"
+msgstr "{words}k words, {time} of reading"
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{wpm} words a minute"
@@ -2335,6 +2554,10 @@ msgstr "<0>{a}</0> at your pace"
 msgid "<0>{d}</0> at your pace"
 msgstr "<0>{d}</0> at your pace"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0>{darkWpm}</0> words a minute after 21:00, <1>{daylightWpm}</1> in daylight."
+msgstr "<0>{darkWpm}</0> words a minute after 21:00, <1>{daylightWpm}</1> in daylight."
+
 #: src/components/stats/sessions/SessionsPage.tsx
 msgid "<0>{dur}</0> counted"
 msgstr "<0>{dur}</0> counted"
@@ -2342,6 +2565,52 @@ msgstr "<0>{dur}</0> counted"
 #: src/pages/DashboardPage.tsx
 msgid "<0>{dur}</0> left in this series"
 msgstr "<0>{dur}</0> left in this series"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0>{n, plural, one {# series} other {# series}}</0>, one at a time"
+msgstr "<0>{n, plural, one {# series} other {# series}}</0>, one at a time"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0>{pastMidnight}</0> of your {sittings, plural, one {# sitting} other {# sittings}} ran past midnight."
+msgstr "<0>{pastMidnight}</0> of your {sittings, plural, one {# sitting} other {# sittings}} ran past midnight."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "<0>{series}</0>, {daysPerVolume, plural, one {one volume a day} other {one volume every # days}}."
+msgstr "<0>{series}</0>, {daysPerVolume, plural, one {one volume a day} other {one volume every # days}}."
+
+#. A binge row: 6 volumes in 9 days, one every 1.5 (days)
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "<0>{volumeCount, plural, one {# volume} other {# volumes}}</0> in {dayCount, plural, one {# day} other {# days}}, one every {everyDays}"
+msgstr "<0>{volumeCount, plural, one {# volume} other {# volumes}}</0> in {dayCount, plural, one {# day} other {# days}}, one every {everyDays}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "<0>{words}</0> words on the way."
+msgstr "<0>{words}</0> words on the way."
+
+#. A big number, then the line under it: 23 days / without a book
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "<0><1/><2>{daysWithout, plural, one {day} other {days}}</2></0><3>without a book</3>"
+msgstr "<0><1/><2>{daysWithout, plural, one {day} other {days}}</2></0><3>without a book</3>"
+
+#. A big number, then the sentence it starts: 1,240 hours / is where 2026 lands...
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0><1/><2>{projectedHours, plural, one {hour} other {hours}}</2></0><3>is where {year} lands if you keep your pace.</3>"
+msgstr "<0><1/><2>{projectedHours, plural, one {hour} other {hours}}</2></0><3>is where {year} lands if you keep your pace.</3>"
+
+#. A big percentage, then the line under it: 34% faster / after dark
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0><1/><2>faster</2></0><3>after dark</3>"
+msgstr "<0><1/><2>faster</2></0><3>after dark</3>"
+
+#. A big percentage, then the line under it: 34% faster / in daylight
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0><1/><2>faster</2></0><3>in daylight</3>"
+msgstr "<0><1/><2>faster</2></0><3>in daylight</3>"
+
+#. A big number, then the sentence it starts: 36 of 50 / times, you opened the next volume...
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "<0><1/><2>of {total}</2></0><3>times, you opened the next volume <4>within five minutes</4> of the last page of the one before, and kept reading.</3>"
+msgstr "<0><1/><2>of {total}</2></0><3>times, you opened the next volume <4>within five minutes</4> of the last page of the one before, and kept reading.</3>"
 
 #: src/components/stats/SessionLog.tsx
 #~ msgid "<0>Device name</0> (e.g. Kindle) — recorded live by the KOReader plugin. <1>web</1> / <2>manual</2> — the web reader, or logged by hand."
@@ -2427,6 +2696,7 @@ msgstr "1 book added"
 
 #: src/components/ShareShelfModal.tsx
 #: src/components/stats/library/Sections.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "1 day"
 msgstr "1 day"
 
@@ -2482,11 +2752,20 @@ msgstr "2 to 3 days"
 msgid "2–3"
 msgstr "2–3"
 
+#: src/components/yearbook/charts.tsx
+msgid "20:00 to midnight"
+msgstr "20:00 to midnight"
+
+#: src/components/yearbook/charts.tsx
+msgid "22:00 to 04:00"
+msgstr "22:00 to 04:00"
+
 #: src/pages/StatsPage.tsx
 #~ msgid "24 mo"
 #~ msgstr "24 mo"
 
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "30 days"
 msgstr "30 days"
 
@@ -2516,6 +2795,7 @@ msgid "4–7"
 msgstr "4–7"
 
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "7 days"
 msgstr "7 days"
 
@@ -2580,6 +2860,10 @@ msgstr "A folder per author, with a folder per series inside it."
 msgid "A folder per author; series books keep their volume number in the file name."
 msgstr "A folder per author; series books keep their volume number in the file name."
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "A link opens these pages in a browser, read-only, no account needed. It shows the year as it is when you make the link; reading after that does not change it until you refresh the link."
+msgstr "A link opens these pages in a browser, read-only, no account needed. It shows the year as it is when you make the link; reading after that does not change it until you refresh the link."
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "A lot"
 msgstr "A lot"
@@ -2596,6 +2880,14 @@ msgstr "A newer release is available. The link opens the release notes. Update b
 msgid "a rating"
 msgstr "a rating"
 
+#: src/components/yearbook/YearbookShareView.tsx
+msgid "A reader's Yearbook"
+msgstr "A reader's Yearbook"
+
+#: src/components/yearbook/YearbookShareView.tsx
+msgid "A reader's Yearbook, as it was on {asOf}"
+msgstr "A reader's Yearbook, as it was on {asOf}"
+
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "a reading day"
 msgstr "a reading day"
@@ -2604,6 +2896,10 @@ msgstr "a reading day"
 #: src/components/goals/marks.ts
 msgid "A reading day"
 msgstr "A reading day"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "A series you keep private still counts in your totals. It is not named and its covers are not shown, on these pages or in any image. Tome remembers this for every year."
+msgstr "A series you keep private still counts in your totals. It is not named and its covers are not shown, on these pages or in any image. Tome remembers this for every year."
 
 #: src/components/ShareShelfModal.tsx
 #~ msgid "A share link is a read-only page anyone with the link can open — no account needed. It shows covers, titles, tags, descriptions, and your ratings and highlights for the books in this series. It never exposes files: no downloads, no reading, no way in. Revoke it any time and the link dies instantly."
@@ -3024,6 +3320,10 @@ msgstr "All libraries"
 msgid "All of it read as {f}."
 msgstr "All of it read as {f}."
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "All pages"
+msgstr "All pages"
+
 #: src/components/goals/text.ts
 msgid "All read"
 msgstr "All read"
@@ -3142,6 +3442,10 @@ msgstr "An equal goal exists now, so this one cannot come back."
 #: src/components/CrossPointImport.tsx
 msgid "an unknown time"
 msgstr "an unknown time"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "and {more} more"
+msgstr "and {more} more"
 
 #: src/components/stats/library/Languages.tsx
 msgid "And {more}: {list}."
@@ -3572,6 +3876,19 @@ msgstr "Avg session"
 msgid "Back"
 msgstr "Back"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Back after <0>{n, plural, one {# day} other {# days}}</0>"
+msgstr "Back after <0>{n, plural, one {# day} other {# days}}</0>"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Back after <0>{n, plural, one {# day} other {# days}}</0> with {title}"
+msgstr "Back after <0>{n, plural, one {# day} other {# days}}</0> with {title}"
+
+#. An era bar for a series the reader returned to after reading something else
+#: src/components/yearbook/charts.tsx
+msgid "Back to {seriesName}"
+msgstr "Back to {seriesName}"
+
 #: src/pages/BookDetailPage.tsx
 msgid "Back to library"
 msgstr "Back to library"
@@ -3625,6 +3942,10 @@ msgstr "bar shortened"
 #: src/pages/ReaderPage.tsx
 msgid "Based on a default pace (no reading history yet)"
 msgstr "Based on a default pace (no reading history yet)"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Based on your last 60 days: <0>{rate}</0> a day, with {left, plural, one {# day} other {# days}} to go."
+msgstr "Based on your last 60 days: <0>{rate}</0> a day, with {left, plural, one {# day} other {# days}} to go."
 
 #: src/pages/ReaderPage.tsx
 msgid "Based on your measured reading pace"
@@ -3739,6 +4060,14 @@ msgstr "Best: {best}w"
 msgid "Beta"
 msgstr "Beta"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Biggest binge"
+msgstr "Biggest binge"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Biggest day"
+msgstr "Biggest day"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Biggest day this month"
 msgstr "Biggest day this month"
@@ -3806,6 +4135,10 @@ msgstr "Book {at} of {total}"
 #: src/pages/BinderyPage.tsx
 msgid "Book accepted"
 msgstr "Book accepted"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Book by book"
+msgstr "Book by book"
 
 #: src/pages/BookDetailPage.tsx
 msgid "Book deleted"
@@ -3933,6 +4266,10 @@ msgstr "Books finished"
 #~ msgid "Books Finished"
 #~ msgstr "Books Finished"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Books finished per month. Most in {topMonth}: {topMonthCount}."
+msgstr "Books finished per month. Most in {topMonth}: {topMonthCount}."
+
 #: src/components/goals/text.ts
 msgid "Books in {m}"
 msgstr "Books in {m}"
@@ -3948,6 +4285,10 @@ msgstr "Books in progress, with covers"
 #: src/components/DeviceInventoryList.tsx
 msgid "Books on your devices"
 msgstr "Books on your devices"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Books read"
+msgstr "Books read"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Books started"
@@ -4036,6 +4377,10 @@ msgstr "Built-in sync (CrossInk only, experimental)"
 #: src/components/goals/GoalDialog.tsx
 msgid "By"
 msgstr "By"
+
+#: src/components/yearbook/charts.tsx
+msgid "By {when}"
+msgstr "By {when}"
 
 #: src/components/stats/library/Sections.tsx
 msgid "By decade of publication."
@@ -4190,6 +4535,10 @@ msgstr "Choose a different book"
 msgid "Choose a different series"
 msgstr "Choose a different series"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Choose at least one page."
+msgstr "Choose at least one page."
+
 #: src/components/ReadingImport.tsx
 msgid "Choose CSV export"
 msgstr "Choose CSV export"
@@ -4310,6 +4659,7 @@ msgstr "Clippings are changed on the reader that made them"
 #: src/components/SendToDeviceModal.tsx
 #: src/components/ShareShelfModal.tsx
 #: src/components/UploadModal.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 #: src/pages/ReaderPage.tsx
@@ -4317,6 +4667,11 @@ msgstr "Clippings are changed on the reader that made them"
 #: src/pages/SharePage.tsx
 msgid "Close"
 msgstr "Close"
+
+#: src/components/yearbook/YearbookStory.tsx
+#: src/pages/YearbookPage.tsx
+msgid "Close (Esc)"
+msgstr "Close (Esc)"
 
 #: src/components/Sidebar.tsx
 msgid "Close icons"
@@ -4329,6 +4684,11 @@ msgstr "Close navigation"
 #: src/components/KeyboardShortcutsModal.tsx
 msgid "Close the day"
 msgstr "Close the day"
+
+#: src/components/yearbook/YearbookStory.tsx
+#: src/pages/YearbookPage.tsx
+msgid "Close Yearbook"
+msgstr "Close Yearbook"
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "Closer to {pole}"
@@ -4518,6 +4878,7 @@ msgstr "Continue reading"
 
 #: src/components/CrossPointImport.tsx
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "Copied"
 msgstr "Copied"
 
@@ -4529,6 +4890,11 @@ msgstr "Copied {n} from “{title}”"
 msgid "Copied {n} highlights as Markdown"
 msgstr "Copied {n} highlights as Markdown"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Copied. Paste it into a post or a message."
+msgstr "Copied. Paste it into a post or a message."
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/HighlightsPage.tsx
 #: src/pages/SettingsPage.tsx
 msgid "Copy"
@@ -4540,12 +4906,17 @@ msgstr "Copy all as Markdown"
 
 #: src/components/ShareLinksOverview.tsx
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "Copy link"
 msgstr "Copy link"
 
 #: src/components/CrossPointImport.tsx
 msgid "Copy report"
 msgstr "Copy report"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Copy takes one image at a time: choose This page or One image."
+msgstr "Copy takes one image at a time: choose This page or One image."
 
 #: src/pages/HighlightsPage.tsx
 msgid "Copy this book’s highlights as Markdown"
@@ -4566,6 +4937,10 @@ msgstr "Core"
 #: src/components/ScanSyncCodeModal.tsx
 msgid "Could not apply the sync code"
 msgstr "Could not apply the sync code"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Could not copy: {why}"
+msgstr "Could not copy: {why}"
 
 #: src/components/ConnectPhoneModal.tsx
 msgid "Could not create a code"
@@ -4686,6 +5061,18 @@ msgstr "Couldn’t save. Try again."
 msgid "Counted"
 msgstr "Counted"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Counted from {countedFrom}, your first day of reading in Tome."
+msgstr "Counted from {countedFrom}, your first day of reading in Tome."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Counted from the books you marked as read."
+msgstr "Counted from the books you marked as read."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Counted in words, from where each sitting started and ended in the book."
+msgstr "Counted in words, from where each sitting started and ended in the book."
+
 #: src/components/WordCount.tsx
 msgid "Counting… {done} / {total}"
 msgstr "Counting… {done} / {total}"
@@ -4740,6 +5127,10 @@ msgstr "Create"
 #: src/pages/SetupPage.tsx
 msgid "Create admin account"
 msgstr "Create admin account"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Create link"
+msgstr "Create link"
 
 #: src/components/ShareShelfModal.tsx
 msgid "Create share link"
@@ -4803,6 +5194,10 @@ msgstr "Current password"
 #: src/components/goals/figures.ts
 msgid "Current run"
 msgstr "Current run"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Current streak"
+msgstr "Current streak"
 
 #: src/components/WordCount.tsx
 msgid "Current:"
@@ -4918,6 +5313,15 @@ msgstr "days at ~{mpd} min a day (last {win} days)"
 #: src/components/stats/library/Sections.tsx
 msgid "Days from the first reading day to the finish"
 msgstr "Days from the first reading day to the finish"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "days with a book"
+msgstr "days with a book"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Days with a book"
+msgstr "Days with a book"
 
 #: src/components/stats/overview/Overview.tsx
 msgid "days with any reading"
@@ -5122,6 +5526,10 @@ msgstr "Devices"
 #: src/pages/SettingsPage.tsx
 msgid "Devices and scripts that use them stop working until you set them up again."
 msgstr "Devices and scripts that use them stop working until you set them up again."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Devoured"
+msgstr "Devoured"
 
 #: src/pages/AdminPage.tsx
 msgid "Directories"
@@ -5353,6 +5761,10 @@ msgstr "e.g. Novel"
 msgid "e.g. scribe-laptop"
 msgstr "e.g. scribe-laptop"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Each bar runs from the first sitting to the last. Where the bars stop, so did you."
+msgstr "Each bar runs from the first sitting to the last. Where the bars stop, so did you."
+
 #: src/components/DeviceInventoryList.tsx
 msgid "Each device sends the list of Tome books on it when it syncs. Books show an \"On ...\" pill, and the library can be filtered by device. Forget a device you no longer use; one still in use sends its list again on its next sync."
 msgstr "Each device sends the list of Tome books on it when it syncs. Books show an \"On ...\" pill, and the library can be filtered by device. Forget a device you no longer use; one still in use sends its list again on its next sync."
@@ -5368,6 +5780,10 @@ msgstr "Each rated book appears here by the hours you read it."
 #: src/components/stats/SessionLog.tsx
 msgid "Each row is one reading session."
 msgstr "Each row is one reading session."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Each square is a day between the first and the last page. Filled squares are days you read it. Sittings under five minutes are ignored."
+msgstr "Each square is a day between the first and the last page. Filled squares are days you read it. Sittings under five minutes are ignored."
 
 #: src/components/CrossPointImport.tsx
 msgid "earlier sessions linked to their book"
@@ -5476,6 +5892,7 @@ msgid "End of {month}"
 msgstr "End of {month}"
 
 #: src/components/goals/pickerModel.ts
+#: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "End of the year"
 msgstr "End of the year"
 
@@ -5535,6 +5952,10 @@ msgstr "Est. remaining"
 msgid "Estimated from the word count at your reading speed."
 msgstr "Estimated from the word count at your reading speed."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Every day"
+msgstr "Every day"
+
 #: src/pages/ReadingCalendarPage.tsx
 #~ msgid "Every day you read, and what it looked like."
 #~ msgstr "Every day you read, and what it looked like."
@@ -5552,8 +5973,12 @@ msgstr "Every finished book has a year."
 #~ msgstr "Every public link you've shared — shelves, series, and books. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
 
 #: src/components/ShareLinksOverview.tsx
-msgid "Every public link you've shared: shelves, series, and books. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
-msgstr "Every public link you've shared: shelves, series, and books. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
+#~ msgid "Every public link you've shared: shelves, series, and books. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
+#~ msgstr "Every public link you've shared: shelves, series, and books. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
+
+#: src/components/ShareLinksOverview.tsx
+msgid "Every public link you've shared: shelves, series, books and Yearbooks. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
+msgstr "Every public link you've shared: shelves, series, books and Yearbooks. Links show metadata, your ratings, highlights, and reading stats; never files. Revoking kills a link instantly."
 
 #: src/components/stats/library/LibraryPage.tsx
 msgid "Every series you started is complete."
@@ -5648,6 +6073,10 @@ msgstr "Expand sidebar"
 msgid "expired"
 msgstr "expired"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Expired: the link no longer opens."
+msgstr "Expired: the link no longer opens."
+
 #: src/components/ShareLinksOverview.tsx
 msgid "expires {d}"
 msgstr "expires {d}"
@@ -5655,6 +6084,10 @@ msgstr "expires {d}"
 #: src/components/ShareShelfModal.tsx
 msgid "Expires {d}"
 msgstr "Expires {d}"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Expires {expiryDate}."
+msgstr "Expires {expiryDate}."
 
 #: src/pages/LoginPage.tsx
 msgid "Expires in {timeLeft}"
@@ -5923,6 +6356,20 @@ msgstr "fantasy, action, romance"
 msgid "Fastest"
 msgstr "Fastest"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Fastest and longest"
+msgstr "Fastest and longest"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Fastest series"
+msgstr "Fastest series"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Favourites"
+msgstr "Favourites"
+
 #: src/components/MetadataManager.tsx
 msgid "Fetch"
 msgstr "Fetch"
@@ -6103,6 +6550,11 @@ msgstr "Finished {a} and went straight into {b}."
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Finished {a}."
 msgstr "Finished {a}."
+
+#. Hover label on a cover: the day it was read to the end this year
+#: src/components/yearbook/format.ts
+msgid "Finished {date}"
+msgstr "Finished {date}"
 
 #: src/components/stats/overview/Overview.tsx
 msgid "Finished {finishedOn}"
@@ -6355,6 +6807,7 @@ msgstr "Get token"
 #: src/pages/AdminPage.tsx
 #: src/pages/ReaderPage.tsx
 #: src/pages/WishlistPage.tsx
+#: src/pages/YearbookPage.tsx
 msgid "Go back"
 msgstr "Go back"
 
@@ -6484,6 +6937,10 @@ msgstr "Hiatus"
 msgid "Hidden tags: books carrying any of these tags are invisible to this user (comma-separated)"
 msgstr "Hidden tags: books carrying any of these tags are invisible to this user (comma-separated)"
 
+#: src/components/home/YearbookCard.tsx
+msgid "Hide"
+msgstr "Hide"
+
 #: src/pages/BookDetailPage.tsx
 msgid "Hide details"
 msgstr "Hide details"
@@ -6500,6 +6957,10 @@ msgstr "Hide sessions"
 #: src/components/stats/library/Sections.tsx
 msgid "Hide the sessions of {title}"
 msgstr "Hide the sessions of {title}"
+
+#: src/components/home/YearbookCard.tsx
+msgid "Hide the Yearbook card"
+msgstr "Hide the Yearbook card"
 
 #: src/components/stats/widgets/taste.tsx
 msgid "Highest"
@@ -6588,6 +7049,10 @@ msgstr "Hours & finishes, last 12 months"
 msgid "Hours read against rating, one dot per rated book"
 msgstr "Hours read against rating, one dot per rated book"
 
+#: src/components/yearbook/charts.tsx
+msgid "Hours read through the year, and where the year lands"
+msgstr "Hours read through the year, and where the year lands"
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "How far through each series"
 msgstr "How far through each series"
@@ -6595,6 +7060,10 @@ msgstr "How far through each series"
 #: src/pages/BookDetailPage.tsx
 msgid "How far through the book you'd read by each date."
 msgstr "How far through the book you'd read by each date."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "How fast you read"
+msgstr "How fast you read"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "How long the books you finish are"
@@ -6711,6 +7180,10 @@ msgstr "in {r} of {o} weeks"
 msgid "in {rangePhrase}"
 msgstr "in {rangePhrase}"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "In an average week, <0>{share}</0> of your reading was a single series. You finished one world and moved into the next."
+msgstr "In an average week, <0>{share}</0> of your reading was a single series. You finished one world and moved into the next."
+
 #: src/pages/SettingsPage.tsx
 msgid "In KOReader: main menu -> TomeSync -> \"Test connection\" to confirm the plugin can reach your Tome server."
 msgstr "In KOReader: main menu -> TomeSync -> \"Test connection\" to confirm the plugin can reach your Tome server."
@@ -6810,6 +7283,10 @@ msgstr "ISBN"
 msgid "It applies at the next server restart."
 msgstr "It applies at the next server restart."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "It holds inside each series ({seriesName}: {seriesDarkWpm} against {seriesDaylightWpm})."
+msgstr "It holds inside each series ({seriesName}: {seriesDarkWpm} against {seriesDaylightWpm})."
+
 #: src/pages/SettingsPage.tsx
 msgid "It is signed out immediately and has to sign in again."
 msgstr "It is signed out immediately and has to sign in again."
@@ -6866,6 +7343,10 @@ msgstr "Keep existing"
 #: src/components/goals/GoalDialog.tsx
 msgid "Keep it up"
 msgstr "Keep it up"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Keep private"
+msgstr "Keep private"
 
 #: src/pages/AdminPage.tsx
 msgid "Keep this one"
@@ -7079,6 +7560,14 @@ msgstr "Last week missed"
 msgid "Latest finishes, newest first"
 msgstr "Latest finishes, newest first"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Latest night"
+msgstr "Latest night"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Latest night: <0>{endTime}</0>"
+msgstr "Latest night: <0>{endTime}</0>"
+
 #: src/pages/WishlistPage.tsx
 msgid "Latest: vol {v}"
 msgstr "Latest: vol {v}"
@@ -7198,6 +7687,7 @@ msgstr "Lifetime words read, by year"
 msgid "Light"
 msgstr "Light"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Link"
 msgstr "Link"
@@ -7207,6 +7697,7 @@ msgid "Link account"
 msgstr "Link account"
 
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "Link expires"
 msgstr "Link expires"
 
@@ -7217,6 +7708,10 @@ msgstr "Link KOReader sync"
 #: src/pages/BookDetailPage.tsx
 #~ msgid "Link KOReader sync…"
 #~ msgstr "Link KOReader sync…"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Link preview"
+msgstr "Link preview"
 
 #: src/pages/SettingsPage.tsx
 msgid "Link SSO"
@@ -7310,6 +7805,11 @@ msgstr "Loading the new range"
 msgid "Loading your reading life…"
 msgstr "Loading your reading life…"
 
+#: src/components/yearbook/YearbookStory.tsx
+#: src/pages/YearbookPage.tsx
+msgid "Loading your Yearbook"
+msgstr "Loading your Yearbook"
+
 #: src/pages/BinderyPage.tsx
 #: src/pages/SettingsPage.tsx
 #~ msgid "Loading..."
@@ -7321,6 +7821,8 @@ msgstr "Loading your reading life…"
 #: src/components/stats/BacklogEstimate.tsx
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/GoalWidget.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+#: src/components/yearbook/YearbookStory.tsx
 #: src/pages/BinderyPage.tsx
 #: src/pages/SharePage.tsx
 msgid "Loading…"
@@ -7371,9 +7873,17 @@ msgstr "Longest ever"
 msgid "Longest first"
 msgstr "Longest first"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Longest haul"
+msgstr "Longest haul"
+
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "Longest in range"
 msgstr "Longest in range"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Longest run: <0>{n, plural, one {# day} other {# days}}</0>"
+msgstr "Longest run: <0>{n, plural, one {# day} other {# days}}</0>"
 
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/overview/Overview.tsx
@@ -7445,6 +7955,22 @@ msgstr "M"
 msgid "Made on the web, syncs to KOReader"
 msgstr "Made on the web, syncs to KOReader"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Make it"
+msgstr "Make it"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Making the preview picture…"
+msgstr "Making the preview picture…"
+
+#: src/components/yearbook/save/LightUp.tsx
+msgid "Making your image"
+msgstr "Making your image"
+
+#: src/components/yearbook/save/LightUp.tsx
+msgid "Making your images"
+msgstr "Making your images"
+
 #: src/components/Sidebar.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Manage"
@@ -7483,6 +8009,7 @@ msgstr "Mark complete"
 msgid "Mark it complete when you consider the series fully available; the requester will be notified."
 msgstr "Mark it complete when you consider the series fully available; the requester will be notified."
 
+#: src/components/yearbook/StoryPagesA.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Marked as read"
 msgstr "Marked as read"
@@ -7796,6 +8323,14 @@ msgstr "Moving a CrossInk reader from CrossPoint Sync to Tome? Your earlier read
 msgid "Must be exactly 10 comma-separated hex values (e.g. #1E1E2E)"
 msgstr "Must be exactly 10 comma-separated hex values (e.g. #1E1E2E)"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "My {year} in books"
+msgstr "My {year} in books"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "My <0>{year}</0><1/>in books"
+msgstr "My <0>{year}</0><1/>in books"
+
 #: src/pages/DashboardPage.tsx
 msgid "My books"
 msgstr "My books"
@@ -7870,8 +8405,13 @@ msgid "never expires"
 msgstr "never expires"
 
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "Never expires"
 msgstr "Never expires"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Never expires."
+msgstr "Never expires."
 
 #: src/pages/HardcoverPage.tsx
 #~ msgid "Never sync this book"
@@ -7982,6 +8522,10 @@ msgstr "New user"
 #~ msgid "New User"
 #~ msgstr "New User"
 
+#: src/components/WhatsNewPanel.tsx
+msgid "New: Yearbook"
+msgstr "New: Yearbook"
+
 #: src/components/CrossPointImport.tsx
 msgid "newer than in Tome"
 msgstr "newer than in Tome"
@@ -8011,12 +8555,23 @@ msgstr "Next month"
 
 #: src/components/KeyboardShortcutsModal.tsx
 #: src/components/reader/ReaderChrome.tsx
+#: src/components/yearbook/YearbookStory.tsx
 msgid "Next page"
 msgstr "Next page"
 
+#: src/components/yearbook/charts.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Next volume"
 msgstr "Next volume"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "next volume within 5 minutes"
+msgstr "next volume within 5 minutes"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Next volume within 5 minutes, <0>{quickCount} of {handoverCount}</0> times"
+msgstr "Next volume within 5 minutes, <0>{quickCount} of {handoverCount}</0> times"
 
 #: src/components/SeriesFollowButton.tsx
 msgid "Next: Vol {v} · {d}"
@@ -8069,6 +8624,10 @@ msgstr "No book is rated below the rest."
 #: src/pages/AdminPage.tsx
 msgid "No book types yet."
 msgstr "No book types yet."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "No bookmark needed"
+msgstr "No bookmark needed"
 
 #: src/components/stats/library/Sections.tsx
 msgid "No books added in the last two years."
@@ -8395,6 +8954,7 @@ msgstr "no reading"
 
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/overview/charts.tsx
+#: src/components/yearbook/charts.tsx
 msgid "No reading"
 msgstr "No reading"
 
@@ -8751,6 +9311,10 @@ msgstr "not estimated yet"
 msgid "Not estimated yet: {list}."
 msgstr "Not estimated yet: {list}."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Not for you"
+msgstr "Not for you"
+
 #: src/pages/SharePage.tsx
 msgid "Not found"
 msgstr "Not found"
@@ -8928,13 +9492,21 @@ msgid "Nothing read yet"
 msgstr "Nothing read yet"
 
 #: src/components/ShareLinksOverview.tsx
-msgid "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page."
-msgstr "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page."
+msgid "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page, or Share in a Yearbook."
+msgstr "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page, or Share in a Yearbook."
+
+#: src/components/ShareLinksOverview.tsx
+#~ msgid "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page."
+#~ msgstr "Nothing shared yet. Use the share icon on a shelf, a series page, or a book page."
 
 #: src/components/stats/library/LibraryPage.tsx
 #: src/components/stats/overview/Overview.tsx
 msgid "nothing started yet"
 msgstr "nothing started yet"
+
+#: src/pages/YearbookPage.tsx
+msgid "Nothing to look back on in {year}"
+msgstr "Nothing to look back on in {year}"
 
 #: src/components/LibraryHealth.tsx
 msgid "Nothing to remove."
@@ -9020,6 +9592,10 @@ msgstr "On {names}"
 #: src/components/goals/GoalDialog.tsx
 msgid "on {r} of {o} days"
 msgstr "on {r} of {o} days"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "On a day you read"
+msgstr "On a day you read"
 
 #: src/pages/LoginPage.tsx
 msgid "On a device where you're already signed in, go to <0>Settings → Access → Quick Connect</0> and enter this code."
@@ -9115,6 +9691,11 @@ msgstr "Once a month, Tome can send one small anonymous report: version, platfor
 msgid "one day starts it"
 msgstr "one day starts it"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "One image"
+msgstr "One image"
+
+#: src/components/yearbook/save/LightUp.tsx
 #: src/pages/LinkReaderPage.tsx
 msgid "One moment"
 msgstr "One moment"
@@ -9126,6 +9707,26 @@ msgstr "One moment"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "One series front and center, you pick which"
 msgstr "One series front and center, you pick which"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "One star"
+msgstr "One star"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, after {time} of reading."
+msgstr "One star, after {time} of reading."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star, and nothing more to say."
+msgstr "One star, and nothing more to say."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You read all {time} of it anyway."
+msgstr "One star. You read all {time} of it anyway."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "One star. You stopped after {time}."
+msgstr "One star. You stopped after {time}."
 
 #: src/pages/DashboardPage.tsx
 #: src/pages/SharePage.tsx
@@ -9237,6 +9838,15 @@ msgstr "Open settings"
 msgid "Open Wishlist"
 msgstr "Open Wishlist"
 
+#: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
+msgid "Open Yearbook"
+msgstr "Open Yearbook"
+
+#: src/components/stats/widgets/library.tsx
+msgid "Open your Yearbook {year}"
+msgstr "Open your Yearbook {year}"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Opened {a} for the first time."
 msgstr "Opened {a} for the first time."
@@ -9308,6 +9918,11 @@ msgstr "Other files"
 #: src/pages/SettingsPage.tsx
 msgid "Other providers"
 msgstr "Other providers"
+
+#: src/components/yearbook/charts.tsx
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Other reading"
+msgstr "Other reading"
 
 #: src/pages/SharePage.tsx
 msgid "Other volumes"
@@ -9407,6 +10022,18 @@ msgstr "Page {collected} of {total} read. Tap the device for the next page."
 msgid "Page {n}"
 msgstr "Page {n}"
 
+#: src/components/yearbook/save/LightUp.tsx
+msgid "Page {pageNo} of {pageCount}"
+msgstr "Page {pageNo} of {pageCount}"
+
+#: src/components/yearbook/save/render.tsx
+msgid "Page {pageNumber} could not be drawn."
+msgstr "Page {pageNumber} could not be drawn."
+
+#: src/components/yearbook/save/render.tsx
+msgid "Page {pageNumber} could not be laid out."
+msgstr "Page {pageNumber} could not be laid out."
+
 #: src/components/WordCount.tsx
 msgid "Page counts to read"
 msgstr "Page counts to read"
@@ -9472,6 +10099,10 @@ msgstr "Pages per minute per reading day"
 #: src/lib/goals.ts
 #~ msgid "Pages per week"
 #~ msgstr "Pages per week"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Pages to include"
+msgstr "Pages to include"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Pages turned"
@@ -9783,6 +10414,7 @@ msgstr "Previous month (Shift with either arrow)"
 
 #: src/components/KeyboardShortcutsModal.tsx
 #: src/components/reader/ReaderChrome.tsx
+#: src/components/yearbook/YearbookStory.tsx
 msgid "Previous page"
 msgstr "Previous page"
 
@@ -10273,6 +10905,10 @@ msgstr "Read status"
 msgid "Read the QR code an offline KOReader device shows under TomeSync > Show sync code"
 msgstr "Read the QR code an offline KOReader device shows under TomeSync > Show sync code"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Read to the last page"
+msgstr "Read to the last page"
+
 #: src/pages/SettingsPage.tsx
 msgid "Read-only"
 msgstr "Read-only"
@@ -10331,6 +10967,10 @@ msgstr "Reading by language"
 #: src/pages/StatsPage.tsx
 #~ msgid "Reading by Language"
 #~ msgstr "Reading by Language"
+
+#: src/components/yearbook/charts.tsx
+msgid "Reading by the hour of the day"
+msgstr "Reading by the hour of the day"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Reading by weekday"
@@ -10429,6 +11069,7 @@ msgid "Reading now"
 msgstr "Reading now"
 
 #: src/components/stats/boards/BoardsView.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Reading pace"
 msgstr "Reading pace"
 
@@ -10610,6 +11251,10 @@ msgstr "Records"
 #: src/pages/BinderyPage.tsx
 msgid "Refresh"
 msgstr "Refresh"
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Refresh link"
+msgstr "Refresh link"
 
 #: src/pages/SettingsPage.tsx
 msgid "Register"
@@ -10923,6 +11568,7 @@ msgstr "Revoke \"{name}\"?"
 
 #: src/components/ShareLinksOverview.tsx
 #: src/components/ShareShelfModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "Revoke link"
 msgstr "Revoke link"
 
@@ -10961,6 +11607,10 @@ msgstr "Roles guide"
 #: src/components/stats/overview/Overview.tsx
 msgid "running"
 msgstr "running"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "running since {runStart}"
+msgstr "running since {runStart}"
 
 #: src/components/stats/RangeControl.tsx
 msgid "Sa"
@@ -11004,11 +11654,28 @@ msgstr "Saturdays"
 #: src/components/goals/GoalDialog.tsx
 #: src/components/ManageSeriesModal.tsx
 #: src/components/Sidebar.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/ReaderPage.tsx
 msgid "Save"
 msgstr "Save"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Save all pages"
+msgstr "Save all pages"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Save and share options"
+msgstr "Save and share options"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Save as one image"
+msgstr "Save as one image"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Save as zip"
+msgstr "Save as zip"
 
 #: src/pages/StatsPage.tsx
 #~ msgid "Save board as image"
@@ -11032,6 +11699,10 @@ msgstr "Save current filters as a shelf"
 #: src/pages/BookDetailPage.tsx
 msgid "Save failed"
 msgstr "Save failed"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Save image"
+msgstr "Save image"
 
 #: src/pages/BookDetailPage.tsx
 #: src/pages/HighlightsPage.tsx
@@ -11062,6 +11733,10 @@ msgstr "Save this page as an image"
 #: src/pages/AdminPage.tsx
 msgid "Saved"
 msgstr "Saved"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Saved {fileName}."
+msgstr "Saved {fileName}."
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Saving"
@@ -11474,6 +12149,10 @@ msgstr "Series applied to {n} files"
 msgid "Series books in a folder per series, other books in a folder per author."
 msgstr "Series books in a folder per series, other books in a folder per author."
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Series by series"
+msgstr "Series by series"
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Series completion"
 msgstr "Series completion"
@@ -11698,7 +12377,12 @@ msgstr "Setup failed"
 msgid "Setup instructions"
 msgstr "Setup instructions"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Shape"
+msgstr "Shape"
+
 #: src/components/Sidebar.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Share"
@@ -11707,6 +12391,10 @@ msgstr "Share"
 #: src/components/ShareShelfModal.tsx
 #~ msgid "Share \"{title}\""
 #~ msgstr "Share \"{title}\""
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Share and Copy need Tome opened over https."
+msgstr "Share and Copy need Tome opened over https."
 
 #: src/components/ShareShelfModal.tsx
 msgid "Share link"
@@ -11900,6 +12588,10 @@ msgstr "Show the sessions of {title}"
 msgid "Show this help"
 msgstr "Show this help"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "Shows your year as it was on {snapshotDate} at {snapshotTime}."
+msgstr "Shows your year as it was on {snapshotDate} at {snapshotTime}."
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Shrink or grow this tile to fit its content. Off: set the height yourself (content scrolls)."
 msgstr "Shrink or grow this tile to fit its content. Off: set the height yourself (content scrolls)."
@@ -12035,6 +12727,10 @@ msgstr "Skipped, and why"
 msgid "Slowest"
 msgstr "Slowest"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Slowest series"
+msgstr "Slowest series"
+
 #: src/components/stats/library/Sections.tsx
 msgid "Slowest: {title}"
 msgstr "Slowest: {title}"
@@ -12052,6 +12748,7 @@ msgstr "SMTP status"
 #~ msgstr "SMTP Status"
 
 #: src/components/stats/habits/charts.tsx
+#: src/components/stats/YearbookEntry.tsx
 msgid "so far"
 msgstr "so far"
 
@@ -12203,6 +12900,10 @@ msgstr "Start reading one and it'll show up here"
 msgid "Start typing to search..."
 msgstr "Start typing to search..."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Started {from}, finished {to}"
+msgstr "Started {from}, finished {to}"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Started {l}"
 msgstr "Started {l}"
@@ -12279,6 +12980,10 @@ msgstr "Stop following this series"
 msgid "Stop sending"
 msgstr "Stop sending"
 
+#: src/components/yearbook/YearbookStory.tsx
+msgid "story"
+msgstr "story"
+
 #: src/components/home/HomeTab.tsx
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/overview/Overview.tsx
@@ -12317,6 +13022,10 @@ msgstr "Suggested: {d}"
 #: src/components/stats/SessionLog.tsx
 #~ msgid "Suggested: {dur}"
 #~ msgstr "Suggested: {dur}"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Summary card"
+msgstr "Summary card"
 
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/HourDowHeatmap.tsx
@@ -12487,6 +13196,10 @@ msgstr "Tags"
 msgid "Tags (comma-separated)"
 msgstr "Tags (comma-separated)"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Tall"
+msgstr "Tall"
+
 #: src/pages/ReaderPage.tsx
 msgid "Tap left for next page"
 msgstr "Tap left for next page"
@@ -12548,6 +13261,10 @@ msgstr "Test email sent successfully."
 msgid "Th"
 msgstr "Th"
 
+#: src/components/yearbook/YearbookStory.tsx
+msgid "Thank you for reading with Tome this year. If you want to show yours or see what others read, there is a <0>Yearbook thread</0>."
+msgstr "Thank you for reading with Tome this year. If you want to show yours or see what others read, there is a <0>Yearbook thread</0>."
+
 #: src/pages/SettingsPage.tsx
 msgid "Thank you to everyone who supports Tome"
 msgstr "Thank you to everyone who supports Tome"
@@ -12560,9 +13277,29 @@ msgstr "That file is not a Tome board export."
 msgid "That file was rejected"
 msgstr "That file was rejected"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "That is {fullDays, plural, one {# full day} other {# full days}} and {extraHours, plural, one {# hour} other {# hours}}, about {share} of the year so far, across {sittings, plural, one {# sitting} other {# sittings}}."
+msgstr "That is {fullDays, plural, one {# full day} other {# full days}} and {extraHours, plural, one {# hour} other {# hours}}, about {share} of the year so far, across {sittings, plural, one {# sitting} other {# sittings}}."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "That is {fullDays, plural, one {# full day} other {# full days}} and {extraHours, plural, one {# hour} other {# hours}}, about {share} of the year, across {sittings, plural, one {# sitting} other {# sittings}}."
+msgstr "That is {fullDays, plural, one {# full day} other {# full days}} and {extraHours, plural, one {# hour} other {# hours}}, about {share} of the year, across {sittings, plural, one {# sitting} other {# sittings}}."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "That is about {share} of the year so far, across {sittings, plural, one {# sitting} other {# sittings}}."
+msgstr "That is about {share} of the year so far, across {sittings, plural, one {# sitting} other {# sittings}}."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "That is about {share} of the year, across {sittings, plural, one {# sitting} other {# sittings}}."
+msgstr "That is about {share} of the year, across {sittings, plural, one {# sitting} other {# sittings}}."
+
 #: src/components/goals/GoalDialog.tsx
 msgid "That is about <0>{per} a day</0> for the {days} days to {due}."
 msgstr "That is about <0>{per} a day</0> for the {days} days to {due}."
+
+#: src/pages/YearbookPage.tsx
+msgid "That is not a year."
+msgstr "That is not a year."
 
 #: src/components/ScanSyncCodeModal.tsx
 msgid "That QR code is not a Tome sync code."
@@ -12571,6 +13308,10 @@ msgstr "That QR code is not a Tome sync code."
 #: src/pages/SettingsPage.tsx
 msgid "That SSO identity is already linked to another account."
 msgstr "That SSO identity is already linked to another account."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "That was your year"
+msgstr "That was your year"
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "the {days} days"
@@ -12592,9 +13333,18 @@ msgstr "The bar is not to scale: it is cut short so the other months stay readab
 msgid "The book type's own library is always added automatically."
 msgstr "The book type's own library is always added automatically."
 
+#: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
+msgid "The books you marked as read in {year}, as pages to click through."
+msgstr "The books you marked as read in {year}, as pages to click through."
+
 #: src/components/ScanSyncCodeModal.tsx
 #~ msgid "The camera is not available here. Browsers only allow it on HTTPS or localhost. Take a photo of the code and pick it below instead."
 #~ msgstr "The camera is not available here. Browsers only allow it on HTTPS or localhost. Take a photo of the code and pick it below instead."
+
+#: src/components/yearbook/save/render.tsx
+msgid "The combined image could not be drawn."
+msgstr "The combined image could not be drawn."
 
 #: src/pages/SettingsPage.tsx
 msgid "The customisable grid from earlier versions, as an extra tab on Stats. Turning it off hides the tab; your boards are kept."
@@ -12621,6 +13371,10 @@ msgstr "The device clock is off by {offset}; times were corrected."
 #~ msgid "The device clock is off by {offsetMinutes} min; times were corrected."
 #~ msgstr "The device clock is off by {offsetMinutes} min; times were corrected."
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "The images are ready. Press Share once more."
+msgstr "The images are ready. Press Share once more."
+
 #: src/components/stats/library/LibraryPage.tsx
 #: src/components/stats/overview/Overview.tsx
 msgid "the last {days} days"
@@ -12644,9 +13398,21 @@ msgstr "the last 7 reading days against {rangeWords}"
 msgid "The last weeks day by day"
 msgstr "The last weeks day by day"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "The link only works for people who can reach this server."
+msgstr "The link only works for people who can reach this server."
+
 #: src/pages/SettingsPage.tsx
 msgid "The password KOReader's progress sync (KOSync) signs in with. It is separate from your Tome password."
 msgstr "The password KOReader's progress sync (KOSync) signs in with. It is separate from your Tome password."
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "The preview only appears in apps whose servers can reach this server."
+msgstr "The preview only appears in apps whose servers can reach this server."
+
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "The preview picture could not be made. The link works without it."
+msgstr "The preview picture could not be made. The link works without it."
 
 #: src/components/stats/overview/Overview.tsx
 msgid "the previous {days} days"
@@ -12692,6 +13458,10 @@ msgstr "the selected goal"
 msgid "The sender address. Required when there is no user; otherwise the user is used."
 msgstr "The sender address. Required when there is no user; otherwise the user is used."
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "The shape of your year"
+msgstr "The shape of your year"
+
 #: src/pages/SettingsPage.tsx
 #~ msgid "the sync password set above"
 #~ msgstr "the sync password set above"
@@ -12700,17 +13470,38 @@ msgstr "The sender address. Required when there is no user; otherwise the user i
 msgid "The triangle marks an implausibly long session. Scissors shorten a session, the bin deletes it."
 msgstr "The triangle marks an implausibly long session. Scissors shorten a session, the bin deletes it."
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "The typical gap was {typical}. The longest you ever waited was {longest}."
+msgstr "The typical gap was {typical}. The longest you ever waited was {longest}."
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "The way back"
+msgstr "The way back"
+
 #: src/components/goals/GoalDialog.tsx
 msgid "the whole book"
 msgstr "the whole book"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "The whole of {year}"
+msgstr "The whole of {year}"
 
 #: src/components/stats/overview/Overview.tsx
 msgid "The year"
 msgstr "The year"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "The year is not over"
+msgstr "The year is not over"
+
 #: src/components/goals/charts.tsx
 msgid "the year so far"
 msgstr "the year so far"
+
+#: src/pages/YearbookPage.tsx
+msgid "The Yearbook did not load"
+msgstr "The Yearbook did not load"
 
 #: src/pages/SettingsPage.tsx
 msgid "The ZIP holds this server's address and nothing about your account. A connected reader gets its own key, which you can revoke under Access."
@@ -12730,6 +13521,14 @@ msgstr "Theme name"
 msgid "Theme name is required"
 msgstr "Theme name is required"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Then <0>{title}</0> got you reading again on {when}."
+msgstr "Then <0>{title}</0> got you reading again on {when}."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Then you were reading again on {when}."
+msgstr "Then you were reading again on {when}."
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This board is empty."
 msgstr "This board is empty."
@@ -12737,6 +13536,18 @@ msgstr "This board is empty."
 #: src/pages/SettingsPage.tsx
 msgid "This browser"
 msgstr "This browser"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "This browser cannot copy images."
+msgstr "This browser cannot copy images."
+
+#: src/components/yearbook/save/render.tsx
+msgid "This browser cannot draw images."
+msgstr "This browser cannot draw images."
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "This browser has no share sheet for images. On a phone, Share opens it with the images attached."
+msgstr "This browser has no share sheet for images. On a phone, Share opens it with the images attached."
 
 #: src/components/ConnectPhoneModal.tsx
 msgid "This code has expired."
@@ -12766,6 +13577,10 @@ msgstr "This is the only time you will see this token. Store it somewhere safe; 
 msgid "This is the report"
 msgstr "This is the report"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "This link has no preview picture."
+msgstr "This link has no preview picture."
+
 #: src/pages/ReadingCalendarPage.tsx
 #~ msgid "this month"
 #~ msgstr "this month"
@@ -12783,6 +13598,10 @@ msgstr "This month"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This month, read days filled"
 msgstr "This month, read days filled"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "This page"
+msgstr "This page"
 
 #: src/components/RouteErrorBoundary.tsx
 msgid "This page could not be shown"
@@ -12868,6 +13687,10 @@ msgstr "This year by month"
 #: src/components/goals/charts.tsx
 msgid "This year by month against the monthly share"
 msgstr "This year by month against the monthly share"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Through {throughDate}"
+msgstr "Through {throughDate}"
 
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/HourDowHeatmap.tsx
@@ -12996,6 +13819,10 @@ msgstr "Title, volume marker removed for series books"
 msgid "To"
 msgstr "To"
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "To change the expiry, revoke and create a new one."
+msgstr "To change the expiry, revoke and create a new one."
+
 #: src/components/WordCount.tsx
 #~ msgid "To count"
 #~ msgstr "To count"
@@ -13056,9 +13883,21 @@ msgstr "Token name"
 msgid "Tome · Your personal library"
 msgstr "Tome · Your personal library"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Tome did not answer in time. The list shows what is saved; try again if needed."
+msgstr "Tome did not answer in time. The list shows what is saved; try again if needed."
+
 #: src/pages/BookDetailPage.tsx
 msgid "Tome has no file for this book. It was added from your reader's sync so the reading has a place. If you add the book to your library, use Link KOReader sync on its page to move the reading there."
 msgstr "Tome has no file for this book. It was added from your reader's sync so the reading has a place. If you add the book to your library, use Link KOReader sync on its page to move the reading there."
+
+#: src/pages/YearbookPage.tsx
+msgid "Tome has no reading time and no finished books for this year. Once you read with Tome, your Yearbook fills itself."
+msgstr "Tome has no reading time and no finished books for this year. Once you read with Tome, your Yearbook fills itself."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Tome has no reading time for this year, only the books you marked as read."
+msgstr "Tome has no reading time for this year, only the books you marked as read."
 
 #: src/components/RouteErrorBoundary.tsx
 msgid "Tome may have been updated since this tab was opened. Reloading usually fixes it."
@@ -13067,6 +13906,15 @@ msgstr "Tome may have been updated since this tab was opened. Reloading usually 
 #: src/components/ConnectPhoneModal.tsx
 msgid "Tome Reader is in free beta for iPhone until 31 December 2026."
 msgstr "Tome Reader is in free beta for iPhone until 31 December 2026."
+
+#: src/components/yearbook/YearbookStory.tsx
+#: src/pages/YearbookPage.tsx
+msgid "Tome Yearbook"
+msgstr "Tome Yearbook"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Tome Yearbook · tome.bndct.sh"
+msgstr "Tome Yearbook · tome.bndct.sh"
 
 #: src/pages/SettingsPage.tsx
 msgid "TomeSync and KOSync can both be active. TomeSync tracks full reading sessions; KOSync only stores your last position."
@@ -13087,6 +13935,10 @@ msgstr "Too many failed attempts. Wait a moment and try again."
 #: src/components/WordCount.tsx
 msgid "Took {dur}"
 msgstr "Took {dur}"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "took a break first"
+msgstr "took a break first"
 
 #: src/components/stats/taste/TastePage.tsx
 msgid "top {shownN} of {more}"
@@ -13181,7 +14033,9 @@ msgid "Try adjusting your filters"
 msgstr "Try adjusting your filters"
 
 #: src/components/ConnectPhoneModal.tsx
+#: src/components/yearbook/save/YearbookLinkSection.tsx
 #: src/pages/LoginPage.tsx
+#: src/pages/YearbookPage.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -13411,6 +14265,10 @@ msgstr "Update sync password"
 #: src/pages/SettingsPage.tsx
 msgid "Update to v{v}"
 msgstr "Update to v{v}"
+
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Updating your Yearbook..."
+msgstr "Updating your Yearbook..."
 
 #: src/components/AppHeader.tsx
 #: src/components/MetadataManager.tsx
@@ -13746,6 +14604,10 @@ msgstr "Welcome back"
 msgid "Welcome to Tome"
 msgstr "Welcome to Tome"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "What"
+msgstr "What"
+
 #: src/pages/BookDetailPage.tsx
 msgid "What did you think? (optional, saved automatically)"
 msgstr "What did you think? (optional, saved automatically)"
@@ -13833,6 +14695,10 @@ msgstr "Which weekday you read most"
 msgid "Whole series"
 msgstr "Whole series"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Wide"
+msgstr "Wide"
+
 #: src/pages/ReaderPage.tsx
 msgid "Width"
 msgstr "Width"
@@ -13892,6 +14758,10 @@ msgstr "Word counts"
 #~ msgid "Word Counts"
 #~ msgstr "Word Counts"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "words"
+msgstr "words"
+
 #: src/pages/BookDetailPage.tsx
 msgid "Words"
 msgstr "Words"
@@ -13899,6 +14769,10 @@ msgstr "Words"
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "words a minute"
 msgstr "words a minute"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Words a minute by the hour a sitting started. Hours with under three hours of reading are left out."
+msgstr "Words a minute by the hour a sitting started. Hours with under three hours of reading are left out."
 
 #: src/components/WordCount.tsx
 msgid "Words found"
@@ -13952,6 +14826,51 @@ msgstr "Year in review"
 #~ msgid "Year in Review"
 #~ msgstr "Year in Review"
 
+#: src/components/ShareLinksOverview.tsx
+msgid "yearbook"
+msgstr "yearbook"
+
+#: src/components/stats/YearbookEntry.tsx
+msgid "Yearbook"
+msgstr "Yearbook"
+
+#: src/pages/YearbookPage.tsx
+msgid "Yearbook - Tome"
+msgstr "Yearbook - Tome"
+
+#: src/pages/YearbookPage.tsx
+msgid "Yearbook {shownYear} - Tome"
+msgstr "Yearbook {shownYear} - Tome"
+
+#: src/components/ShareLinksOverview.tsx
+#: src/components/yearbook/YearbookStory.tsx
+msgid "Yearbook {year}"
+msgstr "Yearbook {year}"
+
+#: src/components/yearbook/YearbookShareView.tsx
+msgid "Yearbook {year} - Tome"
+msgstr "Yearbook {year} - Tome"
+
+#: src/components/ShareLinksOverview.tsx
+msgid "yearbook as of {snapshotDate}"
+msgstr "yearbook as of {snapshotDate}"
+
+#: src/pages/YearbookPage.tsx
+msgid "Yearbook comes back on {back}"
+msgstr "Yearbook comes back on {back}"
+
+#: src/pages/YearbookPage.tsx
+msgid "Yearbook is away for now"
+msgstr "Yearbook is away for now"
+
+#: src/pages/YearbookPage.tsx
+msgid "Yearbook looks back on your reading year around the turn of the year, and is not here the rest of the year. Your reading is still counted, and links you already shared keep working."
+msgstr "Yearbook looks back on your reading year around the turn of the year, and is not here the rest of the year. Your reading is still counted, and links you already shared keep working."
+
+#: src/components/stats/YearbookEntry.tsx
+msgid "Yearbook years"
+msgstr "Yearbook years"
+
 #: src/components/home/HomeTab.tsx
 #: src/lib/utils.ts
 msgid "yesterday"
@@ -13983,6 +14902,22 @@ msgstr "You already have this goal. Edit it from its card instead."
 msgid "You already have this goal. Edit it instead."
 msgstr "You already have this goal. Edit it instead."
 
+#: src/components/yearbook/save/YearbookLinkSection.tsx
+msgid "You changed what is kept private. The link still shows the earlier copy until you refresh it."
+msgstr "You changed what is kept private. The link still shows the earlier copy until you refresh it."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "You did <0>not miss a single day</0>."
+msgstr "You did <0>not miss a single day</0>."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "You finished <0>{count, plural, one {# book} other {# books}}</0> this year."
+msgstr "You finished <0>{count, plural, one {# book} other {# books}}</0> this year."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "You have read {since, plural, one {# hour} other {# hours}} since."
+msgstr "You have read {since, plural, one {# hour} other {# hours}} since."
+
 #: src/components/goals/GoalDialog.tsx
 msgid "You have this one"
 msgstr "You have this one"
@@ -13990,6 +14925,10 @@ msgstr "You have this one"
 #: src/components/goals/GoalDialog.tsx
 msgid "You have this one · {p}"
 msgstr "You have this one · {p}"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "You rated {rated, plural, one {# book} other {# books}} this year, {avg} on average."
+msgstr "You rated {rated, plural, one {# book} other {# books}} this year, {avg} on average."
 
 #: src/pages/BookDetailPage.tsx
 msgid "You rated this {rating}/5"
@@ -14014,6 +14953,10 @@ msgstr "you read about {m} minutes a day (last {win} days)"
 #: src/pages/ReadingCalendarPage.tsx
 msgid "You read on this day. Your reader kept no details from before it synced to Tome."
 msgstr "You read on this day. Your reader kept no details from before it synced to Tome."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "You spent <0>{hoursRead, plural, one {# hour} other {# hours}}</0> inside a book."
+msgstr "You spent <0>{hoursRead, plural, one {# hour} other {# hours}}</0> inside a book."
 
 #: src/pages/SettingsPage.tsx
 msgid "You will have to sign in again here."
@@ -14051,6 +14994,11 @@ msgstr "You've read {recent} a day over the last {recentDays} days."
 #~ msgid "You've read on <0>{a} days a week</0> on average over the last 12 weeks."
 #~ msgstr "You've read on <0>{a} days a week</0> on average over the last 12 weeks."
 
+#: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
+msgid "Your {year} so far, as a Yearbook"
+msgstr "Your {year} so far, as a Yearbook"
+
 #: src/pages/SettingsPage.tsx
 #~ msgid "Your account is linked to SSO — you can sign in with your identity provider."
 #~ msgstr "Your account is linked to SSO — you can sign in with your identity provider."
@@ -14067,9 +15015,17 @@ msgstr "Your account is not permitted to sign in to Tome."
 msgid "Your average time per finished book of this type (no word count)"
 msgstr "Your average time per finished book of this type (no word count)"
 
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Your biggest binge"
+msgstr "Your biggest binge"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Your biggest reading day this month: {dur} with {mainTitle}."
 msgstr "Your biggest reading day this month: {dur} with {mainTitle}."
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your fastest book took {fastestDays, plural, one {a day} other {# days}}. Your longest took {longestDays, plural, one {a day} other {# days}}."
+msgstr "Your fastest book took {fastestDays, plural, one {a day} other {# days}}. Your longest took {longestDays, plural, one {a day} other {# days}}."
 
 #: src/components/goals/FinishByPill.tsx
 msgid "Your goal for this. Change its day"
@@ -14082,6 +15038,10 @@ msgstr "Your Hardcover token expired (they reset every January 1). Paste a fresh
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your highest & lowest rated books"
 msgstr "Your highest & lowest rated books"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your latest night"
+msgstr "Your latest night"
 
 #: src/components/stats/library/LibraryPage.tsx
 #: src/pages/SetupPage.tsx
@@ -14099,6 +15059,10 @@ msgstr "Your library is empty"
 #: src/components/stats/overview/Overview.tsx
 msgid "your longest"
 msgstr "your longest"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your longest run was <0>{longest, plural, one {# day} other {# days}}</0> in a row, starting {longestStart}."
+msgstr "Your longest run was <0>{longest, plural, one {# day} other {# days}}</0> in a row, starting {longestStart}."
 
 #: src/pages/BookDetailPage.tsx
 #: src/pages/HighlightsPage.tsx
@@ -14141,6 +15105,23 @@ msgstr "Your reading goals"
 msgid "Your reading life, every book a bar in time"
 msgstr "Your reading life, every book a bar in time"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your reading profile: {profile}."
+msgstr "Your reading profile: {profile}."
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Your reading year"
+msgstr "Your reading year"
+
+#: src/components/stats/YearbookEntry.tsx
+msgid "Your reading year as pages to click through"
+msgstr "Your reading year as pages to click through"
+
+#: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
+msgid "Your reading year as pages to click through: the hours, the books and the series."
+msgstr "Your reading year as pages to click through: the hours, the books and the series."
+
 #: src/pages/StatsPage.tsx
 #~ msgid "Your real reading speed — words ÷ time"
 #~ msgstr "Your real reading speed — words ÷ time"
@@ -14169,6 +15150,10 @@ msgstr "Your Tome account is disabled."
 msgid "your Tome password"
 msgstr "your Tome password"
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your top rated"
+msgstr "Your top rated"
+
 #: src/components/SeriesRating.tsx
 msgid "Your volumes average {avg} ({rated} rated)"
 msgstr "Your volumes average {avg} ({rated} rated)"
@@ -14177,9 +15162,26 @@ msgstr "Your volumes average {avg} ({rated} rated)"
 msgid "Your wishlist is empty"
 msgstr "Your wishlist is empty"
 
+#: src/components/yearbook/save/useYearbookSaver.tsx
+msgid "Your year"
+msgstr "Your year"
+
+#: src/components/stats/YearbookEntry.tsx
+msgid "Your year in books, as pages to click through."
+msgstr "Your year in books, as pages to click through."
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your year, at a glance (1y/All)"
 msgstr "Your year, at a glance (1y/All)"
+
+#: src/components/yearbook/StoryPagesA.tsx
+msgid "Your year, book by book."
+msgstr "Your year, book by book."
+
+#: src/components/home/YearbookCard.tsx
+#: src/components/WhatsNewPanel.tsx
+msgid "Your Yearbook for {year} is ready"
+msgstr "Your Yearbook for {year} is ready"
 
 #: src/components/stats/TimelineRibbon.tsx
 msgid "Zoom in"

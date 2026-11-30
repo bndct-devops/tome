@@ -100,6 +100,13 @@ class Settings(BaseSettings):
     # instances point this elsewhere; the receiver is github.com/bndct-devops/tome-pulse.
     telemetry_url: str = "https://pulse.bndct.dev/v1/report"
 
+    # Yearbook all year (env TOME_YEARBOOK_ALWAYS). Off by default: Yearbook is
+    # seasonal (1 December to 31 January plus the introduction window, see
+    # backend/services/yearbook_offer.py). True keeps the story, keep private
+    # and making share links open on every day; the Home card and the bell
+    # notice still follow their December/January/introduction rule.
+    yearbook_always: bool = False
+
     # Auto-import settings
     auto_import: bool = False
     auto_import_interval: int = 300  # seconds
