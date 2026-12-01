@@ -311,8 +311,10 @@ def test_it_shows_where_reading_shows(db, client, admin_user, acc):
     assert (session["book_id"], session["book_title"]) == (book.id, "Il nome della rosa")
 
     months = {time.strftime("%Y-%m", time.gmtime(time.time() - d * 86400)) for d in (0, 1)}
-    days = [d for m in months for d in client.get(f"/api/stats/calendar?month={m}").json()["days"]]
-    assert [b["title"] for d in days for b in d["books"]] == ["Il nome della rosa"]
+    # A month's grid also holds the neighbouring days of the weeks it touches, so
+    # around the turn of a month one day comes back in both answers.
+    days = {d["date"]: d for m in months for d in client.get(f"/api/stats/calendar?month={m}").json()["days"]}
+    assert [b["title"] for d in days.values() for b in d["books"]] == ["Il nome della rosa"]
 
     timeline = client.get("/api/stats/timeline").json()["books"]
     assert [b["title"] for b in timeline] == ["Il nome della rosa"]
