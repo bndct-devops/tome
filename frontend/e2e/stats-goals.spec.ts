@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { seed, login, apiToken, apiGet } from './helpers'
+import { seed, login, apiToken, apiGet, YEAR_END_CHIP } from './helpers'
 import { LONG_SERIES, goalSet, goalsAnswer } from './goals-fixtures'
 import { homePick } from '../src/lib/goalsModel'
 import { boxes, moved, forgetStats, gate, STATS_RE, GOALS_RE, GOALS_LIST_RE, HISTORY_RE } from './stats-helpers'
@@ -117,7 +117,7 @@ test('Dialog: every kind created, one edited, one deleted and undone; the end st
   await dialog(page).getByRole('button', { name: 'Book or series' }).click()
   await page.getByPlaceholder('Search series and books').fill('Twin Format')
   await page.getByRole('option', { name: /Twin Format Novel/ }).click()
-  await dialog(page).getByRole('button', { name: 'End of the year' }).click()
+  await dialog(page).getByRole('button', { name: YEAR_END_CHIP }).click()
   await expect(dialog(page)).toContainText(/min a day|no estimate|Left to read/)
   const created = page.waitForResponse(isGoalWrite('POST'))
   await dialog(page).getByRole('button', { name: 'Set goal' }).click()
