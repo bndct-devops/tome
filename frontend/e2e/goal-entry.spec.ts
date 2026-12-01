@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { seed, login, apiToken, apiGet, GUEST } from './helpers'
+import { seed, login, apiToken, apiGet, GUEST, YEAR_END_CHIP } from './helpers'
 import { goalsAnswer } from './goals-fixtures'
 import { boxes, moved, forgetStats, gate, GOALS_RE, GOALS_LIST_RE } from './stats-helpers'
 
@@ -43,7 +43,7 @@ async function expectSmallDialog(page: Page, title: string) {
   await expect(dialog(page).getByRole('radio')).toHaveCount(0)
   await expect(dialog(page).getByRole('button', { name: 'Book or series' })).toHaveCount(0)
   await expect(page.getByRole('combobox')).toHaveCount(0)
-  await expect(dialog(page).getByRole('button', { name: 'End of the year' })).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: YEAR_END_CHIP })).toBeVisible()
   await expect(dialog(page)).toContainText(/a day for the \d+ days to/)
 }
 
@@ -169,7 +169,7 @@ test('Series page: "Finish by…" opens the small dialog for that series; the go
   await expect(pill).toBeVisible()
   await pill.click()
   await expectSmallDialog(page, 'Long Road')
-  await dialog(page).getByRole('button', { name: 'End of the year' }).click()
+  await dialog(page).getByRole('button', { name: YEAR_END_CHIP }).click()
   const created = page.waitForResponse(isGoalPost)
   await dialog(page).getByRole('button', { name: 'Set goal' }).click()
   expect((await created).status()).toBe(201)

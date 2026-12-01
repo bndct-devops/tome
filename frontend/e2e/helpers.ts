@@ -45,3 +45,7 @@ export async function apiGet<T>(request: APIRequestContext, token: string, url: 
   try { body = await resp.json() } catch { /* non-JSON (e.g. 404 detail) */ }
   return { status: resp.status(), body }
 }
+
+/** The goal dialog's chip for 31 December. In December the last day of the month is
+ *  the last day of the year, so the dialog shows one chip and names it for the month. */
+export const YEAR_END_CHIP = new Date().getMonth() === 11 ? 'End of December' : 'End of the year'
