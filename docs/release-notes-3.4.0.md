@@ -20,6 +20,8 @@ A lot landed in 2026: a whole new look, performance improvements, a reading cale
 
 Show yours, or see what others read: https://github.com/bndct-devops/tome/discussions/350
 
+How it counts and everything else: https://tome.bndct.sh/docs/yearbook/
+
 ## Also
 
 - The What's new panel can lead with a call-out for a new feature. The Yearbook is the first.
