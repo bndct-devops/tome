@@ -6,39 +6,41 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-01 - "Yearbook"
+
+Feedback: https://github.com/bndct-devops/tome/discussions/350
+
 ### Added
 - **Yearbook: your year in books.** A year of reading as pages you click
   through: hours and days, the books read to the end, the series that ran
   through the year, how quickly you moved on to the next volume, your biggest
   binge, your latest night, your pace in words a minute, your days with a
-  book, favourites, the books you gave one star, and a summary card. A mouse
-  wheel or trackpad scroll turns one page at a time, and hovering a cover
-  shows the book's series and volume, when you finished it and how long you
-  read it that year. It is seasonal: open from 1 December
-  to 31 January and for two weeks after the update, and not reachable the
-  rest of the year (the pages, Keep private and making or refreshing a share
-  link are refused, and opening it shows when it comes back). Share links
-  already made keep working all year. `TOME_YEARBOOK_ALWAYS=true` keeps it
-  open on every day without changing when Home and the bell offer it. Any
-  year with reading can be opened in the season; in December the running
-  year covers the year so far and projects the rest from your last 60 days. Books count from your reading, not from the
-  read mark, and sittings under five minutes never decide when a book started
-  or ended. Pages without enough data are left out, so a light year shows
-  fewer pages. In the season, open it from the Yearbook button on Stats (a
-  menu of the years that have one) or from the link on the Year in review
-  tile. In January (the
-  year that ended), in December (the year so far) and for two weeks after
-  the update, Home shows a card and the bell one notice per year, when the
-  year has at least an hour of reading or a book marked read. A closed card
-  stays closed for that year on every device, and the notice is never pushed
-  to ntfy, Gotify or a webhook.
+  book, favourites, the books you gave one star, and a summary card. Books
+  count from your reading, not from the read mark, and sittings under five
+  minutes never decide when a book started or ended. Pages without enough data
+  are left out, so a light year shows fewer pages.
+- **Open for two months.** From 1 December to 31 January, and for two weeks
+  after the update. Any year with reading can be opened; in December the
+  running year covers the year so far and projects the rest from your last 60
+  days. The rest of the year the Yearbook is closed and says when it comes
+  back; share links already made keep working. `TOME_YEARBOOK_ALWAYS=true`
+  keeps it open on every day.
+- **Where to find it.** The Yearbook button on Stats, with a menu of the years
+  that have one, and the link on the Year in review tile. In December, in
+  January and for two weeks after the update, Home also shows a card and the
+  bell one notice per year, when the year has at least an hour of reading or a
+  book marked read. A closed card stays closed for that year on every device,
+  and the notice is never pushed to ntfy, Gotify or a webhook.
+- **Turning pages.** Arrow keys, A and D, the space bar, a mouse wheel or a
+  trackpad turn one page at a time. Hovering a cover shows the book's series
+  and volume, when you finished it and how long you read it that year.
 - The What's new panel after an update leads with a call-out that opens your
   Yearbook, whenever Home would offer it too.
 - Save any Yearbook page, all of them or one combined image as PNG, wide
   (1920 by 1080) or tall (1080 by 1920), or share and copy them where the
   browser allows it (over https). Images are made in your browser and carry
   a small "Tome Yearbook · tome.bndct.sh" line.
-- **Keep private** in the Yearbook: a series you tick still counts in every
+- **Keep private.** A series you tick in the Yearbook still counts in every
   total but is never named or shown, on any page, in any image or in a share
   link. Tome remembers the choice for every year.
 - **Yearbook share link.** A read-only link to a year's Yearbook, served by
@@ -58,6 +60,11 @@ All notable changes to Tome are documented here. Format loosely follows
   replaces it, and revoking or expiry removes it. The card only appears in
   apps whose servers can reach your Tome; the Link section shows it as they
   will, and offers to try again if the picture could not be made.
+
+### Changed
+- **French is fully translated again.** Every string of the web UI has a French
+  text, the Yearbook included, with a glossary of recurring terms in the
+  catalog. Contributed by @llaumgui. (#349, #352)
 
 ### Fixed
 - Stats on a phone: the range buttons no longer wrap inside themselves in
