@@ -6,6 +6,14 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Security
+- Updated `react-router` to 7.18.7 and the build tool `cross-spawn` to 7.1.2,
+  clearing four advisories. None of them is reachable in Tome: the three in
+  `react-router` (a cross-site scripting hole, a denial of service and a
+  prototype pollution) sit in its server rendering and Framework modes, and
+  Tome uses it in the browser only; the one in `cross-spawn` needs Windows
+  batch files and the package is used only while building the frontend.
+
 ## [3.4.0] - 2026-12-01 - "Yearbook"
 
 Feedback: https://github.com/bndct-devops/tome/discussions/350
