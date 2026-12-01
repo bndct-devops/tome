@@ -63,6 +63,11 @@ Feedback: https://github.com/bndct-devops/tome/discussions/350
   apps whose servers can reach your Tome; the Link section shows it as they
   will, and offers to try again if the picture could not be made.
 
+### Changed
+- **French is fully translated again.** Every string of the web UI has a French
+  text, the Yearbook included, with a glossary of recurring terms in the
+  catalog. Contributed by @llaumgui. (#349, #352)
+
 ### Fixed
 - Stats on a phone: the range buttons no longer wrap inside themselves in
   French and Spanish, and the row scrolls sideways like the Stats tabs.

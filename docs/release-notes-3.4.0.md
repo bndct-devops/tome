@@ -23,7 +23,12 @@ Show yours, or see what others read: https://github.com/bndct-devops/tome/discus
 ## Also
 
 - The What's new panel can lead with a call-out for a new feature. The Yearbook is the first.
+- French is fully translated again, the Yearbook included, with a glossary of recurring terms. (#349, #352)
 - Stats on a phone: the range buttons no longer wrap inside themselves in French and Spanish, and the row scrolls sideways like the Stats tabs.
+
+## Thanks
+
+To @llaumgui, who translated every remaining French string and then the whole Yearbook overnight, in time for this release.
 
 ## Upgrade
 
@@ -33,7 +38,7 @@ docker pull ghcr.io/bndct-devops/tome:latest && docker compose up -d
 
 Nothing has to be configured. On first start Tome adds five columns to the table of share links; existing links are untouched. To keep the Yearbook open all year, set `TOME_YEARBOOK_ALWAYS=true`. If your server sits behind a reverse proxy, set `TOME_PUBLIC_URL` so shared links carry the right address.
 
-The Yearbook is in English for now. French, Spanish and Chinese follow when the translations are in.
+The Yearbook is in English and French. Spanish and Chinese follow when the translations are in.
 
 KOReader: no new plugin build. TomeSync stays at build 55.
 
