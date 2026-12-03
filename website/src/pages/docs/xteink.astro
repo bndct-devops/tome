@@ -189,6 +189,9 @@ import { withBase } from '../../lib/path'
     <li><strong>CrossInk shows stats as "Not supported"</strong>: it remembers the answer from
       the last time you authenticated. Set the sync password in <strong>Settings → Access</strong>,
       then authenticate on the reader again.</li>
+    <li><strong>CrossInk shows "Server error (HTTP 404)" for the stats</strong>: CrossInk
+      2.0.0 needs a Tome newer than 3.4.0. Update Tome and sync again; the reader kept the
+      sessions and days it could not send.</li>
     <li><strong>The plugin sends nothing</strong>: check that Plugins is turned on, that the
       folder on the card is <code>/plugins/tome</code> with <code>config.json</code> in it, that
       <strong>Plugins → Tome</strong> on the reader says it is linked, and that the reader has a

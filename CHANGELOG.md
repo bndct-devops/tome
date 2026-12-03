@@ -6,6 +6,17 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **CrossInk 2.0.0 sends its reading stats to Tome again.** The released
+  firmware moved its totals and per-book page counters to new addresses, so
+  "Sync Book" showed "Server error (HTTP 404)" for the stats and no reading
+  session, daily time or page count arrived; only position and clippings
+  did. Tome now answers those addresses. The reader keeps what it could not
+  send, so the missing days and sessions arrive with the next sync after the
+  update. Readers still on the release candidate keep working. A book whose
+  stats were reset on the reader is now recognised by the reader's own marker
+  and no longer only by a lower page count (#355).
+
 ### Security
 - Updated `react-router` to 7.18.7 and the build tool `cross-spawn` to 7.1.2,
   clearing four advisories. None of them is reachable in Tome: the three in

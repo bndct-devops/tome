@@ -697,6 +697,23 @@ def _counter(value: Any) -> Optional[int]:
     return value
 
 
+_COUNTER_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _counter_id(value: Any) -> Optional[str]:
+    """The identity of a counter's lifetime (CrossInk 2.0.0: 32 hex digits,
+    all zeros for counters from before the firmware had one), or None."""
+    return value if isinstance(value, str) and _COUNTER_ID.match(value) else None
+
+
+def _stored_counter_id(snapshot: Optional[str]) -> Optional[str]:
+    try:
+        stored = json.loads(snapshot or "{}")
+    except ValueError:
+        return None
+    return _counter_id(stored.get("counter_id")) if isinstance(stored, dict) else None
+
+
 def book_documents(body: dict[str, Any]) -> list[str]:
     """The distinct documents of a batch that passed ``check_books``, lower-case."""
     return sorted({item["document"].lower() for item in body["items"]})
@@ -832,7 +849,11 @@ def stage_books(
                 else "replaced")
             if sent_at is None:
                 _settle_base(db, row, row.seconds, row.updated_at)
-                _advance(db, row, pages, now)
+                # The reader gives a counter a new identity when its stats are
+                # reset. Only when both sides name one: a snapshot stored from
+                # older firmware has none, and then only a lower counter tells.
+                was, now_id = _stored_counter_id(row.snapshot), _counter_id(item.get("counter_id"))
+                _advance(db, row, pages, now, new_lifetime=bool(was and now_id and was != now_id))
             else:
                 # History has no "previous" Tome saw: the imported counter is a
                 # new base. Only a lower one changes the bookkeeping (a reset).
@@ -981,9 +1002,15 @@ def _give(row: KOSyncBookStats, candidates: list[_Candidate], amount: int) -> No
     row.pages_attributed = (row.pages_attributed or 0) + amount
 
 
-def _advance(db: Session, row: KOSyncBookStats, pages: Optional[int], now: datetime) -> None:
+def _advance(
+    db: Session, row: KOSyncBookStats, pages: Optional[int], now: datetime, new_lifetime: bool = False,
+) -> None:
     """A live snapshot replaces ``row`` (not yet updated): attribute the
-    counter's growth since the stored snapshot. Does not commit."""
+    counter's growth since the stored snapshot. Does not commit.
+
+    ``new_lifetime``: the reader says this is another counter than the stored
+    one (its ``counter_id`` changed), so it is a reset even when the new
+    counter is not lower."""
     old, prev = row.pages, row.updated_at
     if old is None or pages is None:
         # No counter to measure from or to: the window's growth is unknown.
@@ -991,10 +1018,11 @@ def _advance(db: Session, row: KOSyncBookStats, pages: Optional[int], now: datet
         _give(row, _candidates(db, row, prev, now), 0)
         row.pages_pending, row.pending_since = 0, None
         return
-    if pages < old:
+    if pages < old or new_lifetime:
         log.info(
-            "KOSync reader page counter went down (user %s, device %s, document %s: %s -> %s); "
+            "KOSync reader page counter %s (user %s, device %s, document %s: %s -> %s); "
             "treating it as a reset, new base, nothing attributed",
+            "went down" if pages < old else "has a new id",
             row.user_id, row.device_id, row.document, old, pages)
         _give(row, _candidates(db, row, prev, now), 0)
         _reset(row)
