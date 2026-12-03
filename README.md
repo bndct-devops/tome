@@ -157,6 +157,7 @@ Did click? **Don't run it on your laptop long-term.** Move `~/Tome` to an always
 | `TOME_AUTO_IMPORT` | No | `false` | Auto-import files from the bindery on a schedule |
 | `TOME_AUTO_IMPORT_INTERVAL` | No | `300` | Seconds between auto-import scans |
 | `TOME_YEARBOOK_ALWAYS` | No | `false` | Keep the Yearbook open all year instead of 1 December to 31 January. The Home card and bell notice still come only in their season |
+| `TOME_CALIBRE_DIR` | No | `/calibre` | Folder the admin Calibre check suggests. Only ever read; mount it read-only |
 | `TOME_SCAN_WORKERS` | No | `1` | Parallel scan workers (>1 = multi-process; ~60–80 MB each) |
 | `TOME_LOG_LEVEL` | No | `INFO` | Level of Tome's own log lines: `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `TOME_KOSYNC_POSITION_BRIDGE` | No | `false` | Experimental: let TomeSync plugin devices pick up progress pushed by third-party KOSync clients for library books (read-only bridge). Books Tome only knows from a reader, without a file, always do |

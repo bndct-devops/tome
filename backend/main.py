@@ -39,6 +39,7 @@ from backend.api import share as share_api
 from backend.services import outbound_notifications  # noqa: F401  (registers ORM fanout listeners)
 from backend.api import quick_connect
 from backend.api import admin_duplicates
+from backend.api import calibre as calibre_api
 from backend.api import word_count as word_count_api
 from backend.api import home
 from backend.api import bindery
@@ -1204,6 +1205,7 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     app.include_router(stats.router, prefix="/api")
     app.include_router(quick_connect.router, prefix="/api")
     app.include_router(admin_duplicates.router, prefix="/api")
+    app.include_router(calibre_api.router, prefix="/api")
     app.include_router(word_count_api.router, prefix="/api")
     app.include_router(bindery.router, prefix="/api/bindery", tags=["bindery"])
     app.include_router(api_tokens.router, prefix="/api")

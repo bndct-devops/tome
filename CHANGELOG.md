@@ -6,6 +6,21 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Check a Calibre library before moving to Tome.** Admin has a new
+  **Calibre import** tab: enter the folder of a Calibre library and Tome reads
+  it and reports what it finds. How many books it can take as they are, how
+  many exist only in a format it cannot read (AZW3, KEPUB and others), and
+  what is wrong: files the database lists that are not on disk, book files no
+  record points to, damaged or empty files, copy-protected files, books
+  without a title or author, two volumes with one series number, missing
+  covers, and data from Calibre plugins and custom columns that Tome does not
+  take over. Every finding says what to do about it, and the whole report can
+  be downloaded. The check only reads: it never changes anything in the
+  Calibre folder, works on a read-only mount, and imports nothing yet. The
+  import itself follows in a later release. `TOME_CALIBRE_DIR` (default
+  `/calibre`) is the folder the tab suggests.
+
 ### Fixed
 - **CrossInk 2.0.0 sends its reading stats to Tome again.** The released
   firmware moved its totals and per-book page counters to new addresses, so

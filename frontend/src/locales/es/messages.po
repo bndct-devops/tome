@@ -318,6 +318,7 @@ msgstr "{0, plural, one {# libro, aún sin estimar.} other {# libros, ninguno es
 #. placeholder {0}: data.books
 #. placeholder {0}: data.totals.books
 #. placeholder {0}: l.books
+#: src/components/CalibreCheck.tsx
 #: src/components/stats/BacklogEstimate.tsx
 #: src/components/stats/library/Languages.tsx
 #: src/components/stats/library/Sections.tsx
@@ -1416,12 +1417,52 @@ msgstr ""
 msgid "{n, plural, =3 {Three series. One at a time.} =4 {Four series. One at a time.} =5 {Five series. One at a time.} =6 {Six series. One at a time.} =7 {Seven series. One at a time.} =8 {Eight series. One at a time.} =9 {Nine series. One at a time.} =10 {Ten series. One at a time.} one {# series. One at a time.} other {# series. One at a time.}}"
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book file belongs to no record} other {# book files belong to no record}}"
+msgstr ""
+
 #: src/components/yearbook/charts.tsx
 msgid "{n, plural, one {# book finished} other {# books finished}}"
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book has no author} other {# books have no author}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book has no folder on disk} other {# books have no folder on disk}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book has no title} other {# books have no title}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book is in a format Tome cannot use} other {# books are in a format Tome cannot use}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book is in the library more than once} other {# books are in the library more than once}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book needs conversion} other {# books need conversion}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book points outside the library} other {# books point outside the library}}"
+msgstr ""
+
 #: src/components/stats/library/Sections.tsx
 msgid "{n, plural, one {# book read} other {# books read}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book seems to be in Tome already} other {# books seem to be in Tome already}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# book shares its series number} other {# books share a series number}}"
 msgstr ""
 
 #: src/components/BulkMetadataReviewModal.tsx
@@ -1430,8 +1471,40 @@ msgstr ""
 msgid "{n, plural, one {# book} other {# books}}"
 msgstr "{n, plural, one {# libro} other {# libros}}"
 
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# cover is missing} other {# covers are missing}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# cover is not a readable picture} other {# covers are not readable pictures}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# custom column} other {# custom columns}}"
+msgstr ""
+
 #: src/components/goals/text.ts
 msgid "{n, plural, one {# day left} other {# days left}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# file is copy-protected} other {# files are copy-protected}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# file is damaged} other {# files are damaged}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# file is empty} other {# files are empty}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# file is listed but not on disk} other {# files are listed but not on disk}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# file is not what its name says} other {# files are not what their names say}}"
 msgstr ""
 
 #: src/components/yearbook/format.ts
@@ -1444,6 +1517,14 @@ msgstr "{n, plural, one {Ahora hay # volumen coincidente en la biblioteca.} othe
 
 #: src/components/yearbook/format.ts
 msgid "{n, plural, one {# minute} other {# minutes}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# publication date cannot be read} other {# publication dates cannot be read}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# record has no book file} other {# records have no book file}}"
 msgstr ""
 
 #: src/components/yearbook/format.ts
@@ -1464,6 +1545,10 @@ msgstr ""
 
 #: src/components/stats/habits/charts.tsx
 msgid "{n, plural, one {# sitting} other {# sittings}}"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "{n, plural, one {# table Tome does not know} other {# tables Tome does not know}}"
 msgstr ""
 
 #: src/pages/DashboardPage.tsx
@@ -3070,8 +3155,16 @@ msgstr "Ámbar"
 msgid "An equal goal exists now, so this one cannot come back."
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "An import will ask you to confirm. Read this report first."
+msgstr ""
+
 #: src/components/CrossPointImport.tsx
 msgid "an unknown time"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "and {hidden} more, in the downloaded report as a count only"
 msgstr ""
 
 #: src/components/yearbook/StoryPagesB.tsx
@@ -3883,6 +3976,18 @@ msgstr ""
 msgid "Calendar"
 msgstr "Calendario"
 
+#: src/pages/AdminPage.tsx
+msgid "Calibre import"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Calibre may be using this library"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Can be imported"
+msgstr ""
+
 #: src/components/WishlistModal.tsx
 msgid "Can't find it? Add manually"
 msgstr "¿No lo encuentras? Añádelo manualmente"
@@ -3980,6 +4085,22 @@ msgstr "Capítulos"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Chart type"
 msgstr "Tipo de gráfico"
+
+#: src/pages/AdminPage.tsx
+msgid "Check a Calibre library before bringing it into Tome. The check reads the library and reports what it finds; it changes nothing and imports nothing yet."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Check again"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Check library"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Checking: {done} of {total} books"
+msgstr ""
 
 #: src/components/WishlistModal.tsx
 msgid "Choose a different book"
@@ -4113,6 +4234,10 @@ msgstr "Cerrar"
 #: src/components/yearbook/YearbookStory.tsx
 #: src/pages/YearbookPage.tsx
 msgid "Close (Esc)"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Close Calibre and run the check again, so Tome reads a finished state."
 msgstr ""
 
 #: src/components/Sidebar.tsx
@@ -4617,6 +4742,10 @@ msgstr "Leyendo ahora"
 msgid "Custom"
 msgstr "Personalizado"
 
+#: src/components/CalibreCheck.tsx
+msgid "Custom columns are not imported in this version."
+msgstr ""
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Custom stat"
 msgstr "Estadística personalizada"
@@ -4981,6 +5110,10 @@ msgstr "Descargar mis datos"
 #: src/pages/SettingsPage.tsx
 msgid "Download plugin ZIP"
 msgstr "Descargar ZIP del plugin"
+
+#: src/components/CalibreCheck.tsx
+msgid "Download report"
+msgstr ""
 
 #: src/pages/SettingsPage.tsx
 msgid "Download the plugin"
@@ -5892,6 +6025,10 @@ msgstr "Ir a la búsqueda"
 msgid "Folder"
 msgstr "Carpeta"
 
+#: src/components/CalibreCheck.tsx
+msgid "Folder of the Calibre library on the server"
+msgstr ""
+
 #: src/components/SeriesFollowButton.tsx
 msgid "Follow"
 msgstr "Seguir"
@@ -6042,6 +6179,14 @@ msgstr "Recibe un aviso cuando salga un nuevo volumen de una serie que sigues."
 msgid "Get token"
 msgstr "Obtener token"
 
+#: src/components/CalibreCheck.tsx
+msgid "Give them a title in Calibre, or fix them in Tome's review queue after the import."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Give them an author in Calibre, or fix them in Tome's review queue after the import."
+msgstr ""
+
 #: src/components/KeyboardShortcutsModal.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/ReaderPage.tsx
@@ -6072,6 +6217,10 @@ msgstr ""
 
 #: src/pages/StatsPage.tsx
 msgid "Goals"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Good to know"
 msgstr ""
 
 #: src/components/WhatsNewPanel.tsx
@@ -6372,6 +6521,18 @@ msgstr ""
 
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "In an average week, <0>{share}</0> of your reading was a single series. You finished one world and moved into the next."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "In Calibre: Library maintenance > Check library lists them. An import skips them."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "In Calibre: Library maintenance > Check library lists them. An import skips these files."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "In Calibre: Library maintenance > Restore database. Then run the check again."
 msgstr ""
 
 #: src/pages/SettingsPage.tsx
@@ -7445,6 +7606,10 @@ msgstr "Nombre"
 msgid "Native KOReader plugin. Tracks reading sessions and syncs by book ID. More reliable than KOSync."
 msgstr "Plugin nativo de KOReader. Registra las sesiones de lectura y sincroniza por ID de libro. Más fiable que KOSync."
 
+#: src/components/CalibreCheck.tsx
+msgid "Need conversion"
+msgstr ""
+
 #: src/components/goals/figures.ts
 msgid "Needs"
 msgstr ""
@@ -7924,6 +8089,10 @@ msgstr "Aún no se ha registrado ningún cambio de posición. El historial empie
 #: src/components/stats/widgets/habits.tsx
 msgid "No previous data to compare"
 msgstr "No hay datos anteriores para comparar"
+
+#: src/components/CalibreCheck.tsx
+msgid "No problems found."
+msgstr ""
 
 #: src/components/ScanSyncCodeModal.tsx
 msgid "No QR code found in that photo. Fill the frame with the code and try again."
@@ -8776,6 +8945,14 @@ msgstr ""
 msgid "Opened {a} for the first time."
 msgstr "Abriste {a} por primera vez."
 
+#: src/components/CalibreCheck.tsx
+msgid "Opening the library"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Opening the library once in a current Calibre upgrades it."
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
 msgid "optional"
 msgstr "opcional"
@@ -9262,6 +9439,10 @@ msgstr "Privada. Solo pueden acceder los usuarios asignados."
 #: src/components/CoverAudit.tsx
 msgid "Problem"
 msgstr "Problema"
+
+#: src/components/CalibreCheck.tsx
+msgid "Problems"
+msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "Process files dropped into the <0>incoming/</0> directory and move them into the library."
@@ -10204,6 +10385,14 @@ msgstr "Mismo ISBN"
 #: src/pages/AdminPage.tsx
 msgid "Same series volume"
 msgstr "Mismo volumen de la serie"
+
+#: src/components/CalibreCheck.tsx
+msgid "Same title and author, or the same ISBN. An import compares the files before it adds anything."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Same title and author. All of them are imported; Admin > Duplicates can merge them afterwards."
+msgstr ""
 
 #: src/pages/ReaderPage.tsx
 msgid "Sans"
@@ -11352,6 +11541,7 @@ msgstr ""
 msgid "Still to come"
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
 #: src/components/WordCount.tsx
 msgid "Stop"
 msgstr "Detener"
@@ -11698,12 +11888,28 @@ msgstr "La biblioteca propia del tipo de libro siempre se añade automáticament
 msgid "The books you marked as read in {year}, as pages to click through."
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "The check could not start"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "The check was stopped."
+msgstr ""
+
 #: src/components/yearbook/save/render.tsx
 msgid "The combined image could not be drawn."
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "The content does not match the extension. These files are skipped."
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 msgid "The customisable grid from earlier versions, as an extra tab on Stats. Turning it off hides the tab; your boards are kept."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "The database is damaged"
 msgstr ""
 
 #: src/components/goals/text.ts
@@ -11717,6 +11923,10 @@ msgstr "el dispositivo"
 #: src/components/ScanSyncCodeModal.tsx
 msgid "The device clock is off by {offset}; times were corrected."
 msgstr "El reloj del dispositivo tiene un desfase de {offset}; se han corregido las horas."
+
+#: src/components/CalibreCheck.tsx
+msgid "The file is cut off or cannot be opened. These files are skipped."
+msgstr ""
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "The images are ready. Press Share once more."
@@ -11842,6 +12052,10 @@ msgstr ""
 msgid "the year so far"
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "The year stays empty for these books."
+msgstr ""
+
 #: src/pages/YearbookPage.tsx
 msgid "The Yearbook did not load"
 msgstr ""
@@ -11872,6 +12086,22 @@ msgstr ""
 msgid "Then you were reading again on {when}."
 msgstr ""
 
+#: src/components/CalibreCheck.tsx
+msgid "There is nothing to import for these."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "These files are skipped."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "They are not imported. Add them in Calibre first, or drop them into the Bindery."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "They exist only in a format Tome cannot read, such as AZW3 or KEPUB."
+msgstr ""
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This board is empty."
 msgstr "Este panel está vacío."
@@ -11890,6 +12120,10 @@ msgstr ""
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "This browser has no share sheet for images. On a phone, Share opens it with the images attached."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "This check only reads. Nothing in the Calibre folder was changed, and nothing was imported."
 msgstr ""
 
 #: src/components/ConnectPhoneModal.tsx
@@ -12190,6 +12424,14 @@ msgstr "Nombre del token"
 msgid "Tome · Your personal library"
 msgstr "Tome · Tu biblioteca personal"
 
+#: src/components/CalibreCheck.tsx
+msgid "Tome can neither read nor convert these formats. They are skipped."
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Tome cannot read or convert files with DRM. These files are skipped."
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tome did not answer in time. The list shows what is saved; try again if needed."
 msgstr ""
@@ -12210,9 +12452,17 @@ msgstr ""
 msgid "Tome may have been updated since this tab was opened. Reloading usually fixes it."
 msgstr "Puede que Tome se haya actualizado desde que abriste esta pestaña. Normalmente se soluciona recargando."
 
+#: src/components/CalibreCheck.tsx
+msgid "Tome only reads inside the library folder. These are skipped."
+msgstr ""
+
 #: src/components/ConnectPhoneModal.tsx
 msgid "Tome Reader is in free beta for iPhone until 31 December 2026."
 msgstr "Tome Reader está en beta gratuita para iPhone hasta el 31 de diciembre de 2026."
+
+#: src/components/CalibreCheck.tsx
+msgid "Tome takes the cover from the book file instead."
+msgstr ""
 
 #: src/components/yearbook/YearbookStory.tsx
 #: src/pages/YearbookPage.tsx
@@ -12347,6 +12597,10 @@ msgstr "Actívalo si el fondo es oscuro, para que los elementos pensados para el
 #: src/pages/ReaderPage.tsx
 msgid "Turn pages by swipe only"
 msgstr "Pasa las páginas solo deslizando"
+
+#: src/components/CalibreCheck.tsx
+msgid "Two volumes of one series have the same number. Correct the numbers in Calibre, or in Tome after the import."
+msgstr ""
 
 #: src/components/stats/habits/HabitsPage.tsx
 #: src/components/stats/overview/Overview.tsx
@@ -12639,6 +12893,10 @@ msgstr ""
 
 #: src/components/goals/figures.ts
 msgid "Usual year"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Usually added by a Calibre plugin. Their data is not imported."
 msgstr ""
 
 #: src/pages/SettingsPage.tsx
@@ -12995,6 +13253,18 @@ msgstr "Palabras leídas"
 
 #: src/components/goals/GoalDialog.tsx
 msgid "Working out what it takes…"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Would be skipped"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Written by a newer Calibre than Tome was tested with"
+msgstr ""
+
+#: src/components/CalibreCheck.tsx
+msgid "Written by an old Calibre"
 msgstr ""
 
 #: src/pages/LoginPage.tsx

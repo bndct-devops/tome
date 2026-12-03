@@ -15,6 +15,7 @@ import { SectionLayout, SectionNav, SectionSidebar, PanelSection, TABLE_HEAD } f
 import { PageBody, Pill, Stat, StatStrip, Input, Select, FormLabel, Checkbox, Radio, PillGroup } from '@/components/page'
 import { ModalShell } from '@/components/ModalShell'
 import { LibraryHealthTab } from '@/components/LibraryHealth'
+import { CalibreCheck } from '@/components/CalibreCheck'
 import { CoverAudit } from '@/components/CoverAudit'
 import { InstanceBackup } from '@/components/InstanceBackup'
 import { WordCountTab } from '@/components/WordCount'
@@ -2557,7 +2558,7 @@ function WishlistTab() {
 
 // ── AdminPage ─────────────────────────────────────────────────────────────
 
-const TABS = ['users', 'scanner', 'types', 'metadata', 'library', 'duplicates', 'covers', 'wordcount', 'server', 'email', 'sync', 'audit', 'wishlist'] as const
+const TABS = ['users', 'scanner', 'types', 'metadata', 'library', 'duplicates', 'covers', 'wordcount', 'calibre', 'server', 'email', 'sync', 'audit', 'wishlist'] as const
 type Tab = typeof TABS[number]
 const isTab = (s: string | undefined | null): s is Tab => !!s && (TABS as readonly string[]).includes(s)
 
@@ -2603,6 +2604,7 @@ export function AdminPage() {
     { id: 'duplicates', label: t`Duplicates`, group: library },
     { id: 'covers', label: t`Covers`, group: library },
     { id: 'wordcount', label: t`Word counts`, group: library },
+    { id: 'calibre', label: t`Calibre import`, group: library },
     { id: 'server', label: t`Server`, group: system },
     { id: 'email', label: t`Email`, group: system },
     { id: 'sync', label: t`Sync status`, group: system },
@@ -2646,6 +2648,13 @@ export function AdminPage() {
           {tab === 'wordcount' && (
             <PanelSection>
               <WordCountTab />
+            </PanelSection>
+          )}
+          {tab === 'calibre' && (
+            <PanelSection
+              description={<Trans>Check a Calibre library before bringing it into Tome. The check reads the library and reports what it finds; it changes nothing and imports nothing yet.</Trans>}
+            >
+              <CalibreCheck />
             </PanelSection>
           )}
           {tab === 'sync' && <SyncStatusTab />}

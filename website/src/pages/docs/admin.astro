@@ -202,6 +202,41 @@ import { withBase } from '../../lib/path'
       at new paths and need a rescan.</li>
   </ol>
 
+  <h2 id="calibre-check">Calibre library check</h2>
+  <p>
+    If you are coming from Calibre, <strong>Admin → Calibre import</strong> checks your Calibre
+    library before anything is moved. Enter the folder of the library as the server sees it and
+    click <strong>Check library</strong>. Tome reads <code>metadata.db</code> and the files next
+    to it and shows a report. It never writes to the Calibre folder and it imports nothing yet;
+    the import itself comes in a later release.
+  </p>
+  <p>
+    In Docker, mount the library into the container first, read-only:
+  </p>
+  <pre><code>volumes:
+  - /path/to/Calibre Library:/calibre:ro</code></pre>
+  <p>
+    <code>/calibre</code> is the folder the tab suggests
+    (<a href={withBase("/docs/configuration")}><code>TOME_CALIBRE_DIR</code></a>); any other
+    folder can be typed in.
+  </p>
+  <h3>What the report shows</h3>
+  <ul>
+    <li><strong>Three numbers:</strong> books Tome can take as they are, books that exist only in a format Tome cannot read (AZW3, KEPUB and others), and books that would be skipped.</li>
+    <li><strong>Database and disk disagree:</strong> files the database lists that are not on disk, and book files no record points to. Calibre's own <em>Library maintenance → Check library</em> fixes the first kind.</li>
+    <li><strong>Broken records:</strong> no title, no author, no file, two volumes with one series number, a publication date that cannot be read, a missing or unreadable cover.</li>
+    <li><strong>Files that will not work:</strong> empty or damaged files, files whose content does not match their extension, and copy-protected (DRM) files, which Tome cannot read or convert.</li>
+    <li><strong>What Tome does not take over:</strong> custom columns and tables added by Calibre plugins are listed by name.</li>
+    <li><strong>Books Tome seems to have already:</strong> same title and author, or the same ISBN.</li>
+  </ul>
+  <p>
+    Each finding says what to do about it and opens to the list of books. <strong>Download
+    report</strong> saves the whole report as a file; attach it when you report a problem with a
+    library. Close Calibre while the check runs, so Tome reads a finished state. A library
+    written by a newer Calibre than Tome was tested with is checked all the same and marked as
+    such.
+  </p>
+
   <h2>Cover audit</h2>
   <p>
     <strong>Admin → Covers</strong> lists books whose covers are missing, unreadable, or

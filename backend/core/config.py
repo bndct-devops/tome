@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     library_dir: Path = Path("./library")
     # incoming_dir: the Bindery — files here await triage before entering the library
     incoming_dir: Path = Path("./bindery")
+    # calibre_dir: where the admin Calibre check looks first (env
+    # TOME_CALIBRE_DIR). Only ever read; another folder can be typed in.
+    calibre_dir: Path = Path("/calibre")
     port: int = 8080
     # Level for Tome's own log lines (env TOME_LOG_LEVEL): DEBUG, INFO,
     # WARNING or ERROR. Libraries stay at WARNING whatever this says.
