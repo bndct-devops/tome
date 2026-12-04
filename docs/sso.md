@@ -2,8 +2,8 @@
 
 Authenticate to Tome with an external OpenID Connect provider — [Pocket ID](https://pocket-id.org),
 Authelia, Authentik, Keycloak, Zitadel, Google, and others. SSO is **additive and off by default**:
-local username/password login always stays, and at least one local admin remains a break-glass login
-regardless of your IdP's state.
+local username/password login stays, and a local admin remains a break-glass login regardless of your
+IdP's state. If you want SSO to be the only way in, see [Only SSO, and skipping the sign-in page](#only-sso-and-skipping-the-sign-in-page).
 
 ---
 
@@ -59,6 +59,8 @@ To keep the secret out of the environment, set `TOME_OIDC_CLIENT_SECRET_FILE` to
 | `TOME_OIDC_ALLOWED_GROUP` | If set, membership is required to sign in at all. |
 | `TOME_OIDC_GROUPS_CLAIM` | Claim carrying group membership (default `groups`). |
 | `TOME_OIDC_BUTTON_LABEL` | Login-page button text (default `Sign in with SSO`). |
+| `TOME_OIDC_ONLY` | Turn password sign-in off (default `false`). See [below](#only-sso-and-skipping-the-sign-in-page). |
+| `TOME_OIDC_AUTO_CONNECT` | Send signed-out visitors straight to the IdP (default `false`). See [below](#only-sso-and-skipping-the-sign-in-page). |
 
 A "Sign in with SSO" button then appears on the login page.
 
@@ -83,6 +85,44 @@ To keep your existing account (library, progress, shelves) instead of creating a
 > Tome only auto-links by email when the IdP marks the email `verified` — many providers (including
 > Pocket ID) don't, which is why explicit linking exists.
 
+## Only SSO, and skipping the sign-in page
+
+Two optional settings, each usable on its own. Both count only while SSO itself is fully configured:
+if the issuer, client ID or secret is missing, Tome ignores them, says so in the log, and keeps
+password sign-in on.
+
+### `TOME_OIDC_ONLY=true`: no passwords
+
+- The sign-in page shows the SSO button and Quick Connect, and no password form.
+- Tome refuses the account password everywhere: the web sign-in, the apps and OPDS. The answer is the
+  same for a right and a wrong password.
+- Nobody is signed out when you turn it on. Sessions that exist keep working.
+- The KOReader plugin, KOSync, linked readers and API tokens are not affected: they use their own keys.
+- **OPDS** apps sign in with an OPDS PIN (Settings → Access) instead of the account password.
+- **The Tome app** and anything else that asks for a password signs in with Quick Connect: start it
+  on the device, approve the code in a browser where you are signed in.
+
+**Before you turn it on, link every existing account** (see [Adding SSO to an existing account](#adding-sso-to-an-existing-account)).
+An account without a link cannot sign in again once it is signed out. Settings tells the people it
+concerns while their session lasts.
+
+**On a new server** there is no setup page. The first person who signs in through SSO becomes the
+admin, also with `TOME_OIDC_AUTO_CREATE=false`; `TOME_OIDC_ALLOWED_GROUP` still applies. Role sync
+leaves this first account alone, so the server cannot lose its only admin to a group mapping.
+
+**If your IdP is down** nobody can sign in, the admin included: there is no break-glass login in this
+mode. Remove `TOME_OIDC_ONLY` and restart, and passwords work again.
+
+### `TOME_OIDC_AUTO_CONNECT=true`: no click
+
+- Opening Tome signed out goes straight to your IdP. With a session there, you land in Tome without
+  seeing the sign-in page.
+- After **Log out** the sign-in page stays and waits for a click. Otherwise you would be signed
+  straight back in.
+- If the sign-in fails, the page shows the error and does not try again by itself.
+- `https://tome.example.com/login?local=1` opens the sign-in page without the redirect, for example
+  to use a password (unless `TOME_OIDC_ONLY` is on).
+
 ## Behind a reverse proxy
 
 Behind a TLS-terminating proxy, the app server sees plain `http` internally, so Tome could hand your
@@ -99,3 +139,6 @@ registered in your IdP client.
 
 Logging out of Tome clears the Tome session only — it does not end your IdP session. To fully sign
 out, also log out at your identity provider.
+
+With `TOME_OIDC_AUTO_CONNECT` the sign-in page waits for a click after a log out. That holds for the
+browser tab you logged out in; a new tab goes to your IdP again.

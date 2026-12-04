@@ -15,6 +15,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { BookDetailPage } from '@/pages/BookDetailPage'
 import { api } from '@/lib/api'
+import { useSsoConfig } from '@/lib/sso'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 
 // Library and Home (and the book page they open) are in the main bundle; every
@@ -66,6 +67,9 @@ function AppRoutes() {
   const { user } = useAuth()
   const location = useLocation()
   const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null)
+  // Loaded before the first route renders, so the sign-in page never shows a
+  // password form it is about to take away (SSO only, automatic redirect).
+  const sso = useSsoConfig()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   useEffect(() => { if (user) prefetchPages() }, [user])
@@ -93,7 +97,7 @@ function AppRoutes() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isAuthenticatedPage])
 
-  if (setupNeeded === null) {
+  if (setupNeeded === null || sso === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />

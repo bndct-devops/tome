@@ -348,7 +348,12 @@ def get_current_user_basic(
         login_throttle.throttle.failure(throttle_key)
         raise _unauth
 
-    password_ok = bcrypt.checkpw(credentials.password.encode(), user.hashed_password.encode())
+    # With SSO as the only sign-in the account password opens nothing, OPDS
+    # included: a catalogue app signs in with an OPDS PIN.
+    password_ok = (
+        not settings.oidc_only_active
+        and bcrypt.checkpw(credentials.password.encode(), user.hashed_password.encode())
+    )
     if not password_ok:
         # Fall back to checking OPDS PINs
         from backend.models.opds_pin import OpdsPin

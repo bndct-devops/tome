@@ -10157,6 +10157,10 @@ msgid "Password must be at least 8 characters."
 msgstr "Password must be at least 8 characters."
 
 #: src/pages/SettingsPage.tsx
+msgid "Password sign-in is turned off on this server. You sign in through your identity provider."
+msgstr "Password sign-in is turned off on this server. You sign in through your identity provider."
+
+#: src/pages/SettingsPage.tsx
 msgid "Password updated successfully"
 msgstr "Password updated successfully"
 
@@ -12605,6 +12609,10 @@ msgstr "Shrink or grow this tile to fit its content. Off: set the height yoursel
 msgid "Sign in"
 msgstr "Sign in"
 
+#: src/pages/LoginPage.tsx
+msgid "Sign in again to open your library"
+msgstr "Sign in again to open your library"
+
 #: src/pages/LinkReaderPage.tsx
 msgid "Sign in first"
 msgstr "Sign in first"
@@ -13196,6 +13204,10 @@ msgstr "Tags"
 msgid "Tags (comma-separated)"
 msgstr "Tags (comma-separated)"
 
+#: src/pages/LoginPage.tsx
+msgid "Taking you to sign-in…"
+msgstr "Taking you to sign-in…"
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tall"
 msgstr "Tall"
@@ -13528,6 +13540,10 @@ msgstr "Then <0>{title}</0> got you reading again on {when}."
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "Then you were reading again on {when}."
 msgstr "Then you were reading again on {when}."
+
+#: src/pages/SettingsPage.tsx
+msgid "This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out."
+msgstr "This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out."
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This board is empty."
@@ -14969,6 +14985,10 @@ msgstr "You will have to sign in again here."
 #: src/pages/SettingsPage.tsx
 msgid "You're signed in via SSO. Manage your credentials at your identity provider; there's no Tome password to change."
 msgstr "You're signed in via SSO. Manage your credentials at your identity provider; there's no Tome password to change."
+
+#: src/pages/LoginPage.tsx
+msgid "You're signed out"
+msgstr "You're signed out"
 
 #: src/components/goals/GoalDialog.tsx
 msgid "You've read {recent} a day over the last {recentDays} days."

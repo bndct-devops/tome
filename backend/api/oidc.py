@@ -60,6 +60,10 @@ def oidc_config():
     return {
         "enabled": settings.oidc_configured,
         "button_label": settings.oidc_button_label,
+        # Password sign-in is off (TOME_OIDC_ONLY): no password form.
+        "only": settings.oidc_only_active,
+        # The sign-in page goes straight to the IdP (TOME_OIDC_AUTO_CONNECT).
+        "auto_connect": settings.oidc_auto_connect_active,
     }
 
 

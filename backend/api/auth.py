@@ -3,6 +3,7 @@ from fastapi import Response
 from pydantic import BaseModel as PydanticBaseModel
 from sqlalchemy.orm import Session
 
+from backend.core.config import settings
 from backend.core.database import get_db
 from backend.core.security import (
     get_current_user,
@@ -17,10 +18,24 @@ from backend.services.client_devices import issue_token, revoke_all
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Shown by every client that still offers a password field (the apps, the
+# classic interface) when TOME_OIDC_ONLY is on.
+PASSWORD_SIGN_IN_OFF = (
+    "Password sign-in is turned off on this server. "
+    "Sign in with SSO in the browser, or use Quick Connect."
+)
+
 
 @router.get("/setup-needed")
 def setup_needed(db: Session = Depends(get_db)):
-    """Returns whether first-run setup is required (no users exist yet)."""
+    """Returns whether first-run setup is required (no users exist yet).
+
+    Never with SSO as the only sign-in: the setup page would create an account
+    with a password nobody may use. The first person to sign in through SSO
+    becomes the admin instead (``services/oidc.py``).
+    """
+    if settings.oidc_only_active:
+        return {"setup_needed": False}
     count = db.query(User).count()
     return {"setup_needed": count == 0}
 
@@ -28,6 +43,11 @@ def setup_needed(db: Session = Depends(get_db)):
 @router.post("/setup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def setup(body: SetupRequest, db: Session = Depends(get_db)):
     """Create the first admin account. Only works when no users exist."""
+    if settings.oidc_only_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=PASSWORD_SIGN_IN_OFF,
+        )
     if db.query(User).count() > 0:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -75,6 +95,15 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     from backend.core import login_throttle
 
     ip = request.client.host if request.client else None
+    if settings.oidc_only_active:
+        # Before any lookup or password check: the answer is the same for a
+        # right and a wrong password, so it says nothing about either.
+        audit(db, "auth.login_failed", username=body.username, ip=ip,
+              details={"reason": "password sign-in is off (SSO only)"})
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=PASSWORD_SIGN_IN_OFF,
+        )
     throttle_key = login_throttle.throttle.key(body.username, login_throttle.client_ip(request))
     login_throttle.check(throttle_key)  # 429 before any password check
     user = (

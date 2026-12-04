@@ -1162,6 +1162,12 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     # TLS deployment without breaking plain-http local dev.
     from starlette.middleware.sessions import SessionMiddleware
     settings.ensure_dirs()
+    if (settings.oidc_only or settings.oidc_auto_connect) and not settings.oidc_configured:
+        logger.warning(
+            "TOME_OIDC_ONLY / TOME_OIDC_AUTO_CONNECT are set but SSO is not fully "
+            "configured (TOME_OIDC_ENABLED, issuer, client id and secret). Both are "
+            "ignored and password sign-in stays on."
+        )
     _session_secure = (
         (settings.oidc_redirect_url or settings.public_url or "").lower().startswith("https")
     )

@@ -8934,6 +8934,10 @@ msgid "Password must be at least 8 characters."
 msgstr "Le mot de passe doit comporter au moins 8 caractères."
 
 #: src/pages/SettingsPage.tsx
+msgid "Password sign-in is turned off on this server. You sign in through your identity provider."
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
 msgid "Password updated successfully"
 msgstr "Mot de passe mis à jour avec succès"
 
@@ -10913,6 +10917,10 @@ msgstr "Ajuster la hauteur de cette tuile à son contenu. Si l’option est dés
 msgid "Sign in"
 msgstr "Se connecter"
 
+#: src/pages/LoginPage.tsx
+msgid "Sign in again to open your library"
+msgstr ""
+
 #: src/pages/LinkReaderPage.tsx
 msgid "Sign in first"
 msgstr "Connectez-vous d’abord"
@@ -11440,6 +11448,10 @@ msgstr "Étiquettes"
 msgid "Tags (comma-separated)"
 msgstr "Étiquettes (séparées par des virgules)"
 
+#: src/pages/LoginPage.tsx
+msgid "Taking you to sign-in…"
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tall"
 msgstr "Portrait"
@@ -11747,6 +11759,10 @@ msgstr "Puis vous avez repris la lecture avec <0>{title}</0> le {when}."
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "Then you were reading again on {when}."
 msgstr "Puis vous avez repris la lecture le {when}."
+
+#: src/pages/SettingsPage.tsx
+msgid "This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out."
+msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This board is empty."
@@ -13020,6 +13036,10 @@ msgstr "Vous devrez vous reconnecter ici."
 #: src/pages/SettingsPage.tsx
 msgid "You're signed in via SSO. Manage your credentials at your identity provider; there's no Tome password to change."
 msgstr "Vous êtes connecté via SSO. Gérez vos identifiants auprès de votre fournisseur d’identité, car votre compte n’a pas de mot de passe Tome."
+
+#: src/pages/LoginPage.tsx
+msgid "You're signed out"
+msgstr ""
 
 #: src/components/goals/GoalDialog.tsx
 msgid "You've read {recent} a day over the last {recentDays} days."

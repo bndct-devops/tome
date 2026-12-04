@@ -28,9 +28,9 @@ TOME_PUBLIC_URL=https://tome.example.com`
   <DocsMeta />
 
   <Callout variant="info" title="SSO is additive and off by default">
-    Local username/password login always stays available. SSO is opt-in behind <code>TOME_OIDC_ENABLED</code> (default <code>false</code>) — set it plus your issuer and client
-    credentials to turn it on. At least one <strong>local admin</strong> always remains as a
-    break-glass login, regardless of your IdP's state.
+    Local username/password login stays available. SSO is opt-in behind <code>TOME_OIDC_ENABLED</code> (default <code>false</code>) — set it plus your issuer and client
+    credentials to turn it on. A <strong>local admin</strong> remains as a
+    break-glass login, regardless of your IdP's state. To make SSO the only way in, see <a href="#only">Only SSO, and skipping the sign-in page</a>.
   </Callout>
 
   <h2>How it works</h2>
@@ -84,6 +84,8 @@ TOME_PUBLIC_URL=https://tome.example.com`
       <tr><td><code>TOME_OIDC_ALLOWED_GROUP</code></td><td>If set, membership is required to sign in at all.</td></tr>
       <tr><td><code>TOME_OIDC_GROUPS_CLAIM</code></td><td>Claim carrying group membership (default <code>groups</code>).</td></tr>
       <tr><td><code>TOME_OIDC_BUTTON_LABEL</code></td><td>Login-page button text (default <code>Sign in with SSO</code>).</td></tr>
+      <tr><td><code>TOME_OIDC_ONLY</code></td><td>Turn password sign-in off (default <code>false</code>). See <a href="#only">below</a>.</td></tr>
+      <tr><td><code>TOME_OIDC_AUTO_CONNECT</code></td><td>Send signed-out visitors straight to the IdP (default <code>false</code>). See <a href="#only">below</a>.</td></tr>
     </tbody>
   </table>
 
@@ -125,6 +127,45 @@ TOME_PUBLIC_URL=https://tome.example.com`
     exists.
   </Callout>
 
+  <h2 id="only">Only SSO, and skipping the sign-in page</h2>
+  <p>
+    Two optional settings, each usable on its own. Both count only while SSO itself is fully
+    configured: if the issuer, client ID or secret is missing, Tome ignores them, says so in the log,
+    and keeps password sign-in on.
+  </p>
+
+  <h3><code>TOME_OIDC_ONLY=true</code>: no passwords</h3>
+  <ul>
+    <li>The sign-in page shows the SSO button and Quick Connect, and no password form.</li>
+    <li>Tome refuses the account password everywhere: the web sign-in, the apps and OPDS. The answer is the same for a right and a wrong password.</li>
+    <li>Nobody is signed out when you turn it on. Sessions that exist keep working.</li>
+    <li>The KOReader plugin, KOSync, linked readers and API tokens are not affected: they use their own keys.</li>
+    <li><strong>OPDS</strong> apps sign in with an OPDS PIN (<strong>Settings → Access</strong>) instead of the account password.</li>
+    <li><strong>The Tome app</strong> and anything else that asks for a password signs in with Quick Connect: start it on the device, approve the code in a browser where you are signed in.</li>
+  </ul>
+  <Callout variant="warning" title="Link every existing account first">
+    An account that is not <a href="#linking">linked to SSO</a> cannot sign in again once it is signed
+    out. Link before you turn the setting on. Settings tells the people it concerns while their
+    session lasts.
+  </Callout>
+  <p>
+    <strong>On a new server</strong> there is no setup page. The first person who signs in through SSO
+    becomes the admin, also with <code>TOME_OIDC_AUTO_CREATE=false</code>; <code>TOME_OIDC_ALLOWED_GROUP</code> still applies.
+    Role sync leaves this first account alone, so the server cannot lose its only admin to a group
+    mapping.
+  </p>
+  <Callout variant="info" title="If your IdP is down">
+    Nobody can sign in, the admin included: there is no break-glass login in this mode. Remove <code>TOME_OIDC_ONLY</code> and restart, and passwords work again.
+  </Callout>
+
+  <h3><code>TOME_OIDC_AUTO_CONNECT=true</code>: no click</h3>
+  <ul>
+    <li>Opening Tome signed out goes straight to your IdP. With a session there, you land in Tome without seeing the sign-in page.</li>
+    <li>After <strong>Log out</strong> the sign-in page stays and waits for a click. Otherwise you would be signed straight back in. This holds for the browser tab you logged out in.</li>
+    <li>If the sign-in fails, the page shows the error and does not try again by itself.</li>
+    <li><code>https://tome.example.com/login?local=1</code> opens the sign-in page without the redirect, for example to use a password (unless <code>TOME_OIDC_ONLY</code> is on).</li>
+  </ul>
+
   <h2 id="proxy">Behind a reverse proxy</h2>
   <p>
     If Tome runs behind a TLS-terminating reverse proxy (Caddy, Traefik, Pangolin, nginx, …), the app
@@ -157,6 +198,8 @@ TOME_PUBLIC_URL=https://tome.example.com`
       <tr><td>Button doesn't appear</td><td><code>TOME_OIDC_ENABLED</code> not <code>true</code>, or issuer/client not all set.</td></tr>
       <tr><td>IdP rejects the redirect</td><td>Registered callback doesn't match Tome's (often http vs https behind a proxy — see above).</td></tr>
       <tr><td>Everyone lands as <code>guest</code></td><td>The <code>groups</code> claim isn't arriving — check the client emits it and <code>TOME_OIDC_GROUPS_CLAIM</code> matches.</td></tr>
+      <tr><td>"Password sign-in is turned off on this server"</td><td><code>TOME_OIDC_ONLY</code> is on. Sign in with SSO, or with Quick Connect in an app; OPDS needs a PIN. See <a href="#only">above</a>.</td></tr>
+      <tr><td><code>TOME_OIDC_ONLY</code> is set but the password form is still there</td><td>SSO is not fully configured, so the setting is ignored. The server log names it at start.</td></tr>
       <tr><td>A duplicate account appeared</td><td>Signed in via SSO before linking — see <a href="#linking">account linking</a>.</td></tr>
     </tbody>
   </table>

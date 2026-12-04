@@ -9038,6 +9038,10 @@ msgid "Password must be at least 8 characters."
 msgstr "La contraseña debe tener al menos 8 caracteres."
 
 #: src/pages/SettingsPage.tsx
+msgid "Password sign-in is turned off on this server. You sign in through your identity provider."
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
 msgid "Password updated successfully"
 msgstr "Contraseña actualizada correctamente"
 
@@ -11037,6 +11041,10 @@ msgstr "Encoge o amplía esta tarjeta para que se ajuste a su contenido. Desacti
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
+#: src/pages/LoginPage.tsx
+msgid "Sign in again to open your library"
+msgstr ""
+
 #: src/pages/LinkReaderPage.tsx
 msgid "Sign in first"
 msgstr ""
@@ -11564,6 +11572,10 @@ msgstr "Etiquetas"
 msgid "Tags (comma-separated)"
 msgstr "Etiquetas (separadas por comas)"
 
+#: src/pages/LoginPage.tsx
+msgid "Taking you to sign-in…"
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tall"
 msgstr ""
@@ -11870,6 +11882,10 @@ msgstr ""
 
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "Then you were reading again on {when}."
+msgstr ""
+
+#: src/pages/SettingsPage.tsx
+msgid "This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out."
 msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
@@ -13160,6 +13176,10 @@ msgstr "Tendrás que volver a iniciar sesión aquí."
 #: src/pages/SettingsPage.tsx
 msgid "You're signed in via SSO. Manage your credentials at your identity provider; there's no Tome password to change."
 msgstr "Has iniciado sesión con SSO. Gestiona tus credenciales en tu proveedor de identidad; no hay ninguna contraseña de Tome que cambiar."
+
+#: src/pages/LoginPage.tsx
+msgid "You're signed out"
+msgstr ""
 
 #: src/components/goals/GoalDialog.tsx
 msgid "You've read {recent} a day over the last {recentDays} days."
