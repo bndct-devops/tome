@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api } from '@/lib/api'
 import { setFollowsAvailable } from '@/lib/follows'
 import { setWeekStart } from '@/lib/weekStart'
+import { clearSignedOut, markSignedOut } from '@/lib/sso'
 
 interface Permissions {
   can_upload: boolean
@@ -104,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await api.post<{ access_token: string }>('/auth/login', { username, password }, { noRedirect: true })
     localStorage.setItem('tome_token', data.access_token)
     const me = await api.get<AuthUser>('/auth/me')
+    clearSignedOut()
     setUser(me)
   }
 
@@ -112,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function loginWithToken(token: string) {
     localStorage.setItem('tome_token', token)
     const me = await api.get<AuthUser>('/auth/me')
+    clearSignedOut()
     setUser(me)
   }
 
@@ -130,6 +133,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('tome_token')
     sessionStorage.removeItem(ADMIN_TOKEN_KEY)
     sessionStorage.removeItem(IMPERSONATED_USERNAME_KEY)
+    // With the automatic SSO redirect on, the sign-in page would otherwise
+    // sign this person straight back in.
+    markSignedOut()
     setUser(null)
     setIsImpersonating(false)
     setImpersonatedUsername(null)
@@ -137,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function refreshUser() {
     const me = await api.get<AuthUser>('/auth/me')
+    clearSignedOut()  // Quick Connect signs in through here
     setUser(me)
   }
 
