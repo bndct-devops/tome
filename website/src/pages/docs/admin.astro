@@ -202,13 +202,17 @@ import { withBase } from '../../lib/path'
       at new paths and need a rescan.</li>
   </ol>
 
-  <h2 id="calibre-check">Calibre library check</h2>
+  <h2 id="calibre-check">Calibre import</h2>
   <p>
-    If you are coming from Calibre, <strong>Admin → Calibre import</strong> checks your Calibre
-    library before anything is moved. Enter the folder of the library as the server sees it and
-    click <strong>Check library</strong>. Tome reads <code>metadata.db</code> and the files next
-    to it and shows a report. It never writes to the Calibre folder and it imports nothing yet;
-    the import itself comes in a later release.
+    If you are coming from Calibre, <strong>Admin → Calibre import</strong> brings your Calibre
+    library into Tome in two steps: a check, then an import that copies the books. The guide
+    <a href={withBase("/docs/calibre")}>Coming from Calibre</a> walks through both. Neither step
+    writes to the Calibre folder.
+  </p>
+  <p>
+    To check, enter the folder of the library as the server sees it and click
+    <strong>Check library</strong>. Tome reads <code>metadata.db</code> and the files next to it
+    and shows a report.
   </p>
   <p>
     In Docker, mount the library into the container first, read-only:
@@ -236,6 +240,23 @@ import { withBase } from '../../lib/path'
     written by a newer Calibre than Tome was tested with is checked all the same and marked as
     such.
   </p>
+  <h3 id="calibre-import">Importing</h3>
+  <p>
+    After a check that found books Tome can take, an import block appears under the report:
+    how many books and files would be copied, their size, and the free space in Tome's library
+    folder. Pick a library to add them to (optional), a book type (or let Tome detect it), and
+    whether they count as reviewed (off sends them to <strong>Bindery → Unreviewed</strong>),
+    then click <strong>Start import</strong>. Tome copies every importable book with Calibre's
+    metadata and cover; all readable formats of a book become one Tome book, and nothing is
+    fetched from the internet.
+  </p>
+  <ul>
+    <li>It runs in the background and survives closing the tab. <strong>Stop</strong> ends it after the current book; what was imported stays.</li>
+    <li>Books that need conversion, have damaged or copy-protected files, or are already in Tome are left out and listed in the result, which can be downloaded.</li>
+    <li>Running it again later imports only what is new in Calibre. A book imported earlier and then deleted in Tome is not imported again.</li>
+    <li>It does not start while Calibre is writing to the library, when Tome's library folder is read-only, or when there is not enough free space. A library from an untested Calibre version asks for confirmation first.</li>
+    <li>Custom columns (read status, your own ratings) are not imported.</li>
+  </ul>
 
   <h2>Cover audit</h2>
   <p>

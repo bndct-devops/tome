@@ -54,7 +54,11 @@ def _run(path: Path) -> None:
 
 
 def start(path: Path, *, wait: bool = False) -> Optional[dict[str, Any]]:
-    """Start a check. Returns None when one is already running."""
+    """Start a check. Returns None when a check or an import is running."""
+    from backend.services import calibre_import_job  # local: that module imports this one
+
+    if calibre_import_job.is_active():
+        return None
     with _lock:
         if _state.get("status") == "running":
             return None

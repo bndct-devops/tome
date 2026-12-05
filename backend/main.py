@@ -72,6 +72,7 @@ from backend.models.wish import Wish  # noqa: F401
 from backend.models.notification import Notification  # noqa: F401
 from backend.models.reading_goal import ReadingGoal, ReadingGoalTarget  # noqa: F401
 from backend.models.book import BookChapter  # noqa: F401
+from backend.models.calibre_import import CalibreImport  # noqa: F401
 
 
 @asynccontextmanager

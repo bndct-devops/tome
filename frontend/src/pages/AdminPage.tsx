@@ -2652,7 +2652,7 @@ export function AdminPage() {
           )}
           {tab === 'calibre' && (
             <PanelSection
-              description={<Trans>Check a Calibre library before bringing it into Tome. The check reads the library and reports what it finds; it changes nothing and imports nothing yet.</Trans>}
+              description={<Trans>Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books and their metadata into its own library. The Calibre folder is only read, never changed.</Trans>}
             >
               <CalibreCheck />
             </PanelSection>

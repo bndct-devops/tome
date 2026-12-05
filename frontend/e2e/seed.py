@@ -5,7 +5,7 @@ so writing from a second process while uvicorn is up is fine). Every scenario
 starts from a clean slate: all book data, libraries and shelves wiped, library
 dir recreated, the `e2e` admin and one member and one guest ensured.
 
-Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|reset> [count]
+Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reset> [count]
 """
 import sys
 from pathlib import Path
@@ -34,6 +34,7 @@ from backend.models.user import User  # noqa: E402
 from backend.models.user_book_status import UserBookStatus  # noqa: E402
 
 LIBRARY = E2E_DATA / "library"
+CALIBRE = E2E_DATA / "calibre"
 
 ADMIN_USER = "e2e"
 ADMIN_PASSWORD = "e2e-password-1"
@@ -60,6 +61,7 @@ def reset(db) -> int:
         "reading_goal_targets",
         "reading_goals",
         "notifications",
+        "calibre_imports",
         "books",
     ):
         db.execute(text(f"DELETE FROM {table}"))
@@ -419,6 +421,25 @@ def scenario_lengths(db, admin_id):
         _add_book(db, admin_id, title, path=f"Lengths/{title}.epub", fmt="epub").word_count = words
 
 
+def scenario_calibre(db, admin_id):
+    """A Calibre library (built without Calibre, tests/calibre_lib.py) in
+    e2e/.data/calibre for the Calibre import page: five importable books, one
+    of them with an EPUB and a PDF (6 files), one that exists only as AZW3
+    (needs conversion) and one whose only file is gone from disk (skipped).
+    Tome's own books were wiped by reset(), so nothing is in Tome yet."""
+    from tests.calibre_lib import CalibreLib
+    shutil.rmtree(CALIBRE, ignore_errors=True)
+    lib = CalibreLib(CALIBRE)
+    lib.add("The Lantern Keeper", "Mira Holloway")
+    lib.add("Salt and Ember", "Joren Vale", formats=("EPUB", "PDF"))
+    lib.add("Paper Harbour", "Ines Calder", formats=("CBZ",))
+    lib.add("Moss Road", "Tavi Brennick", series="Quiet Hills", series_index=1)
+    lib.add("Copper Weather", "Odile Marsh", formats=("PDF",))
+    lib.add("The Glass Ferry", "Bram Okonedo", formats=("AZW3",))
+    gone = lib.add("A Missing Page", "Lys Farrow")
+    lib.file_of(gone).unlink()
+
+
 def main():
     scenario = sys.argv[1] if len(sys.argv) > 1 else "orphans"
     db = SessionLocal()
@@ -446,6 +467,8 @@ def main():
             scenario_goal_entry(db, admin_id)
         elif scenario == "lengths":
             scenario_lengths(db, admin_id)
+        elif scenario == "calibre":
+            scenario_calibre(db, admin_id)
         elif scenario == "reset":
             pass
         else:

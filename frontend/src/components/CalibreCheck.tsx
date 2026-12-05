@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { plural } from '@lingui/core/macro'
-import { AlertCircle, AlertTriangle, Check, ChevronRight, Download, Info, Loader2 } from 'lucide-react'
+import { AlertCircle, Check, Download, Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { downloadJson, formatBytes, type ImportPlan } from '@/lib/calibre'
 import { Input, Pill, Stat } from '@/components/page'
+import { ListRow, type Severity } from '@/components/CalibreList'
 import { Unfold } from '@/components/motion'
-
-type Severity = 'error' | 'warning' | 'info'
+import { CalibreImport } from '@/components/CalibreImport'
 
 interface FindingItem {
   book_id?: number
@@ -47,6 +47,8 @@ interface Report {
   }
   outcome: { importable: number; needs_conversion: number; skipped: number }
   findings: Finding[]
+  /** What an import would copy. */
+  plan?: ImportPlan
 }
 
 interface CheckState {
@@ -60,15 +62,6 @@ interface CheckState {
   default_path: string
   default_path_exists: boolean
 }
-
-function bytes(n: number): string {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`
-  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`
-  return `${Math.max(1, Math.round(n / 1024))} KB`
-}
-
-const ICON: Record<Severity, typeof Info> = { error: AlertCircle, warning: AlertTriangle, info: Info }
-const TONE: Record<Severity, string> = { error: 'text-destructive', warning: 'text-warning', info: 'text-muted-foreground' }
 
 /** What a finding is called and what to do about it, by its code. */
 function useFindingText(): (f: Finding) => { title: string; advice: string } {
@@ -116,44 +109,15 @@ function itemLine(item: FindingItem): { main: string; sub?: string } {
 }
 
 function FindingRow({ finding }: { finding: Finding }) {
-  const [open, setOpen] = useState(false)
   const text = useFindingText()(finding)
-  const Icon = ICON[finding.severity]
-  const hidden = finding.count - finding.items.length
   return (
-    <li className="border-b border-border/70">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        className="flex w-full items-start gap-3 py-3.5 text-left"
-      >
-        <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', TONE[finding.severity])} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium text-foreground">{text.title}</span>
-          <span className="mt-0.5 block text-[14px] text-muted-foreground">{text.advice}</span>
-        </span>
-        <ChevronRight className={cn('mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
-      </button>
-      <Unfold open={open}>
-        <ul className="max-h-72 space-y-1.5 overflow-y-auto pb-4 pl-7 text-[14px]">
-          {finding.items.map((item, i) => {
-            const line = itemLine(item)
-            return (
-              <li key={i} className="min-w-0">
-                <span className="text-foreground">{line.main}</span>
-                {line.sub && <span className="block truncate font-mono text-[12px] text-muted-foreground">{line.sub}</span>}
-              </li>
-            )
-          })}
-          {hidden > 0 && (
-            <li className="text-muted-foreground">
-              <Trans>and {hidden} more, in the downloaded report as a count only</Trans>
-            </li>
-          )}
-        </ul>
-      </Unfold>
-    </li>
+    <ListRow
+      severity={finding.severity}
+      title={text.title}
+      advice={text.advice}
+      lines={finding.items.map(itemLine)}
+      hidden={finding.count - finding.items.length}
+    />
   )
 }
 
@@ -163,6 +127,9 @@ export function CalibreCheck() {
   const [path, setPath] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
+  // The import's progress or result stands in for the check report.
+  const [covered, setCovered] = useState(false)
   const touched = useRef(false)
 
   const apply = useCallback((next: CheckState) => {
@@ -199,27 +166,27 @@ export function CalibreCheck() {
     try { apply(await api.post<CheckState>('/admin/calibre/check/cancel', {})) } catch { /* the poll shows the state */ }
   }
 
-  function download(report: Report) {
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'tome-calibre-check.json'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
   const report = state?.status === 'done' ? state.report : undefined
+  // The report stays on screen while it folds away for a new check.
+  const [last, setLast] = useState(report)
+  if (report && report !== last) setLast(report)
+  const forImport = useMemo(() => last && {
+    path: last.library.path,
+    plan: last.plan,
+    untestedSchema: last.findings.some(f => f.code === 'schema_newer' || f.code === 'schema_older'),
+  }, [last])
   const done = state?.done ?? 0
   const total = state?.total ?? 0
-  const problems = report?.findings.filter(f => f.severity !== 'info') ?? []
-  const notes = report?.findings.filter(f => f.severity === 'info') ?? []
+  // What an import would still bring over: books an earlier import took are not counted again.
+  const left = last?.plan ? last.plan.books : last?.outcome.importable ?? 0
+  const problems = last?.findings.filter(f => f.severity !== 'info') ?? []
+  const notes = last?.findings.filter(f => f.severity === 'info') ?? []
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-8">
       <form
         className="flex flex-wrap items-end gap-3"
-        onSubmit={e => { e.preventDefault(); if (!running && path.trim()) void start() }}
+        onSubmit={e => { e.preventDefault(); if (!running && !importing && path.trim()) void start() }}
       >
         <label className="min-w-[16rem] flex-1">
           <span className="mb-1.5 block text-[13px] text-muted-foreground"><Trans>Folder of the Calibre library on the server</Trans></span>
@@ -230,14 +197,14 @@ export function CalibreCheck() {
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
-            disabled={running}
+            disabled={running || importing}
             className="w-full font-mono"
           />
         </label>
         {running ? (
           <Pill type="button" variant="secondary" onClick={() => void stop()}><Trans>Stop</Trans></Pill>
         ) : (
-          <Pill type="submit" variant="primary" disabled={busy || !path.trim()}>
+          <Pill type="submit" variant="primary" disabled={busy || importing || !path.trim()}>
             {report ? <Trans>Check again</Trans> : <Trans>Check library</Trans>}
           </Pill>
         )}
@@ -249,12 +216,12 @@ export function CalibreCheck() {
         </p>
       )}
 
-      {running && (
+      <Unfold open={running} gap={32}>
         <p className="flex items-center gap-2 text-[14px] text-muted-foreground" role="status">
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
           {total > 0 ? <Trans>Checking: {done} of {total} books</Trans> : <Trans>Opening the library</Trans>}
         </p>
-      )}
+      </Unfold>
 
       {state?.status === 'error' && (
         <p className="flex items-start gap-2 text-[14px] text-destructive">
@@ -267,28 +234,34 @@ export function CalibreCheck() {
         <p className="text-[14px] text-muted-foreground"><Trans>The check was stopped.</Trans></p>
       )}
 
-      {report && (
-        <div className="space-y-8">
+      <Unfold open={!!report && !covered} gap={32} className="space-y-8">
+        {last && (<>
           <div className="grid grid-cols-3 gap-4 sm:gap-6">
-            <Stat label={<Trans>Can be imported</Trans>} value={report.outcome.importable} tone="success" size={30} />
-            <Stat label={<Trans>Need conversion</Trans>} value={report.outcome.needs_conversion} size={30} />
-            <Stat label={<Trans>Would be skipped</Trans>} value={report.outcome.skipped} tone={report.outcome.skipped > 0 ? 'warning' : 'foreground'} size={30} />
+            <Stat label={<Trans>Can be imported</Trans>} value={left} tone={left > 0 ? 'success' : 'foreground'} size={30} />
+            <Stat label={<Trans>Need conversion</Trans>} value={last.outcome.needs_conversion} size={30} />
+            <Stat label={<Trans>Would be skipped</Trans>} value={last.outcome.skipped} tone={last.outcome.skipped > 0 ? 'warning' : 'foreground'} size={30} />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px] text-muted-foreground">
             <p className="min-w-0">
-              {plural(report.library.books, { one: '# book', other: '# books' })}
-              {' · '}{bytes(report.library.size_bytes)}
-              {Object.keys(report.library.formats).length > 0 && (
-                <>{' · '}{Object.entries(report.library.formats).map(([f, n]) => `${f} ${n}`).join(', ')}</>
+              {plural(last.library.books, { one: '# book', other: '# books' })}
+              {' · '}{formatBytes(last.library.size_bytes)}
+              {Object.keys(last.library.formats).length > 0 && (
+                <>{' · '}{Object.entries(last.library.formats).map(([f, n]) => `${f} ${n}`).join(', ')}</>
               )}
             </p>
-            <Pill variant="quiet" onClick={() => download(report)}>
+            <Pill variant="quiet" onClick={() => downloadJson(last, 'tome-calibre-check.json')}>
               <Download className="h-3.5 w-3.5" /><Trans>Download report</Trans>
             </Pill>
           </div>
+        </>)}
+      </Unfold>
 
-          {report.findings.length === 0 ? (
+      <CalibreImport report={forImport} checkRunning={running} hasReport={!!report} onActiveChange={setImporting} onCoversChange={setCovered} onDone={() => { if (path.trim()) void start() }} />
+
+      <Unfold open={!!report && !covered} gap={32} className="space-y-8">
+        {last && (<>
+          {last.findings.length === 0 ? (
             <p className="flex items-center gap-2 text-[15px] font-medium text-success">
               <Check className="h-4 w-4" /><Trans>No problems found.</Trans>
             </p>
@@ -310,10 +283,10 @@ export function CalibreCheck() {
           )}
 
           <p className="text-[13px] text-muted-foreground">
-            <Trans>This check only reads. Nothing in the Calibre folder was changed, and nothing was imported.</Trans>
+            <Trans>The check only reads. Nothing in the Calibre folder was changed.</Trans>
           </p>
-        </div>
-      )}
+        </>)}
+      </Unfold>
     </div>
   )
 }

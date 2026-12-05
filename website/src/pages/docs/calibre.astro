@@ -1,0 +1,143 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro'
+import SectionHero from '../../components/SectionHero.astro'
+import DocsMeta from '../../components/DocsMeta.astro'
+import Callout from '../../components/Callout.astro'
+import Steps from '../../components/Steps.astro'
+import UnreleasedNote from '../../components/UnreleasedNote.astro'
+import { withBase } from '../../lib/path'
+---
+<DocsLayout title="Coming from Calibre" description="Bring a Calibre library into Tome: check it, then import it by copying. Tome only reads the Calibre folder and never changes it.">
+  <SectionHero section="getting-started" />
+  <h1>Coming from Calibre</h1>
+  <p>
+    If your books live in Calibre today, Tome can take them over. It reads your Calibre
+    library, copies every book it can use into its own library, and brings Calibre's metadata
+    along: title, authors, series and number, tags, description, publisher, language, year,
+    ISBN and cover. Nothing is looked up on the internet for this; what you put into Calibre
+    is what you get.
+  </p>
+  <DocsMeta />
+  <UnreleasedNote />
+
+  <Callout variant="info" title="Your Calibre library stays as it is">
+    Tome only reads the Calibre folder. Nothing in it is changed, moved or deleted, not by
+    the check and not by the import. The books are copied; the originals stay where they are.
+  </Callout>
+
+  <p>It happens in two steps, both in <strong>Admin → Calibre import</strong>:</p>
+  <ol>
+    <li><strong>Check:</strong> Tome reads the library and tells you what it can take and what is wrong.</li>
+    <li><strong>Import:</strong> Tome copies the books it can take.</li>
+  </ol>
+
+  <h2 id="access">Give Tome access to the library</h2>
+  <p>
+    Tome needs to see the Calibre library folder, the one that holds <code>metadata.db</code>
+    and a folder per author. In Docker, mount it into the container. Read-only is enough and
+    is the safe choice:
+  </p>
+  <pre><code>services:
+  tome:
+    volumes:
+      - /path/to/Calibre Library:/calibre:ro</code></pre>
+  <p>
+    <code>/calibre</code> is the folder Tome suggests in the tab. To use another one, set
+    <a href={withBase("/docs/configuration")}><code>TOME_CALIBRE_DIR</code></a> or type the
+    path in the tab. Tome's own library folder (<code>/books</code>) must be writable for the
+    import, since that is where the copies go.
+  </p>
+  <Callout variant="warning" title="Close Calibre first">
+    Close Calibre on every computer that uses this library while you check and import. Tome
+    then reads a finished state. If Calibre is writing to the library when you start the
+    import, Tome refuses and asks you to close it.
+  </Callout>
+
+  <h2 id="check">Step 1: check the library</h2>
+  <Steps>
+    <li>Open <strong>Admin → Calibre import</strong>.</li>
+    <li>Enter the folder of the library as the server sees it (<code>/calibre</code> with the mount above).</li>
+    <li>Click <strong>Check library</strong>.</li>
+  </Steps>
+  <p>The report starts with three numbers:</p>
+  <ul>
+    <li><strong>Can be imported:</strong> books with at least one file Tome can read (EPUB, PDF, CBZ, CBR or MOBI).</li>
+    <li><strong>Need conversion:</strong> books that exist only in a format Tome cannot read, such as AZW3 or KEPUB.</li>
+    <li><strong>Would be skipped:</strong> books with no usable file at all (missing, empty, damaged or copy-protected).</li>
+  </ul>
+  <p>
+    Under the numbers come the findings. Each one says what it means and what to do about it,
+    and opens to the list of books. Many are fixed best in Calibre, before the import: for
+    example <em>Library maintenance → Check library</em> lists files the database knows but
+    that are not on disk. After a fix, run the check again.
+    <a href={withBase("/docs/admin#calibre-check")}>Admin tools</a> lists every kind of
+    finding. <strong>Download report</strong> saves the whole report as a file; attach it if you
+    report a problem with a library.
+  </p>
+
+  <h2 id="import">Step 2: import</h2>
+  <p>
+    When the check found books Tome can take, an import block appears under the report. It
+    says how many books and files will be copied, how much space they take, and how much is
+    free in Tome's library folder. Choose:
+  </p>
+  <ul>
+    <li><strong>Add to library:</strong> a Tome library to put every imported book in, or none.</li>
+    <li><strong>Book type:</strong> <em>Detect automatically</em> (the default) lets Tome choose the
+      type for each book; or pick one type for all of them.</li>
+    <li><strong>Mark as reviewed:</strong> on by default. Turn it off to have the books land
+      under <a href={withBase("/docs/bindery")}>Bindery → Unreviewed</a>, to look them over one by one.</li>
+  </ul>
+  <p>
+    Then click <strong>Start import</strong>. The import runs on the server: you can leave the
+    page and come back, it picks up where it is. <strong>Stop</strong> ends it after the book in
+    progress; what was imported so far stays in Tome.
+  </p>
+  <p>
+    If the library was written by a Calibre version Tome was not tested with, the import asks
+    you to confirm first. Read the report before you do.
+  </p>
+  <p>
+    When it is done, Tome shows what it imported, how many formats it added to books it had
+    already, and every book it left out, with the reason. <strong>Show imported books</strong>
+    opens the library sorted by date added. <strong>Download report</strong> saves the result as
+    a file.
+  </p>
+
+  <h2 id="what-comes-along">What comes along, and what does not</h2>
+  <ul>
+    <li><strong>Comes along:</strong> title, authors, series and series number, tags,
+      description, publisher, language, year, ISBN and the cover.</li>
+    <li><strong>All readable formats of a book</strong> become one Tome book with several files
+      (an EPUB and a PDF of the same book, for example).</li>
+    <li><strong>Files Tome has already</strong> are not imported twice. A format that is new to a
+      book Tome already has is added to that book.</li>
+    <li><strong>Not imported:</strong> books that exist only in a format Tome cannot read
+      (AZW3, KEPUB and others). These are listed in the result; convert them in Calibre to EPUB
+      if you want them now.</li>
+    <li><strong>Not imported:</strong> copy-protected (DRM) files, and missing, empty or damaged
+      files.</li>
+    <li><strong>Not imported:</strong> custom columns, such as a read status or your own ratings,
+      and data that Calibre plugins keep in their own tables. The check lists them by name.</li>
+  </ul>
+
+  <h2 id="again">Running it again later</h2>
+  <p>
+    You can keep using Calibre next to Tome and import again whenever you like. Run the check,
+    then the import: only books that are new in Calibre are copied. A book you imported earlier
+    and then deleted in Tome is not brought back.
+  </p>
+  <Callout variant="note" title="Changes in Calibre do not follow">
+    Once a book is in Tome, the two copies are separate. Metadata you change in Calibre later
+    is not carried over to a book Tome already imported, and changes in Tome are not written
+    back to Calibre.
+  </Callout>
+
+  <h2 id="disk-space">Disk space</h2>
+  <p>
+    Because the books are copied, they exist twice after the import: in the Calibre folder and
+    in Tome's library. Check that the disk has room (the import block shows both numbers, and
+    the import does not start without enough free space). When you are happy with Tome and no
+    longer need Calibre, you can delete the Calibre folder yourself. Tome never does that.
+  </p>
+</DocsLayout>

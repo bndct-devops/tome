@@ -274,6 +274,24 @@ def _tome_index(db: Any) -> tuple[set[tuple[str, str]], set[str]]:
     return pairs, isbns
 
 
+def _imported_before(db: Any, library_key: str) -> tuple[set[tuple[str, str]], set[str]]:
+    """What earlier imports recorded for this Calibre library: the (book uuid,
+    format) pairs, and the books whose Tome book was deleted since. Empty
+    without a database session."""
+    if db is None:
+        return set(), set()
+    try:
+        from backend.models.calibre_import import CalibreImport
+
+        rows = db.query(CalibreImport.calibre_book_uuid, CalibreImport.format, CalibreImport.book_id).filter(
+            CalibreImport.calibre_library_uuid == library_key).all()
+    except Exception:
+        return set(), set()
+    recorded = {(uuid, fmt) for uuid, fmt, _ in rows}
+    alive = {uuid for uuid, _, book_id in rows if book_id is not None}
+    return recorded, {uuid for uuid, _, _ in rows} - alive
+
+
 def _walk_files(root: Path) -> Iterable[Path]:
     stack = [root]
     while stack:
@@ -292,33 +310,54 @@ def _walk_files(root: Path) -> Iterable[Path]:
                 yield entry
 
 
-def check_library(
-    path: Path,
-    db: Any = None,
-    *,
-    on_progress: Optional[Progress] = None,
-    should_stop: Optional[ShouldStop] = None,
-) -> dict[str, Any]:
-    """Check the Calibre library at ``path`` and return the report.
+@dataclass
+class CalibreLibrary:
+    """What Tome read from one Calibre library's metadata.db, in one pass."""
 
-    ``db`` is Tome's own session, used only to say which books Tome seems to
-    have already. Raises ``CalibreLibraryError`` when the folder is not a
-    readable Calibre library.
-    """
+    root: Path
+    schema: int
+    immutable: bool
+    journals: list[str]
+    integrity: list[str]
+    tables: set[str]
+    custom_columns: list[dict[str, Any]]
+    unknown_tables: list[dict[str, Any]]
+    books: list[dict[str, Any]]
+    authors: dict[int, list[str]]
+    series: dict[int, str]
+    isbn_of: dict[int, str]
+    formats: dict[int, list[tuple[str, str]]]
+    tags: dict[int, list[str]] = field(default_factory=dict)
+    publisher: dict[int, str] = field(default_factory=dict)
+    comments: dict[int, str] = field(default_factory=dict)
+    languages: dict[int, list[str]] = field(default_factory=dict)
+    library_uuid: Optional[str] = None
+
+    @property
+    def library_key(self) -> str:
+        """Stable id of this library: Calibre's own uuid, else its folder."""
+        return self.library_uuid or "path:" + str(self.root.resolve())
+
+    def book_key(self, book: dict[str, Any]) -> str:
+        """Stable id of a book in this library: its uuid, else its row id."""
+        return (book.get("uuid") or "").strip() or f"id:{book['id']}"
+
+    def ref(self, book: dict[str, Any]) -> dict[str, Any]:
+        title = (book.get("title") or "").strip()
+        author = " & ".join(self.authors.get(book["id"], []))
+        return {"book_id": book["id"], "title": title or None, "author": author or None}
+
+
+def open_library(path: Path, *, integrity: bool = True) -> CalibreLibrary:
+    """Read metadata.db read-only. Raises ``CalibreLibraryError`` when the
+    folder is not a readable Calibre library. ``integrity=False`` skips
+    SQLite's quick_check (a caller that has just run it)."""
     root = Path(path)
     if not root.is_dir():
         raise CalibreLibraryError("not_found", "This folder does not exist on the server.")
     db_path = root / "metadata.db"
     if not db_path.is_file():
         raise CalibreLibraryError("no_metadata_db", "There is no metadata.db in this folder, so it is not a Calibre library.")
-
-    findings: dict[str, Finding] = {}
-
-    def finding(code: str) -> Finding:
-        if code not in findings:
-            severity, summary = _FINDINGS[code]
-            findings[code] = Finding(code, severity, summary)
-        return findings[code]
 
     con, immutable = _connect(db_path)
     try:
@@ -327,23 +366,17 @@ def check_library(
             raise CalibreLibraryError("not_calibre", "metadata.db has no books table, so it is not a Calibre library.")
 
         journals = [p.name for p in (root / "metadata.db-journal", root / "metadata.db-wal") if p.exists()]
-        if journals or immutable:
-            finding("journal_present").add(detail=", ".join(journals) or "opened as a snapshot")
 
-        try:
-            verdict = [r[0] for r in con.execute("PRAGMA quick_check(20)")]
-        except sqlite3.Error as exc:
-            verdict = [str(exc)]
-        if verdict != ["ok"]:
-            for line in verdict:
-                finding("integrity_failed").add(detail=str(line)[:300])
+        verdict = ["ok"]
+        if integrity:
+            try:
+                verdict = [r[0] for r in con.execute("PRAGMA quick_check(20)")]
+            except sqlite3.Error as exc:
+                verdict = [str(exc)]
 
         schema = int(con.execute("PRAGMA user_version").fetchone()[0])
-        if schema > SCHEMA_TESTED_MAX:
-            finding("schema_newer").add(detail=f"version {schema}, tested up to {SCHEMA_TESTED_MAX}")
-        elif schema < SCHEMA_TESTED_MIN:
-            finding("schema_older").add(detail=f"version {schema}, tested from {SCHEMA_TESTED_MIN}")
 
+        unknown: list[dict[str, Any]] = []
         for name in sorted(tables):
             if name in _KNOWN_TABLES or any(p.match(name) for p in _KNOWN_TABLE_PATTERNS):
                 continue
@@ -351,7 +384,7 @@ def check_library(
                 rows = con.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
             except sqlite3.Error:
                 rows = None
-            finding("unknown_tables").add(table=name, rows=rows)
+            unknown.append({"table": name, "rows": rows})
 
         custom_columns: list[dict[str, Any]] = []
         if "custom_columns" in tables:
@@ -362,13 +395,11 @@ def check_library(
                         values = con.execute(f"SELECT count(*) FROM custom_column_{row['id']}").fetchone()[0]
                     except sqlite3.Error:
                         values = None
-                entry = {"label": row["label"], "name": row["name"], "datatype": row["datatype"],
-                         "is_multiple": bool(row["is_multiple"]), "values": values}
-                custom_columns.append(entry)
-                finding("custom_columns").add(**entry)
+                custom_columns.append({"label": row["label"], "name": row["name"], "datatype": row["datatype"],
+                                       "is_multiple": bool(row["is_multiple"]), "values": values})
 
         book_cols = _columns(con, "books")
-        books = [dict(r) for r in con.execute("SELECT * FROM books")]
+        books = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY id")]
 
         authors: dict[int, list[str]] = {}
         if {"authors", "books_authors_link"} <= tables:
@@ -395,12 +426,215 @@ def check_library(
                     isbn_of[b["id"]] = b["isbn"]
 
         formats: dict[int, list[tuple[str, str]]] = {}
-        for book_id, fmt, name in con.execute("SELECT book, format, name FROM data"):
+        for book_id, fmt, name in con.execute("SELECT book, format, name FROM data ORDER BY id"):
             formats.setdefault(book_id, []).append(((fmt or "").upper(), name or ""))
+
+        tags: dict[int, list[str]] = {}
+        if {"tags", "books_tags_link"} <= tables:
+            for book_id, name in con.execute(
+                "SELECT l.book, t.name FROM books_tags_link l JOIN tags t ON t.id = l.tag ORDER BY l.id"
+            ):
+                if name:
+                    tags.setdefault(book_id, []).append(name)
+
+        publisher: dict[int, str] = {}
+        if {"publishers", "books_publishers_link"} <= tables:
+            for book_id, name in con.execute(
+                "SELECT l.book, p.name FROM books_publishers_link l JOIN publishers p ON p.id = l.publisher"
+            ):
+                if name:
+                    publisher.setdefault(book_id, name)
+
+        comments: dict[int, str] = {}
+        if "comments" in tables:
+            for book_id, text in con.execute("SELECT book, text FROM comments"):
+                if text:
+                    comments[book_id] = text
+
+        languages: dict[int, list[str]] = {}
+        if {"languages", "books_languages_link"} <= tables:
+            order = "l.item_order, l.id" if "item_order" in _columns(con, "books_languages_link") else "l.id"
+            for book_id, code in con.execute(
+                f"SELECT l.book, g.lang_code FROM books_languages_link l "
+                f"JOIN languages g ON g.id = l.lang_code ORDER BY {order}"
+            ):
+                if code:
+                    languages.setdefault(book_id, []).append(code)
+
+        library_uuid = None
+        if "library_id" in tables:
+            row = con.execute("SELECT uuid FROM library_id ORDER BY id LIMIT 1").fetchone()
+            if row and row[0]:
+                library_uuid = str(row[0]).strip() or None
     except sqlite3.Error as exc:
         raise CalibreLibraryError("db_unreadable", f"metadata.db cannot be read: {exc}")
     finally:
         con.close()
+
+    return CalibreLibrary(
+        root=root, schema=schema, immutable=immutable, journals=journals, integrity=verdict,
+        tables=tables, custom_columns=custom_columns, unknown_tables=unknown, books=books,
+        authors=authors, series=series, isbn_of=isbn_of, formats=formats, tags=tags,
+        publisher=publisher, comments=comments, languages=languages, library_uuid=library_uuid,
+    )
+
+
+@dataclass
+class FormatFile:
+    """One file of a book that passed every check."""
+
+    fmt: str
+    path: Path
+    rel: str
+    name: str
+    size: int
+
+
+@dataclass
+class BookInspection:
+    """The per-book verdict the check counts and the import acts on.
+
+    ``status``: ``importable`` (at least one readable, undamaged, DRM-free
+    format on a safe path), ``needs_conversion``, ``unsupported`` or
+    ``skipped``. ``problems`` are (finding code, item) pairs in the order the
+    check reports them.
+    """
+
+    status: str
+    problems: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    usable: list[FormatFile] = field(default_factory=list)
+    seen_formats: list[str] = field(default_factory=list)
+    referenced: list[Path] = field(default_factory=list)
+    bytes_on_disk: int = 0
+    cover: Optional[Path] = None
+
+    @property
+    def readable(self) -> list[FormatFile]:
+        """The files an import copies: usable and readable by Tome."""
+        return [f for f in self.usable if f.fmt in READABLE]
+
+
+def inspect_book(lib: CalibreLibrary, book: dict[str, Any]) -> BookInspection:
+    """Look at one book's folder and files. Reads only: stat, first bytes, the
+    ZIP directory. The one source of the per-book rules for check and import."""
+    root = lib.root
+    book_id = book["id"]
+    ref = lib.ref(book)
+    out = BookInspection(status="skipped")
+
+    rel = book.get("path") or ""
+    if not _safe_rel(rel):
+        out.problems.append(("unsafe_path", {**ref, "path": rel}))
+        return out
+    folder = root / rel
+    book_formats = lib.formats.get(book_id, [])
+    if not book_formats:
+        out.problems.append(("no_formats", {**ref, "path": rel}))
+        return out
+    if not folder.is_dir():
+        out.problems.append(("missing_folder", {**ref, "path": rel}))
+        return out
+
+    if book.get("has_cover"):
+        cover = folder / "cover.jpg"
+        if not cover.is_file():
+            out.problems.append(("cover_missing", {**ref, "path": rel}))
+        else:
+            try:
+                head = _read_head(cover, 12)
+                if head[:3] == b"\xff\xd8\xff" or head[:8] == b"\x89PNG\r\n\x1a\n":
+                    out.cover = cover
+                else:
+                    out.problems.append(("cover_unreadable", {**ref, "path": rel}))
+            except OSError:
+                out.problems.append(("cover_unreadable", {**ref, "path": rel}))
+
+    usable: set[str] = set()
+    for fmt, name in book_formats:
+        out.seen_formats.append(fmt)
+        file_rel = f"{rel}/{name}.{fmt.lower()}"
+        if not _safe_rel(name) or "/" in name or "\\" in name:
+            out.problems.append(("unsafe_path", {**ref, "path": file_rel}))
+            continue
+        file_path = folder / f"{name}.{fmt.lower()}"
+        item = {**ref, "path": file_rel, "format": fmt}
+        out.referenced.append(file_path)
+        try:
+            if not file_path.is_file():
+                out.problems.append(("missing_file", item))
+                continue
+            size = file_path.stat().st_size
+            out.bytes_on_disk += size
+            if size == 0:
+                out.problems.append(("empty_file", item))
+                continue
+            head = _read_head(file_path)
+            if _magic_ok(fmt, head) is False:
+                out.problems.append(("wrong_type", item))
+                continue
+            if fmt in _ZIP_FORMATS and head[:2] == b"PK":
+                state = _zip_state(file_path, fmt)
+                if state:
+                    out.problems.append((state, item))
+                    continue
+            if fmt in _PALM_FORMATS and _palm_drm(file_path):
+                out.problems.append(("drm", item))
+                continue
+        except OSError as exc:
+            out.problems.append(("corrupt_file", {**item, "detail": str(exc)[:200]}))
+            continue
+        usable.add(fmt)
+        out.usable.append(FormatFile(fmt=fmt, path=file_path, rel=file_rel, name=name, size=size))
+
+    if usable & READABLE:
+        out.status = "importable"
+    elif usable & CONVERTIBLE:
+        out.status = "needs_conversion"
+        out.problems.append(("needs_conversion", {**ref, "formats": sorted(usable)}))
+    elif usable:
+        out.status = "unsupported"
+        out.problems.append(("unsupported_format", {**ref, "formats": sorted(usable)}))
+    return out
+
+
+def check_library(
+    path: Path,
+    db: Any = None,
+    *,
+    on_progress: Optional[Progress] = None,
+    should_stop: Optional[ShouldStop] = None,
+) -> dict[str, Any]:
+    """Check the Calibre library at ``path`` and return the report.
+
+    ``db`` is Tome's own session, used only to say which books Tome seems to
+    have already. Raises ``CalibreLibraryError`` when the folder is not a
+    readable Calibre library.
+    """
+    lib = open_library(path)
+    root = lib.root
+
+    findings: dict[str, Finding] = {}
+
+    def finding(code: str) -> Finding:
+        if code not in findings:
+            severity, summary = _FINDINGS[code]
+            findings[code] = Finding(code, severity, summary)
+        return findings[code]
+
+    if lib.journals or lib.immutable:
+        finding("journal_present").add(detail=", ".join(lib.journals) or "opened as a snapshot")
+    if lib.integrity != ["ok"]:
+        for line in lib.integrity:
+            finding("integrity_failed").add(detail=str(line)[:300])
+    schema = lib.schema
+    if schema > SCHEMA_TESTED_MAX:
+        finding("schema_newer").add(detail=f"version {schema}, tested up to {SCHEMA_TESTED_MAX}")
+    elif schema < SCHEMA_TESTED_MIN:
+        finding("schema_older").add(detail=f"version {schema}, tested from {SCHEMA_TESTED_MIN}")
+    for entry in lib.unknown_tables:
+        finding("unknown_tables").add(**entry)
+    for entry in lib.custom_columns:
+        finding("custom_columns").add(**entry)
 
     tome_pairs, tome_isbns = _tome_index(db)
 
@@ -408,9 +642,12 @@ def check_library(
     referenced: set[Path] = set()
     size_bytes = 0
     importable = needs_conversion = skipped = 0
+    plan_books = plan_files = plan_bytes = plan_before = 0
+    recorded, removed = _imported_before(db, lib.library_key)
     seen_pairs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     seen_series: dict[tuple[str, float], list[dict[str, Any]]] = {}
 
+    books = lib.books
     total = len(books)
     for n, book in enumerate(books):
         if should_stop and should_stop():
@@ -420,9 +657,8 @@ def check_library(
 
         book_id = book["id"]
         title = (book.get("title") or "").strip()
-        names = authors.get(book_id, [])
-        author = " & ".join(names)
-        ref = {"book_id": book_id, "title": title or None, "author": author or None}
+        names = lib.authors.get(book_id, [])
+        ref = lib.ref(book)
 
         if not title or title.lower() == "unknown":
             finding("no_title").add(**ref)
@@ -436,89 +672,39 @@ def check_library(
         pair = (_norm(title), _norm(names[0] if names else ""))
         if pair[0]:
             seen_pairs.setdefault(pair, []).append(ref)
-        if book_id in series:
+        if book_id in lib.series:
             try:
                 idx = float(book.get("series_index") or 0)
             except (TypeError, ValueError):
                 idx = 0.0
-            seen_series.setdefault((series[book_id], idx), []).append(ref)
+            seen_series.setdefault((lib.series[book_id], idx), []).append(ref)
 
-        isbn = re.sub(r"[^0-9Xx]", "", isbn_of.get(book_id, "")).upper()
+        isbn = re.sub(r"[^0-9Xx]", "", lib.isbn_of.get(book_id, "")).upper()
         if (pair[0] and pair in tome_pairs) or (isbn and isbn in tome_isbns):
             finding("already_in_tome").add(**ref)
 
-        rel = book.get("path") or ""
-        if not _safe_rel(rel):
-            finding("unsafe_path").add(**ref, path=rel)
-            skipped += 1
-            continue
-        folder = root / rel
-        book_formats = formats.get(book_id, [])
-        if not book_formats:
-            finding("no_formats").add(**ref, path=rel)
-            skipped += 1
-            continue
-        if not folder.is_dir():
-            finding("missing_folder").add(**ref, path=rel)
-            skipped += 1
-            continue
-
-        if book.get("has_cover"):
-            cover = folder / "cover.jpg"
-            if not cover.is_file():
-                finding("cover_missing").add(**ref, path=rel)
-            else:
-                try:
-                    head = _read_head(cover, 12)
-                    if not (head[:3] == b"\xff\xd8\xff" or head[:8] == b"\x89PNG\r\n\x1a\n"):
-                        finding("cover_unreadable").add(**ref, path=rel)
-                except OSError:
-                    finding("cover_unreadable").add(**ref, path=rel)
-
-        usable: set[str] = set()
-        for fmt, name in book_formats:
+        result = inspect_book(lib, book)
+        for code, item in result.problems:
+            finding(code).add(**item)
+        for fmt in result.seen_formats:
             format_counts[fmt] = format_counts.get(fmt, 0) + 1
-            file_rel = f"{rel}/{name}.{fmt.lower()}"
-            if not _safe_rel(name) or "/" in name or "\\" in name:
-                finding("unsafe_path").add(**ref, path=file_rel)
-                continue
-            file_path = folder / f"{name}.{fmt.lower()}"
-            item = {**ref, "path": file_rel, "format": fmt}
-            referenced.add(file_path)
-            try:
-                if not file_path.is_file():
-                    finding("missing_file").add(**item)
-                    continue
-                size = file_path.stat().st_size
-                size_bytes += size
-                if size == 0:
-                    finding("empty_file").add(**item)
-                    continue
-                head = _read_head(file_path)
-                if _magic_ok(fmt, head) is False:
-                    finding("wrong_type").add(**item)
-                    continue
-                if fmt in _ZIP_FORMATS and head[:2] == b"PK":
-                    state = _zip_state(file_path, fmt)
-                    if state:
-                        finding(state).add(**item)
-                        continue
-                if fmt in _PALM_FORMATS and _palm_drm(file_path):
-                    finding("drm").add(**item)
-                    continue
-            except OSError as exc:
-                finding("corrupt_file").add(**item, detail=str(exc)[:200])
-                continue
-            usable.add(fmt)
+        referenced.update(result.referenced)
+        size_bytes += result.bytes_on_disk
 
-        if usable & READABLE:
+        if result.status == "importable":
             importable += 1
-        elif usable & CONVERTIBLE:
+            # The plan leaves out what an earlier import already brought
+            # over (or brought over and the admin then deleted in Tome).
+            key = lib.book_key(book)
+            left = [] if key in removed else [f for f in result.readable if (key, f.fmt) not in recorded]
+            if left:
+                plan_books += 1
+                plan_files += len(left)
+                plan_bytes += sum(f.size for f in left)
+            else:
+                plan_before += 1
+        elif result.status == "needs_conversion":
             needs_conversion += 1
-            finding("needs_conversion").add(**ref, formats=sorted(usable))
-        elif usable:
-            skipped += 1
-            finding("unsupported_format").add(**ref, formats=sorted(usable))
         else:
             skipped += 1
 
@@ -556,6 +742,7 @@ def check_library(
             "needs_conversion": needs_conversion,
             "skipped": skipped,
         },
+        "plan": {"books": plan_books, "files": plan_files, "bytes": plan_bytes, "imported_before": plan_before},
         "findings": [f.as_dict() for f in ordered],
-        "custom_columns": custom_columns,
+        "custom_columns": lib.custom_columns,
     }

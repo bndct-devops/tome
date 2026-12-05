@@ -7,19 +7,28 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
-- **Check a Calibre library before moving to Tome.** Admin has a new
-  **Calibre import** tab: enter the folder of a Calibre library and Tome reads
-  it and reports what it finds. How many books it can take as they are, how
-  many exist only in a format it cannot read (AZW3, KEPUB and others), and
-  what is wrong: files the database lists that are not on disk, book files no
-  record points to, damaged or empty files, copy-protected files, books
-  without a title or author, two volumes with one series number, missing
-  covers, and data from Calibre plugins and custom columns that Tome does not
-  take over. Every finding says what to do about it, and the whole report can
-  be downloaded. The check only reads: it never changes anything in the
-  Calibre folder, works on a read-only mount, and imports nothing yet. The
-  import itself follows in a later release. `TOME_CALIBRE_DIR` (default
-  `/calibre`) is the folder the tab suggests.
+- **Import a Calibre library.** Admin has a new **Calibre import** tab with
+  two steps. The check reads a Calibre library and reports what it finds: how
+  many books Tome can take as they are, how many exist only in a format it
+  cannot read (AZW3, KEPUB and others), and what is wrong: files the database
+  lists that are not on disk, book files no record points to, damaged or empty
+  files, copy-protected files, books without a title or author, two volumes
+  with one series number, missing covers, and data from Calibre plugins and
+  custom columns that Tome does not take over. Every finding says what to do
+  about it, and the whole report can be downloaded. The import then copies
+  every book Tome can read into its own library with Calibre's metadata:
+  title, authors, series and number, tags, description, publisher, language,
+  year, ISBN and cover, with nothing fetched from the internet. All readable
+  formats of a book become one Tome book; files Tome has already are not
+  copied twice. Pick a library and a book type for the imported books, or send
+  them to the review queue. It runs in the background, can be stopped (what
+  was imported stays), and imports only what is new when run again later; a
+  book deleted in Tome after an import is not brought back. Books that need
+  conversion or have broken files are left out and listed. Custom columns are
+  not imported. Neither step changes anything in the Calibre folder, and both
+  work on a read-only mount. `TOME_CALIBRE_DIR` (default `/calibre`) is the
+  folder the tab suggests. See the new guide "Coming from Calibre" in the
+  docs.
 
 ### Fixed
 - **CrossInk 2.0.0 sends its reading stats to Tome again.** The released

@@ -12,7 +12,8 @@ import struct
 import uuid
 import zipfile
 from pathlib import Path
-from typing import Optional
+from functools import lru_cache
+from typing import Optional, Sequence
 
 SCHEMA = Path(__file__).parent / "fixtures" / "calibre_schema_26.sql"
 
@@ -42,6 +43,31 @@ def epub_bytes(title: str = "Book", *, drm: bool = False, fonts_only: bool = Fal
     return buf.getvalue()
 
 
+@lru_cache(maxsize=None)
+def jpeg_bytes(color: tuple[int, int, int] = (40, 90, 160)) -> bytes:
+    """A real (tiny) JPEG, so Tome's cover code can decode it."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 90), color).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def cbz_bytes(note: str = "", *, manga: bool = False) -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("001.jpg", jpeg_bytes())
+        if note:
+            zf.writestr("note.txt", note)
+        if manga:
+            zf.writestr("ComicInfo.xml", "<ComicInfo><Manga>Yes</Manga></ComicInfo>")
+    return buf.getvalue()
+
+
 def mobi_bytes(*, drm: bool = False) -> bytes:
     """A PalmDB file with one record: just enough header to be recognised."""
     header = bytearray(78)
@@ -62,6 +88,8 @@ class CalibreLib:
         con = connect(self.db_path)
         con.executescript(SCHEMA.read_text())
         con.execute(f"PRAGMA user_version = {user_version}")
+        self.library_uuid = str(uuid.uuid4())
+        con.execute("INSERT INTO library_id (uuid) VALUES (?)", (self.library_uuid,))
         con.commit()
         con.close()
 
@@ -91,6 +119,12 @@ class CalibreLib:
         cover: bool = True,
         write_files: bool = True,
         path: Optional[str] = None,
+        authors: Optional[Sequence[str]] = None,
+        tags: Sequence[str] = (),
+        comments: Optional[str] = None,
+        publisher: Optional[str] = None,
+        languages: Sequence[str] = (),
+        cover_bytes: Optional[bytes] = None,
     ) -> int:
         con = connect(self.db_path)
         cur = con.execute(
@@ -100,11 +134,28 @@ class CalibreLib:
         book_id = cur.lastrowid
         rel = path if path is not None else f"{author or 'Unknown'}/{title} ({book_id})"
         con.execute("UPDATE books SET path = ? WHERE id = ?", (rel, book_id))
-        if author is not None:
-            row = con.execute("SELECT id FROM authors WHERE name = ?", (author,)).fetchone()
+        for name in (authors if authors is not None else ([author] if author is not None else [])):
+            row = con.execute("SELECT id FROM authors WHERE name = ?", (name,)).fetchone()
             author_id = row[0] if row else con.execute(
-                "INSERT INTO authors (name, sort) VALUES (?, ?)", (author, author)).lastrowid
+                "INSERT INTO authors (name, sort) VALUES (?, ?)", (name, name)).lastrowid
             con.execute("INSERT INTO books_authors_link (book, author) VALUES (?, ?)", (book_id, author_id))
+        for tag in tags:
+            row = con.execute("SELECT id FROM tags WHERE name = ?", (tag,)).fetchone()
+            tag_id = row[0] if row else con.execute("INSERT INTO tags (name) VALUES (?)", (tag,)).lastrowid
+            con.execute("INSERT INTO books_tags_link (book, tag) VALUES (?, ?)", (book_id, tag_id))
+        if comments is not None:
+            con.execute("INSERT INTO comments (book, text) VALUES (?, ?)", (book_id, comments))
+        if publisher:
+            row = con.execute("SELECT id FROM publishers WHERE name = ?", (publisher,)).fetchone()
+            pub_id = row[0] if row else con.execute(
+                "INSERT INTO publishers (name, sort) VALUES (?, ?)", (publisher, publisher)).lastrowid
+            con.execute("INSERT INTO books_publishers_link (book, publisher) VALUES (?, ?)", (book_id, pub_id))
+        for order, code in enumerate(languages):
+            row = con.execute("SELECT id FROM languages WHERE lang_code = ?", (code,)).fetchone()
+            lang_id = row[0] if row else con.execute(
+                "INSERT INTO languages (lang_code) VALUES (?)", (code,)).lastrowid
+            con.execute("INSERT INTO books_languages_link (book, lang_code, item_order) VALUES (?, ?, ?)",
+                        (book_id, lang_id, order))
         if series:
             row = con.execute("SELECT id FROM series WHERE name = ?", (series,)).fetchone()
             series_id = row[0] if row else con.execute(
@@ -124,18 +175,22 @@ class CalibreLib:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "metadata.opf").write_text("<package/>")
             if cover:
-                (folder / "cover.jpg").write_bytes(b"\xff\xd8\xff\xe0" + b"\0" * 16)
+                (folder / "cover.jpg").write_bytes(cover_bytes if cover_bytes is not None else jpeg_bytes())
             for fmt in formats:
                 data = (content or {}).get(fmt)
                 if data is None:
+                    # Each book's files differ, so no two books share a hash.
+                    tag = f"{title} #{book_id}".encode()
                     if fmt in ("EPUB", "KEPUB"):
-                        data = epub_bytes(title)
+                        data = epub_bytes(f"{title} #{book_id}")
                     elif fmt in ("MOBI", "AZW3", "AZW"):
-                        data = mobi_bytes()
+                        data = mobi_bytes() + tag
                     elif fmt == "PDF":
-                        data = b"%PDF-1.4\n%%EOF"
+                        data = b"%PDF-1.4\n% " + tag + b"\n%%EOF"
+                    elif fmt == "CBZ":
+                        data = cbz_bytes(tag.decode())
                     else:
-                        data = b"some text"
+                        data = b"some text " + tag
                 (folder / f"{name}.{fmt.lower()}").write_bytes(data)
         return book_id
 
@@ -145,6 +200,12 @@ class CalibreLib:
         name = con.execute("SELECT name FROM data WHERE book = ? AND format = ?", (book_id, fmt)).fetchone()[0]
         con.close()
         return self.root / rel / f"{name}.{fmt.lower()}"
+
+    def uuid_of(self, book_id: int) -> str:
+        con = connect(self.db_path)
+        value = con.execute("SELECT uuid FROM books WHERE id = ?", (book_id,)).fetchone()[0]
+        con.close()
+        return value
 
     def fingerprint(self) -> dict[str, tuple[str, int, int]]:
         """Every file and folder under the library: content hash, mtime, mode."""
