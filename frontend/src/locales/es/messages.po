@@ -11821,6 +11821,10 @@ msgstr "La dirección del remitente. Obligatoria si no hay usuario; si lo hay, s
 msgid "The shape of your year"
 msgstr ""
 
+#: src/pages/LoginPage.tsx
+msgid "The sign-in service could not be reached. Try again in a moment."
+msgstr ""
+
 #: src/components/stats/SessionLog.tsx
 msgid "The triangle marks an implausibly long session. Scissors shorten a session, the bin deletes it."
 msgstr "El triángulo marca una sesión de duración inverosímil. Las tijeras acortan una sesión y la papelera la elimina."

@@ -106,7 +106,9 @@ function AppRoutes() {
   }
 
   // Block entire app until password is changed
-  if (user?.must_change_password) {
+  // Not with SSO as the only sign-in: that password is never used and the
+  // server would refuse the change, so the screen could not be left.
+  if (user?.must_change_password && !sso.only) {
     return <ForcePasswordChange />
   }
 

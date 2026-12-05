@@ -16,6 +16,7 @@ from backend.models.user import User, UserPermission
 from backend.services.oidc import NotAllowed, resolve_user_from_claims
 
 ISSUER = "https://idp.example.test"
+DEVICE = {"name": "Test phone", "platform": "ios", "app_version": "1.0"}
 
 
 @pytest.fixture()
@@ -115,11 +116,11 @@ def test_refusal_is_the_same_for_right_wrong_and_unknown(client, sso_only):
     assert len(answers) == 1
 
 
-def test_refused_logins_never_reach_the_throttle(client, sso_only):
-    """A refused attempt checks no password, so it never counts as a failed
-    one: 30 of them must not turn into 429."""
-    for _ in range(30):
-        assert _login(client, password="wrong").status_code == 403
+def test_refused_logins_are_throttled_like_wrong_passwords(client, db, sso_only):
+    """Repeats end in 429, so they cannot fill the audit log without limit."""
+    answers = [_login(client, password="wrong").status_code for _ in range(40)]
+    assert answers[0] == 403 and answers[-1] == 429
+    assert db.query(AuditLog).filter(AuditLog.action == "auth.login_failed").count() == answers.count(403)
 
 
 def test_existing_sessions_keep_working(client, sso_only):
@@ -131,6 +132,29 @@ def test_quick_connect_still_starts(client, sso_only):
     """Quick Connect involves no password: the apps sign in with it."""
     r = client.post("/api/auth/quick-connect/initiate")
     assert r.status_code == 200 and r.json()["code"]
+
+
+def test_quick_connect_pairs_an_app_end_to_end(client, sso_only):
+    """What the Tome app does when it cannot use a password: ask for a code,
+    somebody signed in approves it, the app's poll (it names its device)
+    returns a working sign-in."""
+    start = client.post("/api/auth/quick-connect/initiate").json()
+    assert client.post("/api/auth/quick-connect/authorize", json={"code": start["code"]}).status_code == 200
+    r = client.post(
+        "/api/auth/quick-connect/poll",
+        json={"code": start["code"], "poll_token": start["poll_token"], "device": DEVICE},
+        headers={"Authorization": ""},
+    )
+    assert r.status_code == 200 and r.json()["status"] == "authorized"
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+    assert me.status_code == 200 and me.json()["username"] == "testadmin"
+
+
+def test_an_app_login_with_a_device_is_refused_too(client, sso_only):
+    r = client.post("/api/auth/login", json={
+        "username": "testadmin", "password": "adminpass123", "device": DEVICE})
+    assert r.status_code == 403
+    assert "Quick Connect" in r.json()["detail"]
 
 
 # ── First-run setup ───────────────────────────────────────────────────────────
@@ -153,9 +177,15 @@ def test_no_setup_page_on_an_empty_server(client, db, sso_only):
     assert db.query(User).count() == 0
 
 
-def test_first_sso_sign_in_on_an_empty_server_is_the_admin(db, sso_only):
-    """No group, default role guest: still the admin, and stored as a local
-    account so role-sync cannot take the role away again."""
+@pytest.fixture()
+def no_admin_group(sso_only, monkeypatch):
+    monkeypatch.setattr(settings, "oidc_admin_group", None)
+    return settings
+
+
+def test_first_sso_sign_in_on_an_empty_server_is_the_admin(db, no_admin_group):
+    """No admin group is configured, so nobody could ever be admin: the first
+    person is, stored as a local account so role-sync cannot take it away."""
     u = resolve_user_from_claims(db, _claims(sub="first", groups=[]))
     assert u.role == "admin" and u.is_admin is True
     assert u.auth_source == "local" and u.oidc_sub == "first"
@@ -168,23 +198,136 @@ def test_first_sso_sign_in_on_an_empty_server_is_the_admin(db, sso_only):
     assert "first_admin" in row.details
 
 
-def test_first_admin_is_created_even_with_auto_create_off(db, sso_only, monkeypatch):
+def test_first_admin_is_created_even_with_auto_create_off(db, no_admin_group, monkeypatch):
     monkeypatch.setattr(settings, "oidc_auto_create", False)
     u = resolve_user_from_claims(db, _claims(sub="first"))
     assert u.role == "admin"
 
 
-def test_first_admin_still_needs_the_allowed_group(db, sso_only, monkeypatch):
+def test_first_admin_still_needs_the_allowed_group(db, no_admin_group, monkeypatch):
     monkeypatch.setattr(settings, "oidc_allowed_group", "tome-users")
     with pytest.raises(NotAllowed):
         resolve_user_from_claims(db, _claims(sub="outsider", groups=[]))
     assert db.query(User).count() == 0
 
 
-def test_second_sso_user_gets_the_mapped_role(db, sso_only):
+def test_second_sso_user_gets_the_mapped_role(db, no_admin_group):
     resolve_user_from_claims(db, _claims(sub="first", email="a@example.test"))
     second = resolve_user_from_claims(db, _claims(sub="second", email="b@example.test", groups=[]))
     assert second.role == "guest" and second.is_admin is False and second.auth_source == "oidc"
+
+
+# With an admin group the IdP decides, also on an empty server.
+
+def test_with_an_admin_group_an_outsider_cannot_take_an_empty_server(db, sso_only):
+    """A shared IdP: an ordinary person opens the new server before the
+    operator does. They must not become admin, nor get any account."""
+    with pytest.raises(NotAllowed):
+        resolve_user_from_claims(db, _claims(sub="early-bird", groups=["tome-members"]))
+    assert db.query(User).count() == 0
+    assert db.query(AuditLog).filter(AuditLog.action == "auth.oidc_denied").count() == 1
+
+
+def test_with_an_admin_group_its_member_is_the_first_admin(db, sso_only, monkeypatch):
+    """Created even with auto-create off, and as an ordinary oidc account: the
+    IdP stays in charge, so leaving the group takes the role away again."""
+    monkeypatch.setattr(settings, "oidc_auto_create", False)
+    u = resolve_user_from_claims(db, _claims(sub="boss", groups=["tome-admins"]))
+    assert u.role == "admin" and u.is_admin is True and u.auth_source == "oidc"
+    # ...after which everybody else gets in with the mapped role.
+    monkeypatch.setattr(settings, "oidc_auto_create", True)
+    other = resolve_user_from_claims(db, _claims(sub="reader", email="r@example.test", groups=["tome-members"]))
+    assert other.role == "member"
+    demoted = resolve_user_from_claims(db, _claims(sub="boss", groups=[]))
+    assert demoted.role == "guest" and demoted.is_admin is False
+
+
+def test_first_admin_through_the_callback(client, db, no_admin_group, monkeypatch):
+    """The whole HTTP path on an empty server: the callback hands out a
+    sign-in that /auth/me reports as admin."""
+    db.query(UserPermission).delete()
+    db.query(User).delete()
+    db.flush()
+
+    class _FakeClient:
+        async def authorize_access_token(self, request):
+            return {"userinfo": _claims(sub="first", email="first@example.test", groups=[])}
+
+    class _FakeOAuth:
+        tome_oidc = _FakeClient()
+
+    monkeypatch.setattr("backend.api.oidc.get_oauth", lambda: _FakeOAuth())
+    r = client.get("/api/auth/oidc/callback", follow_redirects=False, headers={"Authorization": ""})
+    assert r.status_code == 302 and "#token=" in r.headers["location"]
+    token = r.headers["location"].split("#token=", 1)[1]
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
+    assert me["role"] == "admin" and me["is_admin"] is True
+
+
+# ── The identity provider cannot be reached ───────────────────────────────────
+
+def test_unreachable_provider_lands_on_the_sign_in_page(client, oidc_cfg, monkeypatch):
+    class _DownClient:
+        async def authorize_redirect(self, request, redirect_uri):
+            raise ConnectionError("connection refused")
+
+    class _FakeOAuth:
+        tome_oidc = _DownClient()
+
+    monkeypatch.setattr("backend.api.oidc.get_oauth", lambda: _FakeOAuth())
+    monkeypatch.setattr(settings, "oidc_redirect_url", "https://tome.example.test/api/auth/oidc/callback")
+    r = client.get("/api/auth/oidc/login", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/login?sso_error=unreachable"
+
+
+# ── Changing the password ─────────────────────────────────────────────────────
+
+def test_password_change_works_without_the_flag(client, oidc_cfg):
+    r = client.put("/api/auth/me/password", json={"current_password": "adminpass123", "new_password": "another-pass-1"})
+    assert r.status_code == 204
+
+
+def test_password_change_is_refused_and_tells_nothing(client, db, admin_user, sso_only):
+    """Same answer for the right and a wrong current password, and the stored
+    password stays what it was."""
+    before = admin_user[0].hashed_password
+    right = client.put("/api/auth/me/password", json={"current_password": "adminpass123", "new_password": "another-pass-1"})
+    wrong = client.put("/api/auth/me/password", json={"current_password": "nope", "new_password": "another-pass-1"})
+    assert right.status_code == wrong.status_code == 403 and right.json() == wrong.json()
+    db.refresh(admin_user[0])
+    assert admin_user[0].hashed_password == before
+
+
+def test_a_pending_password_change_blocks_nothing(client, db, admin_user, sso_only):
+    """Someone signed in from before the switch whose account still waits for
+    its first password change: that change can never happen now, so it must
+    not lock them out of the API or their devices."""
+    admin_user[0].must_change_password = True
+    db.commit()
+    assert client.get("/api/books").status_code == 200
+
+
+def test_a_pending_password_change_still_blocks_without_the_flag(client, db, admin_user, oidc_cfg):
+    admin_user[0].must_change_password = True
+    db.commit()
+    assert client.get("/api/books").status_code == 403
+
+
+# ── The start-up warning ──────────────────────────────────────────────────────
+
+def test_lockout_warning_when_no_admin_is_linked(db, admin_user, sso_only):
+    from backend.services.oidc import sso_only_lockout_warning
+    assert "no admin account is linked" in sso_only_lockout_warning(db)
+    admin_user[0].oidc_sub = "linked"
+    db.commit()
+    assert sso_only_lockout_warning(db) is None
+
+
+def test_no_lockout_warning_on_an_empty_server_or_without_the_flag(db, oidc_cfg, monkeypatch):
+    from backend.services.oidc import sso_only_lockout_warning
+    assert sso_only_lockout_warning(db) is None          # flag off
+    monkeypatch.setattr(settings, "oidc_only", True)
+    assert sso_only_lockout_warning(db) is None          # nobody there yet
 
 
 def test_no_first_admin_rule_without_the_flag(db, oidc_cfg):

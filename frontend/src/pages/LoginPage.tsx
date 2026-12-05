@@ -27,6 +27,7 @@ const SSO_ERRORS: Record<string, MessageDescriptor> = {
   no_account: msg`No Tome account is linked to this identity, and self-signup is disabled.`,
   inactive: msg`Your Tome account is disabled.`,
   oidc_error: msg`SSO sign-in failed. Please try again.`,
+  unreachable: msg`The sign-in service could not be reached. Try again in a moment.`,
   callback: msg`SSO sign-in did not complete. Please try again.`,
 }
 

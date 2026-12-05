@@ -45,7 +45,6 @@ export function useSsoConfig(): SsoConfig | null {
 }
 
 // ── When the automatic redirect must hold back ───────────────────────────────
-// Both live in sessionStorage: one tab, gone when it closes.
 
 const SIGNED_OUT = 'tome_signed_out'
 const AUTO_AT = 'tome_sso_auto_at'
@@ -53,25 +52,30 @@ const AUTO_AT = 'tome_sso_auto_at'
  *  sign anyone in; sending them again would only spin. */
 const LOOP_WINDOW_MS = 30_000
 
-function read(key: string): string | null {
-  try { return sessionStorage.getItem(key) } catch { return null }
+type Store = 'local' | 'session'
+function read(store: Store, key: string): string | null {
+  try { return (store === 'local' ? localStorage : sessionStorage).getItem(key) } catch { return null }
 }
-function write(key: string, value: string | null): void {
+function write(store: Store, key: string, value: string | null): void {
   try {
-    if (value === null) sessionStorage.removeItem(key)
-    else sessionStorage.setItem(key, value)
+    const s = store === 'local' ? localStorage : sessionStorage
+    if (value === null) s.removeItem(key)
+    else s.setItem(key, value)
   } catch { /* private window: the redirect simply is not held back */ }
 }
 
-/** The person chose "Sign out": the sign-in page must not sign them back in. */
-export function markSignedOut(): void { write(SIGNED_OUT, '1') }
-export function wasSignedOut(): boolean { return read(SIGNED_OUT) === '1' }
+/** The person chose "Log out": the sign-in page must not sign them back in.
+ *  Kept in localStorage, next to the token it replaces, so it holds for every
+ *  tab of this browser and until somebody signs in here again. */
+export function markSignedOut(): void { write('local', SIGNED_OUT, '1') }
+export function wasSignedOut(): boolean { return read('local', SIGNED_OUT) === '1' }
 /** Call on every completed sign-in. */
-export function clearSignedOut(): void { write(SIGNED_OUT, null); write(AUTO_AT, null) }
+export function clearSignedOut(): void { write('local', SIGNED_OUT, null); write('session', AUTO_AT, null) }
 
-export function noteAutoRedirect(): void { write(AUTO_AT, String(Date.now())) }
+/** The loop guard is per tab: it is about one trip that just came back. */
+export function noteAutoRedirect(): void { write('session', AUTO_AT, String(Date.now())) }
 export function autoRedirectedJustNow(): boolean {
-  const at = Number(read(AUTO_AT))
+  const at = Number(read('session', AUTO_AT))
   return Number.isFinite(at) && at > 0 && Date.now() - at < LOOP_WINDOW_MS
 }
 

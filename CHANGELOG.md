@@ -12,15 +12,20 @@ All notable changes to Tome are documented here. Format loosely follows
   turns password sign-in off: the sign-in page shows only the SSO button and
   Quick Connect, and Tome refuses the account password in the web, the apps
   and OPDS (OPDS apps use a PIN, the Tome app uses Quick Connect). On a new
-  server there is no setup page and the first person to sign in through SSO
-  becomes the admin. `TOME_OIDC_AUTO_CONNECT=true` sends a signed-out visitor
-  straight to the identity provider; after a log out the page waits for a
-  click, and `/login?local=1` opens it without the redirect. Both are ignored
-  while SSO is not fully configured, so a wrong setting cannot lock a server.
-  Link existing accounts to SSO in Settings before turning passwords off
-  (#357).
+  server there is no setup page: the first account comes from SSO, and it is
+  the admin when it is in `TOME_OIDC_ADMIN_GROUP`, or the first person to
+  sign in when no admin group is set. `TOME_OIDC_AUTO_CONNECT=true` sends a
+  signed-out visitor straight to the identity provider; after a log out the
+  page waits for a click, and `/login?local=1` opens it without the redirect.
+  Both are ignored while SSO is not fully configured, so a wrong setting
+  cannot lock a server. Link existing accounts to SSO in Settings before
+  turning passwords off; Tome warns in its log at start when no admin account
+  is linked (#357).
 
 ### Fixed
+- **An identity provider that is down no longer shows a server error.**
+  "Sign in with SSO" now returns to the sign-in page with a message that the
+  sign-in service could not be reached.
 - **CrossInk 2.0.0 sends its reading stats to Tome again.** The released
   firmware moved its totals and per-book page counters to new addresses, so
   "Sync Book" showed "Server error (HTTP 404)" for the stats and no reading

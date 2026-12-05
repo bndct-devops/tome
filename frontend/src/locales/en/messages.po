@@ -13474,6 +13474,10 @@ msgstr "The sender address. Required when there is no user; otherwise the user i
 msgid "The shape of your year"
 msgstr "The shape of your year"
 
+#: src/pages/LoginPage.tsx
+msgid "The sign-in service could not be reached. Try again in a moment."
+msgstr "The sign-in service could not be reached. Try again in a moment."
+
 #: src/pages/SettingsPage.tsx
 #~ msgid "the sync password set above"
 #~ msgstr "the sync password set above"

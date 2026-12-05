@@ -95,17 +95,20 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     from backend.core import login_throttle
 
     ip = request.client.host if request.client else None
+    throttle_key = login_throttle.throttle.key(body.username, login_throttle.client_ip(request))
+    login_throttle.check(throttle_key)  # 429 before any password check
     if settings.oidc_only_active:
         # Before any lookup or password check: the answer is the same for a
-        # right and a wrong password, so it says nothing about either.
+        # right and a wrong password, so it says nothing about either. Counted
+        # like a wrong password, so repeats end in 429 and cannot fill the
+        # audit log.
+        login_throttle.throttle.failure(throttle_key)
         audit(db, "auth.login_failed", username=body.username, ip=ip,
               details={"reason": "password sign-in is off (SSO only)"})
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=PASSWORD_SIGN_IN_OFF,
         )
-    throttle_key = login_throttle.throttle.key(body.username, login_throttle.client_ip(request))
-    login_throttle.check(throttle_key)  # 429 before any password check
     user = (
         db.query(User)
         .filter((User.username == body.username) | (User.email == body.username))
@@ -258,6 +261,10 @@ def change_password(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if settings.oidc_only_active:
+        # No account password opens or changes anything in this mode; open, this
+        # would also tell a session holder whether a guessed password is right.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=PASSWORD_SIGN_IN_OFF)
     if not verify_password(body.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     if len(body.new_password) < 8:

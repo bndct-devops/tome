@@ -123,7 +123,12 @@ PASSWORD_CHANGE_DETAIL = "Change your temporary password before using this accou
 
 
 def refuse_if_password_change_pending(user) -> None:
-    """403 for an account that must still replace its temporary password."""
+    """403 for an account that must still replace its temporary password.
+
+    Not with SSO as the only sign-in: that password is never used and cannot
+    be changed, so waiting for it would lock the account out for good."""
+    if settings.oidc_only_active:
+        return
     if user is not None and getattr(user, "must_change_password", False):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=PASSWORD_CHANGE_DETAIL)
 
