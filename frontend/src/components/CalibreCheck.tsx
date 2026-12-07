@@ -94,6 +94,8 @@ function useFindingText(): (f: Finding) => { title: string; advice: string } {
       case 'needs_conversion': return { title: plural(n, { one: '# book needs conversion', other: '# books need conversion' }), advice: t`They exist only in a format Tome cannot read, such as AZW3 or KEPUB.` }
       case 'unsupported_format': return { title: plural(n, { one: '# book is in a format Tome cannot use', other: '# books are in a format Tome cannot use' }), advice: t`Tome can neither read nor convert these formats. They are skipped.` }
       case 'already_in_tome': return { title: plural(n, { one: '# book seems to be in Tome already', other: '# books seem to be in Tome already' }), advice: t`Same title and author, or the same ISBN. An import compares the files before it adds anything.` }
+      case 'reference_moved': return { title: plural(n, { one: '# file used in place has moved inside Calibre', other: '# files used in place have moved inside Calibre' }), advice: t`Usually after a title or author edit in Calibre. The next import finds them again.` }
+      case 'reference_gone': return { title: plural(n, { one: '# book used in place is no longer in Calibre', other: '# books used in place are no longer in Calibre' }), advice: t`The book is still listed in Tome, but its file is missing. Remove it in Admin > Library health, or put it back in Calibre.` }
       default: return { title: `${f.code} (${n})`, advice: f.summary }
     }
   }
@@ -150,11 +152,11 @@ export function CalibreCheck() {
     return () => window.clearInterval(id)
   }, [running, apply])
 
-  async function start() {
+  async function start(at: string = path) {
     setError(null)
     setBusy(true)
     try {
-      apply(await api.post<CheckState>('/admin/calibre/check', { path }))
+      apply(await api.post<CheckState>('/admin/calibre/check', { path: at }))
     } catch (e) {
       setError(e instanceof Error ? e.message : t`The check could not start`)
     } finally {
@@ -257,7 +259,7 @@ export function CalibreCheck() {
         </>)}
       </Unfold>
 
-      <CalibreImport report={forImport} checkRunning={running} hasReport={!!report} onActiveChange={setImporting} onCoversChange={setCovered} onDone={() => { if (path.trim()) void start() }} />
+      <CalibreImport report={forImport} checkRunning={running} hasReport={!!report} onActiveChange={setImporting} onCoversChange={setCovered} onDone={imported => { const again = imported ?? path; if (again.trim()) { setPath(again); void start(again) } }} />
 
       <Unfold open={!!report && !covered} gap={32} className="space-y-8">
         {last && (<>

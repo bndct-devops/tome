@@ -1,13 +1,14 @@
-"""Admin: check a Calibre library, then import it by copy.
+"""Admin: check a Calibre library, then import it by copy or by reference.
 
 ``POST /admin/calibre/check`` starts the read-only check of a folder on the
 server, ``GET /admin/calibre/check`` returns its progress and, once done, the
 report. ``POST /admin/calibre/import`` copies the importable books into Tome's
-library (backend/services/calibre_import.py); ``GET /admin/calibre/import``
-returns its progress and result. The Calibre folder is never written to.
+library, or with ``mode: "reference"`` uses them where they are
+(backend/services/calibre_import.py); ``GET /admin/calibre/import`` returns
+its progress and result. The Calibre folder is never written to.
 """
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -36,6 +37,7 @@ class ImportRequest(BaseModel):
     book_type_id: Optional[int] = None
     reviewed: bool = True
     confirm_untested_schema: bool = False
+    mode: Literal["copy", "reference"] = "copy"
 
 
 def _refuse(status: int, reason: str, detail: str) -> JSONResponse:
@@ -142,14 +144,15 @@ def start_import(
         raise HTTPException(status_code=422, detail="This book type does not exist.")
 
     try:
-        plan = calibre_import.preflight(path, db, confirm_untested_schema=body.confirm_untested_schema)
+        plan = calibre_import.preflight(path, db, mode=body.mode,
+                                        confirm_untested_schema=body.confirm_untested_schema)
     except calibre_import.ImportRefused as exc:
         return _refuse(409, exc.reason, exc.message)
     except CalibreLibraryError as exc:
         return _refuse(422, exc.reason, exc.message)
 
     options = calibre_import.ImportOptions(
-        library_id=body.library_id, book_type_id=body.book_type_id, reviewed=body.reviewed,
+        library_id=body.library_id, book_type_id=body.book_type_id, reviewed=body.reviewed, mode=body.mode,
     )
     user = {"id": current_user.id, "username": current_user.username}
     if calibre_import_job.start(path, options, user) is None:
@@ -157,7 +160,7 @@ def start_import(
     audit(
         db, "calibre.import_started",
         user_id=current_user.id, username=current_user.username,
-        details={"path": str(path), "options": options.as_dict(), "planned": plan,
+        details={"path": str(path), "mode": options.mode, "options": options.as_dict(), "planned": plan,
                  "confirm_untested_schema": body.confirm_untested_schema},
         ip=request.client.host if request.client else None,
     )

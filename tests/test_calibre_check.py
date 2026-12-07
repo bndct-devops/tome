@@ -417,6 +417,67 @@ def test_books_tome_already_has(lib: CalibreLib, db, make_book):
     assert {i["title"] for i in found["already_in_tome"]["items"]} == {"The same tale", "Different Title"}
 
 
+# ── Files Tome uses by reference ─────────────────────────────────────────────
+
+def _reference(lib: CalibreLib, db, admin, calibre_id: int, fmt: str = "EPUB", *, path=None):
+    """Record a referenced file the way an import by reference does."""
+    from backend.models.book import Book, BookFile
+    from backend.models.calibre_import import CalibreImport
+
+    book = Book(title="Tome Title", author="Tome Author", status="active", added_by=admin.id)
+    db.add(book)
+    db.flush()
+    held = path or lib.file_of(calibre_id, fmt)
+    bf = BookFile(book_id=book.id, file_path=str(held.resolve()), format=fmt.lower(),
+                  file_size=held.stat().st_size if held.exists() else 1, external=True)
+    db.add(bf)
+    db.flush()
+    db.add(CalibreImport(calibre_library_uuid=lib.library_uuid, calibre_book_id=calibre_id,
+                         calibre_book_uuid=lib.uuid_of(calibre_id), format=fmt, source_size=bf.file_size,
+                         outcome="referenced", book_id=book.id, book_file_id=bf.id))
+    db.commit()
+    return book
+
+
+def test_plan_without_tome_has_no_references(lib: CalibreLib):
+    lib.add("Plain")
+    plan = check_library(lib.root)["plan"]
+    assert plan["referenced"] == {"books": 0, "files": 0, "bytes": 0}
+    assert plan["moved"] == 0
+
+
+def test_referenced_moved_and_gone(lib: CalibreLib, db, admin_user, tmp_path):
+    admin, _ = admin_user
+    fine = lib.add("In Place")
+    moved = lib.add("Moved One")
+    gone = lib.add("Gone One")
+    _reference(lib, db, admin, fine)
+    # Tome holds an old path; Calibre has the file somewhere else now.
+    _reference(lib, db, admin, moved, path=tmp_path / "calibre" / "Ann Author" / "Old Name" / "old.epub")
+    _reference(lib, db, admin, gone)
+    lib.sql("DELETE FROM books WHERE id = ?", gone)
+    before = lib.fingerprint()
+
+    report = check_library(lib.root, db)
+
+    assert lib.fingerprint() == before
+    size = lib.file_of(fine).stat().st_size + lib.file_of(moved).stat().st_size
+    assert report["plan"]["referenced"] == {"books": 2, "files": 2, "bytes": size}
+    assert report["plan"]["moved"] == 1
+    assert report["plan"]["books"] == 0 and report["plan"]["imported_before"] == 2
+    found = codes(report)
+    assert found["reference_moved"]["severity"] == "warning"
+    assert [(i["book_id"], i["title"], i["format"]) for i in found["reference_moved"]["items"]] == [
+        (moved, "Moved One", "EPUB")]
+    assert found["reference_moved"]["items"][0]["path"] == str(lib.file_of(moved).relative_to(lib.root))
+    assert found["reference_gone"]["severity"] == "warning"
+    item = found["reference_gone"]["items"][0]
+    assert found["reference_gone"]["count"] == 1
+    assert (item["book_id"], item["title"], item["format"]) == (gone, "Tome Title", "EPUB")
+    assert item["path"] == "Ann Author/Gone One (3)/Gone One - Ann Author.epub"
+    assert {"code", "severity", "summary", "count", "items", "truncated"} <= set(found["reference_gone"])
+
+
 # ── Size and limits ──────────────────────────────────────────────────────────
 
 def test_item_list_is_capped_but_counts_are_not(lib: CalibreLib):

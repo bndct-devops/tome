@@ -2652,7 +2652,18 @@ export function AdminPage() {
           )}
           {tab === 'calibre' && (
             <PanelSection
-              description={<Trans>Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books and their metadata into its own library. The Calibre folder is only read, never changed.</Trans>}
+              description={<>
+                <Trans>Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books into its own library, or uses them where they are. The Calibre folder is only read, never changed.</Trans>
+                {' '}
+                <a
+                  href={docsLink(DOCS.calibre)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+                >
+                  <Trans>Learn more</Trans><ExternalLink className="h-3 w-3" />
+                </a>
+              </>}
             >
               <CalibreCheck />
             </PanelSection>

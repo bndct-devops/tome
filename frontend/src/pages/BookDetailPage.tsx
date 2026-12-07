@@ -1367,8 +1367,12 @@ function BookDetailView({ id, seed, next }: {
   const fileLines = book.files.length > 0 ? (
     <div className="mt-4 space-y-1 px-1">
       {book.files.map(f => (
-        <div key={f.id} className="flex items-center justify-between text-[13px] text-muted-foreground">
-          <span className="uppercase">{f.format}</span>
+        <div key={f.id} className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="uppercase">{f.format}</span>
+            {/* Imported from Calibre to use in place: Tome only reads this file. */}
+            {f.external && <span data-file-external className="truncate text-muted-foreground/80"><Trans>In Calibre folder</Trans></span>}
+          </span>
           {f.file_size ? <span className="tabular-nums">{formatBytes(f.file_size)}</span> : null}
         </div>
       ))}

@@ -403,6 +403,7 @@ async def lifespan(app: FastAPI):
         migrate_book_cover_color(conn)
         migrate_reading_history_index(conn)
         migrate_api_key_kind(conn)
+        migrate_book_file_external(conn)
         # Hardcover Want-to-Read pull resolves shelf entries by matched book id
         # every cycle — create_all only builds indexes for brand-new tables, and
         # this must run after the hardcover_book_id column-add above.
@@ -1065,6 +1066,19 @@ def migrate_api_key_kind(conn) -> None:
     cols = {r[1] for r in conn.execute(text("PRAGMA table_info(api_keys)")).fetchall()}
     if cols and "kind" not in cols:
         conn.execute(text("ALTER TABLE api_keys ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'plugin'"))
+        conn.commit()
+
+
+def migrate_book_file_external(conn) -> None:
+    """``book_files.external`` (a file used where it is, outside Tome's
+    library; see the model). Every file from before the column lives in Tome's
+    library, which is the default 0. An older Tome ignores the column and its
+    inserts get the default. Idempotent. Commits."""
+    from sqlalchemy import text
+
+    cols = {r[1] for r in conn.execute(text("PRAGMA table_info(book_files)")).fetchall()}
+    if cols and "external" not in cols:
+        conn.execute(text("ALTER TABLE book_files ADD COLUMN external BOOLEAN NOT NULL DEFAULT 0"))
         conn.commit()
 
 

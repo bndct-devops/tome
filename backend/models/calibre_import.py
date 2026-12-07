@@ -1,4 +1,4 @@
-"""What the Calibre import copied (backend/services/calibre_import.py).
+"""What the Calibre import took, by copy or by reference (backend/services/calibre_import.py).
 
 One row per (Calibre library, Calibre book, format) the import handled, so a
 second run skips what the first one did. ``book_id`` turns NULL when the Tome
@@ -29,6 +29,8 @@ class CalibreImport(Base):
     format: Mapped[str] = mapped_column(String(16), nullable=False)  # Calibre's spelling, e.g. "EPUB"
     source_size: Mapped[int] = mapped_column(Integer, nullable=False)
     # imported (copied) | adopted (an identical file was already in place) |
+    # referenced (used where it is in the Calibre folder: BookFile.external;
+    # a later copy run brings it in and sets "imported") |
     # already_in_tome (Tome had these bytes; recorded against that book)
     outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="imported")
     book_id: Mapped[Optional[int]] = mapped_column(

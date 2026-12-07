@@ -18,10 +18,15 @@ All notable changes to Tome are documented here. Format loosely follows
   about it, and the whole report can be downloaded. The import then copies
   every book Tome can read into its own library with Calibre's metadata:
   title, authors, series and number, tags, description, publisher, language,
-  year, ISBN and cover, with nothing fetched from the internet. All readable
-  formats of a book become one Tome book; files Tome has already are not
-  copied twice. Pick a library and a book type for the imported books, or send
-  them to the review queue. It runs in the background, can be stopped (what
+  year, ISBN and cover, with nothing fetched from the internet. Or choose
+  "Use in place": Tome copies nothing and reads the books from the Calibre
+  folder, which then has to stay mounted where it is; the book page marks such
+  a file "In Calibre folder", a book deleted in Tome stays in Calibre, files
+  Calibre moved after a title edit are found again by the next import, and a
+  later import with "Copy into Tome" brings them into Tome's library. All
+  readable formats of a book become one Tome book; files Tome has already are
+  not imported twice. Pick a library and a book type for the imported books,
+  or send them to the review queue. It runs in the background, can be stopped (what
   was imported stays), and imports only what is new when run again later; a
   book deleted in Tome after an import is not brought back. Books that need
   conversion or have broken files are left out and listed. Custom columns are

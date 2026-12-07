@@ -11,7 +11,7 @@ const TONE: Record<Severity, string> = { error: 'text-destructive', warning: 'te
 
 /**
  * One expandable row of the Calibre check report or import result: a title,
- * one line on what it means, and the listed books under it.
+ * one line on what it means, and the listed books under it (no list: a plain row).
  */
 export function ListRow({ severity, title, advice, lines, hidden }: {
   severity: Severity
@@ -23,6 +23,18 @@ export function ListRow({ severity, title, advice, lines, hidden }: {
 }) {
   const [open, setOpen] = useState(false)
   const Icon = ICON[severity]
+  // Nothing to list (a count without books): a plain row, nothing to open.
+  if (lines.length === 0 && hidden <= 0) {
+    return (
+      <li className="flex items-start gap-3 border-b border-border/70 py-3.5">
+        <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', TONE[severity])} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium text-foreground">{title}</span>
+          <span className="mt-0.5 block text-[14px] text-muted-foreground">{advice}</span>
+        </span>
+      </li>
+    )
+  }
   return (
     <li className="border-b border-border/70">
       <button

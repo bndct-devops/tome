@@ -1,9 +1,19 @@
-"""Import by copy from a Calibre library.
+"""Import from a Calibre library, by copy or by reference.
 
-Copies every book the check counts as importable (``calibre_check.inspect_book``)
-into Tome's library and takes Calibre's metadata with it. No internet fetch.
+Takes every book the check counts as importable (``calibre_check.inspect_book``)
+with Calibre's metadata. No internet fetch. Two modes:
 
-The Calibre folder is never written to: metadata.db is opened read-only by the
+- ``copy`` copies the files into Tome's library.
+- ``reference`` leaves them where they are: each file is hashed in place and
+  its ``BookFile`` points into the Calibre folder with ``external`` set, so
+  nothing in Tome ever moves, renames, rewrites or deletes it.
+
+Every run, in both modes, re-links referenced files that Calibre has moved
+(it renames a book's folder and files when its title or author changes), and
+a copy run brings referenced files into Tome's library (the Calibre file stays
+as it is).
+
+The Calibre folder is never written to, in either mode: metadata.db is opened read-only by the
 check's own code and the book files are only ever opened for reading. Each file
 is copied to a hidden temp sibling of its destination, hashed while it is
 copied, fsynced and then linked into place under a name that does not exist
@@ -34,7 +44,7 @@ from backend.core.config import settings
 from backend.services import calibre_check
 from backend.services.calibre_check import (
     ITEM_CAP, READABLE, SCHEMA_TESTED_MAX, SCHEMA_TESTED_MIN, BookInspection, CalibreLibrary,
-    FormatFile,
+    FormatFile, Reference, same_file_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,6 +55,10 @@ COPY_CHUNK = 1024 * 1024
 SPACE_MARGIN_MIN = 100 * 1024 * 1024
 SPACE_MARGIN_FRACTION = 0.02
 BOOK_IDS_CAP = 200
+
+MODE_COPY = "copy"
+MODE_REFERENCE = "reference"
+MODES = (MODE_COPY, MODE_REFERENCE)
 
 _TMP_PREFIX = ".tome-calibre-"
 _TMP_SUFFIX = ".part"
@@ -80,9 +94,15 @@ class ImportOptions:
     library_id: Optional[int] = None
     book_type_id: Optional[int] = None
     reviewed: bool = True
+    mode: str = MODE_COPY  # "copy" | "reference"
+
+    def __post_init__(self) -> None:
+        if self.mode not in MODES:
+            raise ValueError(f"unknown import mode: {self.mode!r}")
 
     def as_dict(self) -> dict[str, Any]:
-        return {"library_id": self.library_id, "book_type_id": self.book_type_id, "reviewed": self.reviewed}
+        return {"library_id": self.library_id, "book_type_id": self.book_type_id, "reviewed": self.reviewed,
+                "mode": self.mode}
 
 
 # ── Tome's side ──────────────────────────────────────────────────────────────
@@ -120,7 +140,8 @@ def _records(db: Session, library_key: str) -> dict[tuple[str, str], Any]:
 
 # ── Before it starts ─────────────────────────────────────────────────────────
 
-def preflight(path: Path, db: Session, *, confirm_untested_schema: bool = False) -> dict[str, int]:
+def preflight(path: Path, db: Session, *, mode: str = MODE_COPY,
+              confirm_untested_schema: bool = False) -> dict[str, Any]:
     """Refuse an import that must not start, else return the planned counts.
 
     Cheap on purpose (it runs inside the request): the database checks, a
@@ -128,9 +149,15 @@ def preflight(path: Path, db: Session, *, confirm_untested_schema: bool = False)
     ``bytes`` are that upper bound, used for the space check), and the full
     per-book inspection only until one book with work left is found, so a
     library whose only remaining books are damaged or copy-protected is
-    ``nothing_to_import``. Raises ``ImportRefused`` or
+    ``nothing_to_import``. ``referenced`` are the files Tome uses from this
+    library by reference (what a copy run brings in), ``moved`` those of them
+    Calibre has moved since (a run of either mode re-links them). A reference
+    run writes nothing to Tome's library folder, so ``read_only`` and
+    ``no_space`` do not apply to it. Raises ``ImportRefused`` or
     ``calibre_check.CalibreLibraryError``.
     """
+    if mode not in MODES:
+        raise ValueError(f"unknown import mode: {mode!r}")
     lib = calibre_check.open_library(path)
     if lib.journals or lib.immutable:
         raise ImportRefused("library_busy", "Calibre may be writing to this library right now. Close Calibre and try again.")
@@ -138,12 +165,14 @@ def preflight(path: Path, db: Session, *, confirm_untested_schema: bool = False)
         raise ImportRefused("integrity_failed", "SQLite reports damage in metadata.db. In Calibre: Library maintenance > Restore database.")
     if not (SCHEMA_TESTED_MIN <= lib.schema <= SCHEMA_TESTED_MAX) and not confirm_untested_schema:
         raise ImportRefused("schema_untested", f"This library's schema (version {lib.schema}) is outside the versions Tome was tested with. Confirm to import anyway.")
-    if not library_writable():
+    if mode == MODE_COPY and not library_writable():
         raise ImportRefused("read_only", "Tome cannot write to its library folder.")
 
     records = _records(db, lib.library_key)
     removed = _removed_books(records)
+    refs = calibre_check.referenced_files(db, lib.library_key)
     books = files = nbytes = 0
+    ref_books = ref_files = ref_bytes = moved = 0
     candidates: list[dict[str, Any]] = []
     for book in lib.books:
         rel = book.get("path") or ""
@@ -151,20 +180,34 @@ def preflight(path: Path, db: Session, *, confirm_untested_schema: bool = False)
         if not calibre_check._safe_rel(rel) or key in removed:
             continue
         found = False
+        used = 0
         for fmt, name in lib.formats.get(book["id"], []):
-            if fmt not in READABLE or (key, fmt) in records:
+            if fmt not in READABLE:
                 continue
             if not calibre_check._safe_rel(name) or "/" in name or "\\" in name:
                 continue
+            if (key, fmt) in records and (key, fmt) not in refs:
+                continue
+            current = lib.root / rel / f"{name}.{fmt.lower()}"
             try:
-                size = (lib.root / rel / f"{name}.{fmt.lower()}").stat().st_size
+                size = current.stat().st_size
             except OSError:
                 continue
             if size == 0:
                 continue
+            held = refs.get((key, fmt))
+            if held is not None:
+                used += 1
+                ref_files += 1
+                ref_bytes += size
+                if not same_file_path(current, held.file_path):
+                    moved += 1
+                continue
             found = True
             files += 1
             nbytes += size
+        if used:
+            ref_books += 1
         if found:
             books += 1
             candidates.append(book)
@@ -174,11 +217,15 @@ def preflight(path: Path, db: Session, *, confirm_untested_schema: bool = False)
         key = lib.book_key(book)
         return insp.status == "importable" and any((key, f.fmt) not in records for f in insp.readable)
 
-    if not any(has_work(book) for book in candidates):
+    # A copy run also has work when it can bring referenced files in; a run
+    # of either mode when it can re-link moved ones.
+    other_work = moved > 0 or (mode == MODE_COPY and ref_files > 0)
+    if not other_work and not any(has_work(book) for book in candidates):
         raise ImportRefused("nothing_to_import", "There is nothing in this library that Tome has not imported already.")
-    if space_needed(nbytes) > free_bytes():
+    if mode == MODE_COPY and space_needed(nbytes + ref_bytes) > free_bytes():
         raise ImportRefused("no_space", "There is not enough free space in Tome's library folder for these books.")
-    return {"books": books, "files": files, "bytes": nbytes}
+    return {"books": books, "files": files, "bytes": nbytes,
+            "referenced": {"books": ref_books, "files": ref_files, "bytes": ref_bytes}, "moved": moved}
 
 
 def _removed_books(records: dict[tuple[str, str], Any]) -> set[str]:
@@ -265,10 +312,18 @@ def calibre_metadata(lib: CalibreLibrary, book: dict[str, Any]) -> dict[str, Any
 @dataclass
 class Placed:
     src: FormatFile
-    path: Path          # the file in Tome's library
+    path: Path          # the file in Tome's library (the Calibre file when external)
     sha256: str
     size: int
     adopted: bool       # the file was there already (left by an earlier crash)
+    external: bool = False  # used where it is, in the Calibre folder
+
+
+@dataclass
+class _Relink:
+    src: FormatFile     # where Calibre has the file now
+    held: Reference     # what Tome holds
+    sha256: Optional[str]  # new hash, only when the size changed
 
 
 @dataclass
@@ -411,6 +466,24 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def hash_in_place(src: Path) -> tuple[str, int]:
+    """sha256 and size of a file read where it is, for an import by
+    reference. Opened read-only and read once; fails when the file changed
+    while it was read."""
+    digest = hashlib.sha256()
+    read = 0
+    before = os.stat(src)
+    with open(src, "rb") as fh:
+        while chunk := fh.read(COPY_CHUNK):
+            digest.update(chunk)
+            read += len(chunk)
+    after = os.stat(src)
+    if (read != before.st_size or after.st_size != before.st_size
+            or after.st_mtime_ns != before.st_mtime_ns):
+        raise CopyError("The file changed while it was read.")
+    return digest.hexdigest(), read
+
+
 def _known_path(db: Session, path: Path) -> bool:
     from backend.models.book import BookFile
 
@@ -461,11 +534,14 @@ def _cbz_is_manga(path: Path) -> bool:
 # ── The run ──────────────────────────────────────────────────────────────────
 
 class _Report:
-    def __init__(self) -> None:
+    def __init__(self, mode: str = MODE_COPY) -> None:
+        self.mode = mode
         self.books = 0
         self.files = 0
         self.bytes = 0
         self.added_formats = 0
+        self.relinked = 0
+        self.copied_in = {"books": 0, "files": 0, "bytes": 0}
         self.skipped: dict[str, dict[str, Any]] = {}
         self.failed: dict[str, Any] = {"count": 0, "items": []}
         self.book_ids: list[int] = []
@@ -494,8 +570,11 @@ class _Report:
             if entry:
                 skipped.append({**entry, "truncated": entry["count"] > len(entry["items"])})
         return {
+            "mode": self.mode,
             "imported": {"books": self.books, "files": self.files, "bytes": self.bytes},
             "added_formats": self.added_formats,
+            "relinked": self.relinked,
+            "copied_in": dict(self.copied_in),
             "skipped": skipped,
             "failed": {**self.failed, "truncated": self.failed["count"] > len(self.failed["items"])},
             "book_ids": list(self.book_ids),
@@ -511,8 +590,12 @@ class _Run:
         self.user_id = user_id
         self.on_progress = on_progress
         self.should_stop = should_stop or (lambda: False)
-        self.report = _Report()
+        self.report = _Report(options.mode)
+        self.reference = options.mode == MODE_REFERENCE
         self.records = _records(db, lib.library_key)
+        # Files used by reference, by (book uuid, format): re-linked when
+        # Calibre moved them, brought in by a copy run.
+        self.refs: dict[tuple[str, str], Reference] = calibre_check.referenced_files(db, lib.library_key)
         self.by_book: dict[str, list[Any]] = {}
         for (book_key, _fmt), row in self.records.items():
             self.by_book.setdefault(book_key, []).append(row)
@@ -614,6 +697,17 @@ class _Run:
         if mine and all(r.book_id is None for r in mine):
             self.report.skip("removed_in_tome", ref, formats=[f.fmt for f in files])
             return
+
+        # Files Tome uses where they are: re-link the ones Calibre moved (its
+        # own small transaction, so a failure later in this book keeps it),
+        # and in a copy run bring them into Tome's library.
+        used = [(f, self.refs[(key, f.fmt)]) for f in files if (key, f.fmt) in self.refs]
+        if used:
+            self._relink(used)
+            used = [(f, self.refs[(key, f.fmt)]) for f, _ in used if (key, f.fmt) in self.refs]
+        bring = used if not self.reference else []
+        bring_fmts = {f.fmt for f, _ in bring}
+
         target: Optional[Book] = None
         for r in mine:
             if r.book_id is not None:
@@ -621,16 +715,19 @@ class _Run:
                 if target is not None:
                     break
 
-        before = [f.fmt for f in files if (key, f.fmt) in self.records]
+        before = [f.fmt for f in files if (key, f.fmt) in self.records and f.fmt not in bring_fmts]
         if before:
             self.report.skip("imported_before", ref, formats=before)
         todo = [f for f in files if (key, f.fmt) not in self.records]
-        if not todo:
+        if not todo and not bring:
             return
 
         meta = calibre_metadata(self.lib, book)
-        book_type = target.book_type if target is not None else self._book_type(todo[0])
-        libraries = self._libraries_for(book_type) if target is None else []
+        book_type = None
+        libraries: list[Any] = []
+        if todo:
+            book_type = target.book_type if target is not None else self._book_type(todo[0])
+            libraries = self._libraries_for(book_type) if target is None else []
 
         from backend.services.book_types import type_layout
         from backend.services.organizer import get_library_path
@@ -638,40 +735,47 @@ class _Run:
         layout = type_layout(book_type)
         path_meta = {k: meta[k] for k in ("title", "author", "series", "series_index", "year")}
         if not path_meta["title"]:
-            path_meta["title"] = todo[0].name
+            path_meta["title"] = todo[0].name if todo else book.get("title") or ""
 
         created = _Created()
         placed: list[Placed] = []
         dups: list[tuple[FormatFile, Any]] = []
+        brought: list[tuple[Reference, Placed]] = []
         try:
             for f in todo:
-                rel = get_library_path(path_meta, f"{f.name}.{f.fmt.lower()}", layout)
-                dest = Path(settings.library_dir) / rel
-                _make_dirs(dest.parent, created)
-                _sweep_stale_temps(dest.parent)
-                tmp, sha, size = copy_hashed(f.path, dest.parent)
-                try:
+                if self.reference:
+                    # Nothing is written anywhere: the file is hashed where it is.
+                    sha, size = hash_in_place(f.path)
                     if size != f.size:
                         raise CopyError("The file changed after the check.")
                     existing = _file_with_hash(db, sha)
                     if existing is not None:
-                        tmp.unlink()
                         dups.append((f, existing))
                         continue
-                    if _adoptable(db, dest, size, sha):
-                        tmp.unlink()
-                        placed.append(Placed(f, dest, sha, size, adopted=True))
-                        continue
-                    final = place_new(tmp, dest)
-                except BaseException:
-                    tmp.unlink(missing_ok=True)
-                    raise
-                created.files.append(final)
-                placed.append(Placed(f, final, sha, size, adopted=False))
+                    placed.append(Placed(f, f.path.resolve(), sha, size, adopted=False, external=True))
+                    continue
+                rel = get_library_path(path_meta, f"{f.name}.{f.fmt.lower()}", layout)
+                dest = Path(settings.library_dir) / rel
+                final, sha, size, adopted = self._copy_into_library(f, dest, created)
+                if final is None:
+                    dups.append((f, _file_with_hash(db, sha)))
+                    continue
+                placed.append(Placed(f, final, sha, size, adopted=adopted))
+
+            for f, held in bring:
+                owner = db.get(Book, held.book_id)
+                if owner is None:
+                    continue
+                owner_meta = {"title": owner.title, "author": owner.author, "series": owner.series,
+                              "series_index": owner.series_index, "year": owner.year}
+                rel = get_library_path(owner_meta, f"{f.name}.{f.fmt.lower()}", type_layout(owner.book_type))
+                dest = Path(settings.library_dir) / rel
+                final, sha, size, adopted = self._copy_into_library(f, dest, created, dedupe=False)
+                brought.append((held, Placed(f, final, sha, size, adopted=adopted)))
 
             if target is None and dups:
                 target = db.get(Book, dups[0][1].book_id)
-            self._write(book, insp, meta, key, target, book_type, libraries, placed, dups, created)
+            self._write(book, insp, meta, key, target, book_type, libraries, placed, dups, created, brought)
         except BaseException:
             created.undo(keep=lambda p: _registered(db, p))
             raise
@@ -680,15 +784,97 @@ class _Run:
         for f, existing in dups:
             self.report.skip("already_in_tome", {**ref, "tome_book_id": existing.book_id}, formats=[f.fmt])
 
+    def _copy_into_library(self, f: FormatFile, dest: Path, created: _Created, *,
+                           dedupe: bool = True) -> tuple[Optional[Path], str, int, bool]:
+        """Copy one Calibre file to ``dest`` in Tome's library (never over an
+        existing file). Returns (final path, sha256, size, adopted); the path
+        is None when ``dedupe`` and Tome already has these bytes (nothing is
+        left on disk then)."""
+        db = self.db
+        _make_dirs(dest.parent, created)
+        _sweep_stale_temps(dest.parent)
+        tmp, sha, size = copy_hashed(f.path, dest.parent)
+        try:
+            if size != f.size:
+                raise CopyError("The file changed after the check.")
+            if dedupe and _file_with_hash(db, sha) is not None:
+                tmp.unlink()
+                return None, sha, size, False
+            if _adoptable(db, dest, size, sha):
+                tmp.unlink()
+                return dest, sha, size, True
+            final = place_new(tmp, dest)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        created.files.append(final)
+        return final, sha, size, False
+
+    def _relink(self, used: list[tuple[FormatFile, Reference]]) -> None:
+        """Point referenced files Calibre has moved at their new place. The
+        file is re-hashed only when its size changed. One transaction."""
+        from backend.models.book import BookFile
+        from backend.models.calibre_import import CalibreImport
+        from backend.services.ko_hash import ko_partial_md5, record_ko_hash
+
+        changes: list[_Relink] = []
+        for f, held in used:
+            if same_file_path(f.path, held.file_path):
+                continue
+            sha = None
+            if held.file_size != f.size:
+                sha, size = hash_in_place(f.path)
+                if size != f.size:
+                    raise CopyError("The file changed after the check.")
+            changes.append(_Relink(f, held, sha))
+        if not changes:
+            return
+
+        db = self.db
+        savepoint = db.begin_nested()
+        try:
+            for c in changes:
+                bf = db.get(BookFile, c.held.file_id)
+                bf.file_path = str(c.src.path.resolve())
+                bf.file_size = c.src.size
+                if c.sha256 is not None:
+                    bf.content_hash = c.sha256
+                    record_ko_hash(db, bf.book_id, ko_partial_md5(c.src.path), "raw")
+                row = db.get(CalibreImport, c.held.import_id)
+                if row is not None:
+                    row.source_size = c.src.size
+            db.flush()
+            savepoint.commit()
+        except BaseException:
+            try:
+                savepoint.rollback()
+            except Exception:
+                db.rollback()
+            raise
+        try:
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+
+        for c in changes:
+            key = (c.held.calibre_book_uuid, c.held.fmt)
+            c.held.file_path = str(c.src.path.resolve())
+            c.held.file_size = c.src.size
+            self.refs[key] = c.held
+        self.report.relinked += len(changes)
+
     def _write(self, book: dict[str, Any], insp: BookInspection, meta: dict[str, Any], key: str,
                target: Any, book_type: Any, libraries: list[Any], placed: list[Placed],
-               dups: list[tuple[FormatFile, Any]], created: _Created) -> None:
+               dups: list[tuple[FormatFile, Any]], created: _Created,
+               brought: Optional[list[tuple[Reference, Placed]]] = None) -> None:
         """All database work of one book, in one transaction."""
         from backend.models.book import Book, BookFile, BookTag
         from backend.models.calibre_import import CalibreImport
         from backend.services.ko_hash import ko_partial_md5, record_ko_hash
 
         db = self.db
+        brought = brought or []
         savepoint = db.begin_nested()
         new_book: Optional[Book] = None
         try:
@@ -707,17 +893,31 @@ class _Run:
                     format=p.src.fmt.lower(),
                     file_size=p.size,
                     content_hash=p.sha256,
+                    external=p.external,
                 )
                 db.add(bf)
                 file_rows.append((p, bf))
                 record_ko_hash(db, owner.id, ko_partial_md5(p.path), "raw")
+            # Referenced files brought into Tome's library: the same rows, now
+            # pointing at the copy. The Calibre file is left as it is.
+            for held, p in brought:
+                bf = db.get(BookFile, held.file_id)
+                bf.file_path = str(p.path.resolve())
+                bf.external = False
+                bf.file_size = p.size
+                if bf.content_hash != p.sha256:
+                    bf.content_hash = p.sha256
+                    record_ko_hash(db, bf.book_id, ko_partial_md5(p.path), "raw")
+                row = db.get(CalibreImport, held.import_id)
+                row.outcome = "imported"
+                row.source_size = p.size
             db.flush()
             for p, bf in file_rows:
+                outcome = "referenced" if p.external else ("adopted" if p.adopted else "imported")
                 new_rows.append(CalibreImport(
                     calibre_library_uuid=self.lib.library_key, calibre_book_id=book["id"],
                     calibre_book_uuid=key, format=p.src.fmt, source_size=p.size,
-                    outcome="adopted" if p.adopted else "imported",
-                    book_id=owner.id, book_file_id=bf.id,
+                    outcome=outcome, book_id=owner.id, book_file_id=bf.id,
                 ))
             for f, existing in dups:
                 new_rows.append(CalibreImport(
@@ -759,6 +959,20 @@ class _Run:
         for row in new_rows:
             self.records[(row.calibre_book_uuid, row.format)] = row
             self.by_book.setdefault(row.calibre_book_uuid, []).append(row)
+        for p, bf in file_rows:
+            if p.external:
+                self.refs[(key, p.src.fmt)] = Reference(
+                    calibre_book_id=book["id"], calibre_book_uuid=key, fmt=p.src.fmt,
+                    import_id=next(r.id for r in new_rows if r.book_file_id == bf.id),
+                    book_id=owner.id, file_id=bf.id, file_path=bf.file_path, file_size=bf.file_size,
+                    title=owner.title, author=owner.author,
+                )
+        if brought:
+            for held, _p in brought:
+                self.refs.pop((held.calibre_book_uuid, held.fmt), None)
+            self.report.copied_in["books"] += len({held.book_id for held, _p in brought})
+            self.report.copied_in["files"] += len(brought)
+            self.report.copied_in["bytes"] += sum(p.size for _h, p in brought)
         nbytes = sum(p.size for p in placed)
         self.report.files += len(placed)
         self.report.bytes += nbytes

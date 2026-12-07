@@ -7,13 +7,13 @@ import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { PRESS } from '@/components/motion/press'
 import { Swap, Unfold } from '@/components/motion'
-import { Pill, Select, Stat } from '@/components/page'
+import { Pill, PillGroup, Select, Stat } from '@/components/page'
 import { ListRow } from '@/components/CalibreList'
 import { useBookTypes } from '@/lib/bookTypes'
 import type { Library } from '@/lib/books'
 import {
   downloadJson, formatBytes,
-  type ImportBook, type ImportPlan, type ImportSkipped, type ImportState,
+  type ImportBook, type ImportMode, type ImportPlan, type ImportSkipped, type ImportState,
 } from '@/lib/calibre'
 
 const POLL_MS = 1000
@@ -58,8 +58,8 @@ function useSkippedText(): (g: ImportSkipped) => { title: string; advice: string
   return g => {
     const n = g.count
     switch (g.code) {
-      case 'already_in_tome': return { title: plural(n, { one: '# book is in Tome already', other: '# books are in Tome already' }), advice: t`Tome has the same files, so nothing was copied for these.` }
-      case 'imported_before': return { title: plural(n, { one: '# book was imported before', other: '# books were imported before' }), advice: t`An earlier import brought these in. They are not copied twice.` }
+      case 'already_in_tome': return { title: plural(n, { one: '# book is in Tome already', other: '# books are in Tome already' }), advice: t`Tome has the same files, so nothing was imported for these.` }
+      case 'imported_before': return { title: plural(n, { one: '# book was imported before', other: '# books were imported before' }), advice: t`An earlier import brought these in. They are not imported twice.` }
       case 'removed_in_tome': return { title: plural(n, { one: '# book was deleted in Tome', other: '# books were deleted in Tome' }), advice: t`They came from an earlier import and were deleted in Tome since, so they are not brought back. Upload one by hand if you want it again.` }
       case 'needs_conversion': return { title: plural(n, { one: '# book needs conversion', other: '# books need conversion' }), advice: t`They exist only in a format Tome cannot read, such as AZW3 or KEPUB.` }
       case 'not_importable': return { title: plural(n, { one: '# book cannot be imported', other: '# books cannot be imported' }), advice: t`Missing, empty, damaged or copy-protected files. Open this row to see what is wrong with each.` }
@@ -122,7 +122,7 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
   /** The check on screen is finished (no plan is offered while one runs). */
   hasReport: boolean
   /** The result was put away: the page checks the library again, so its numbers are current. */
-  onDone: () => void
+  onDone: (path: string | null) => void
   /** True while the import's progress or result stands in for the check report. */
   onCoversChange: (covers: boolean) => void
 }) {
@@ -135,6 +135,7 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
   const [libraryId, setLibraryId] = useState<number | null>(null)
   const [bookTypeId, setBookTypeId] = useState<number | null>(null)
   const [reviewed, setReviewed] = useState(true)
+  const [mode, setMode] = useState<ImportMode>('copy')
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -179,7 +180,7 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
     return e.message || t`The import could not start`
   }
 
-  async function start(confirmSchema: boolean) {
+  async function start(confirmSchema: boolean, as: ImportMode = mode) {
     if (!report) return
     setError(null)
     setBusy(true)
@@ -189,6 +190,7 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
         library_id: libraryId,
         book_type_id: bookTypeId,
         reviewed,
+        mode: as,
         confirm_untested_schema: confirmSchema,
       })
       setConfirming(false)
@@ -211,9 +213,10 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
     try {
       await api.delete('/admin/calibre/import')
     } catch { /* load() below shows what the server has */ }
+    const path = job?.path ?? null
     setError(null)
     void load()
-    onDone()
+    onDone(path)
   }
 
   function showImported() {
@@ -269,6 +272,9 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
       // earlier import brought over, and single formats of imported books.
       const BEHIND = new Set(['needs_conversion', 'not_importable', 'removed_in_tome'])
       const skippedTotal = (r?.skipped.reduce((s, g) => s + (BEHIND.has(g.code) ? g.count : 0), 0) ?? 0) + (r?.failed.count ?? 0)
+      const inPlace = (r?.mode ?? job.options?.mode) === 'reference'
+      const relinked = r?.relinked ?? 0
+      const copiedIn = r?.copied_in
       return (
         <section className="space-y-6">
           <h3 className="border-b border-border/70 pb-3 text-[17px] font-semibold">
@@ -285,13 +291,18 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
           {r && (
             <>
               <div className="grid grid-cols-3 gap-4 sm:gap-6">
-                <Stat label={<Trans>Books imported</Trans>} value={r.imported.books} tone="success" size={30} />
-                <Stat label={<Trans>Files copied</Trans>} value={r.imported.files} size={30} />
+                {/* A run that only brought books used in place into Tome's library shows those. */}
+                {r.imported.books === 0 && (r.copied_in?.books ?? 0) > 0
+                  ? <Stat label={<Trans>Books copied into Tome</Trans>} value={r.copied_in?.books ?? 0} tone="success" size={30} />
+                  : r.imported.books === 0 && (r.relinked ?? 0) > 0
+                    ? <Stat label={<Trans>Files found again</Trans>} value={r.relinked ?? 0} tone="success" size={30} />
+                    : <Stat label={<Trans>Books imported</Trans>} value={r.imported.books} tone="success" size={30} />}
+                <Stat label={inPlace ? <Trans>Files used in place</Trans> : <Trans>Files copied</Trans>} value={r.imported.files + (inPlace ? 0 : r.copied_in?.files ?? 0)} size={30} />
                 <Stat label={<Trans>Not imported</Trans>} value={skippedTotal} tone={skippedTotal > 0 ? 'warning' : 'foreground'} size={30} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px] text-muted-foreground">
                 <p className="min-w-0">
-                  {formatBytes(r.imported.bytes)}
+                  {r.imported.bytes + (r.copied_in?.bytes ?? 0) > 0 && formatBytes(r.imported.bytes + (inPlace ? 0 : r.copied_in?.bytes ?? 0))}
                   {r.added_formats > 0 && (
                     <>{' · '}{plural(r.added_formats, { one: '# format added to a book already in Tome', other: '# formats added to books already in Tome' })}</>
                   )}
@@ -300,7 +311,7 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
                   <Download className="h-3.5 w-3.5" /><Trans>Download report</Trans>
                 </Pill>
               </div>
-              {(r.skipped.some(g => g.count > 0) || r.failed.count > 0) && (
+              {(r.skipped.some(g => g.count > 0) || r.failed.count > 0 || relinked > 0 || (copiedIn?.files ?? 0) > 0) && (
                 <div>
                   <h4 className="border-b border-border/70 pb-3 text-[15px] font-semibold"><Trans>Details</Trans></h4>
                   <ul>
@@ -308,9 +319,27 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
                       <ListRow
                         severity="error"
                         title={plural(r.failed.count, { one: '# book failed', other: '# books failed' })}
-                        advice={t`Something went wrong while copying these. The error is under each book; run the import again to retry them.`}
+                        advice={t`Something went wrong while importing these. The error is under each book; run the import again to retry them.`}
                         lines={r.failed.items.map(bookLine)}
                         hidden={r.failed.count - r.failed.items.length}
+                      />
+                    )}
+                    {copiedIn && copiedIn.files > 0 && (
+                      <ListRow
+                        severity="info"
+                        title={plural(copiedIn.books, { one: "# book brought into Tome's library", other: "# books brought into Tome's library" })}
+                        advice={(() => { const size = formatBytes(copiedIn.bytes); return t`Tome used these from the Calibre folder before. Now it has its own copy (${size}), so they no longer need Calibre.` })()}
+                        lines={[]}
+                        hidden={0}
+                      />
+                    )}
+                    {relinked > 0 && (
+                      <ListRow
+                        severity="info"
+                        title={plural(relinked, { one: '# moved file found again', other: '# moved files found again' })}
+                        advice={t`They moved inside the Calibre folder since an earlier import, for example after a title edit in Calibre. Tome uses them from their new place.`}
+                        lines={[]}
+                        hidden={0}
                       />
                     )}
                     {r.skipped.filter(g => g.count > 0).map(g => <SkippedRow key={g.code} group={g} />)}
@@ -346,7 +375,11 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
     const plan = report.plan
     if (!plan) return null
     const before = plan.imported_before ?? 0
-    if (plan.books <= 0) {
+    const moved = plan.moved ?? 0
+    const ref = plan.referenced ?? { books: 0, files: 0, bytes: 0 }
+    // What each choice would do; the backend refuses an import that would do nothing.
+    const copyDoes = plan.books > 0 || moved > 0 || ref.files > 0
+    if (!copyDoes) {
       if (before <= 0) return null
       return (
         <p className="text-[14px] text-muted-foreground">
@@ -354,26 +387,109 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
         </p>
       )
     }
+    const inPlace = mode === 'reference'
 
-    const tooBig = plan.bytes > job.free_bytes
-    const blocked = !job.library_writable
-      ? t`Tome's library folder is read-only, so nothing can be copied into it. Mount it writable; the Calibre folder can stay read-only.`
-      : tooBig
-        ? (() => { const need = formatBytes(plan.bytes); const free = formatBytes(job.free_bytes); return t`Not enough free space: the books need ${need} and ${free} is free.` })()
+    // Use in place copies nothing: no space is needed and a read-only library folder is fine.
+    const needBytes = plan.bytes + ref.bytes
+    const blocked = inPlace ? null : !job.library_writable
+      ? t`Tome's library folder is read-only, so nothing can be copied into it. Mount it writable, or choose Use in place.`
+      : needBytes > job.free_bytes
+        ? (() => { const need = formatBytes(needBytes); const free = formatBytes(job.free_bytes); return t`Not enough free space: the books need ${need} and ${free} is free.` })()
         : null
-    const filesLine = plural(plan.files, { one: '# file', other: '# files' })
-    const sizeLine = formatBytes(plan.bytes)
+    // Nothing new: no options to choose, only upkeep of the books used in place.
+    // (An untested Calibre version was confirmed when these books were imported.)
+    if (plan.books <= 0) {
+      const copyBlocked = !job.library_writable
+        ? t`Tome's library folder is read-only, so nothing can be copied into it.`
+        : ref.bytes > job.free_bytes
+          ? (() => { const need = formatBytes(ref.bytes); const free = formatBytes(job.free_bytes); return t`Not enough free space: the books need ${need} and ${free} is free.` })()
+          : null
+      const refSize = formatBytes(ref.bytes)
+      return (
+        <section className="space-y-4 border-t border-border/70 pt-6">
+          <p className="text-[14px] text-muted-foreground">
+            <Trans>Everything in this library that can be imported is in Tome already.</Trans>
+          </p>
+          {moved > 0 && (
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 flex-1 text-[14px] text-foreground">
+                {plural(moved, { one: '# file moved since it was imported, so Tome cannot open it.', other: '# files moved since they were imported, so Tome cannot open them.' })}
+              </p>
+              <Pill variant="primary" disabled={busy} onClick={() => void start(true, 'reference')}>
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {plural(moved, { one: 'Find it again', other: 'Find them again' })}
+              </Pill>
+            </div>
+          )}
+          {ref.books > 0 && (
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 flex-1 text-[14px] text-muted-foreground">
+                {plural(ref.books, { one: 'Tome uses # book from the Calibre folder.', other: 'Tome uses # books from the Calibre folder.' })}
+                {' '}<Trans>A copy in Tome's own library needs {refSize}, and Calibre is then no longer needed for them.</Trans>
+              </p>
+              <Pill variant="secondary" disabled={busy || !!copyBlocked} onClick={() => void start(true, 'copy')}>
+                {plural(ref.books, { one: 'Copy it into Tome', other: 'Copy them into Tome' })}
+              </Pill>
+            </div>
+          )}
+          {ref.books > 0 && copyBlocked ? (
+            <p className="flex items-start gap-2 text-[14px] text-destructive">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{copyBlocked}</span>
+            </p>
+          ) : null}
+          <Unfold open={!!error}>
+            <p className="flex items-start gap-2 text-[14px] text-destructive">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{error}</span>
+            </p>
+          </Unfold>
+        </section>
+      )
+    }
+    const headline = plural(plan.books, { one: 'Import # book', other: 'Import # books' })
+    const files = inPlace ? plan.files : plan.files + ref.files
+    const filesLine = plural(files, { one: '# file', other: '# files' })
+    const sizeLine = formatBytes(inPlace ? plan.bytes : needBytes)
     const freeLine = formatBytes(job.free_bytes)
 
     return (
       <section className="space-y-6">
         <div className="border-t border-border/70 pt-6">
-          <p className="font-display text-[30px] font-bold leading-none text-foreground">
-            {plural(plan.books, { one: 'Import # book', other: 'Import # books' })}
-          </p>
-          <p className="mt-2 text-[14px] text-muted-foreground">
-            <Trans>{filesLine}, {sizeLine}. Free space: {freeLine}.</Trans>
-          </p>
+          <p className="font-display text-[30px] font-bold leading-none text-foreground">{headline}</p>
+          {(
+            <p className="mt-2 text-[14px] text-muted-foreground">
+              {inPlace
+                ? <Trans>{filesLine}, {sizeLine}. Nothing is copied, so no extra space is needed.</Trans>
+                : <Trans>{filesLine}, {sizeLine}. Free space: {freeLine}.</Trans>}
+            </p>
+          )}
+          <Unfold open={!inPlace && ref.books > 0}>
+            <p className="pt-1 text-[14px] text-muted-foreground">
+              {plural(ref.books, { one: "Also brings # book into Tome's library that it uses from the Calibre folder today.", other: "Also brings # books into Tome's library that it uses from the Calibre folder today." })}
+            </p>
+          </Unfold>
+          {moved > 0 && (
+            <p className="pt-1 text-[14px] text-muted-foreground">
+              {plural(moved, { one: '# file moved inside Calibre since it was imported. The import finds it again.', other: '# files moved inside Calibre since they were imported. The import finds them again.' })}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-[13px] text-muted-foreground"><Trans>Book files</Trans></span>
+          <PillGroup<ImportMode>
+            value={mode}
+            onChange={setMode}
+            aria-label={t`Book files`}
+            options={[
+              { value: 'copy', label: <Trans>Copy into Tome</Trans>, disabled: busy },
+              { value: 'reference', label: <Trans>Use in place</Trans>, disabled: busy },
+            ]}
+          />
+          <Swap id={mode} className="mt-2 text-[13px] text-muted-foreground">
+            {inPlace
+              ? <Trans>No copy and no extra disk space: Tome only reads the books in the Calibre folder, so that folder must stay where it is and stay available to Tome. Books deleted in Tome stay in Calibre.</Trans>
+              : <Trans>Tome makes its own copy of each book, with Calibre's metadata. Nothing in the Calibre folder is changed, and Calibre can be retired afterwards.</Trans>}
+          </Swap>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -404,9 +520,6 @@ export function CalibreImport({ report, checkRunning, hasReport, onActiveChange,
         </div>
 
         <div className="space-y-3">
-          <p className="text-[13px] text-muted-foreground">
-            <Trans>Tome copies the books into its own library and takes Calibre's metadata with them. The Calibre folder is only read: nothing in it is changed, moved or deleted.</Trans>
-          </p>
           {blocked ? (
             <p className="flex items-start gap-2 text-[14px] text-destructive">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{blocked}</span>

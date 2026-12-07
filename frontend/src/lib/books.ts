@@ -10,6 +10,8 @@ export interface BookFile {
   filename: string | null
   file_size: number | null
   added_at: string
+  /** The file lives in the Calibre folder (imported to use in place); Tome only reads it. */
+  external?: boolean
 }
 
 export interface Book {

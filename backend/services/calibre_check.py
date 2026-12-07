@@ -143,6 +143,8 @@ _FINDINGS: dict[str, tuple[str, str]] = {
     "needs_conversion": ("info", "Books that exist only in a format Tome cannot read. They need the conversion add-on."),
     "unsupported_format": ("warning", "Books that exist only in a format Tome can neither read nor convert. They are skipped."),
     "already_in_tome": ("info", "Tome already has a book with this title and author, or this ISBN. The import compares the files before it adds anything."),
+    "reference_moved": ("warning", "Files Tome uses from this library have moved inside Calibre, usually because a title or author was changed there. An import finds them again."),
+    "reference_gone": ("warning", "Books or formats Tome uses from this library are no longer in it. Tome keeps the books; Library health lists their missing files."),
 }
 
 
@@ -290,6 +292,75 @@ def _imported_before(db: Any, library_key: str) -> tuple[set[tuple[str, str]], s
     recorded = {(uuid, fmt) for uuid, fmt, _ in rows}
     alive = {uuid for uuid, _, book_id in rows if book_id is not None}
     return recorded, {uuid for uuid, _, _ in rows} - alive
+
+
+@dataclass
+class Reference:
+    """One file an earlier import by reference took from this library and
+    Tome still uses where it is (``BookFile.external``)."""
+
+    calibre_book_id: int
+    calibre_book_uuid: str
+    fmt: str
+    import_id: int
+    book_id: int          # Tome's book
+    file_id: int          # Tome's BookFile
+    file_path: str        # where Tome reads it now
+    file_size: Optional[int]
+    title: Optional[str]  # Tome's title and author, for a book gone from Calibre
+    author: Optional[str]
+
+
+def referenced_files(db: Any, library_key: str) -> dict[tuple[str, str], Reference]:
+    """The files of this library Tome uses by reference, by (book uuid,
+    format). Only rows whose Tome book still exists. Empty without a
+    database session."""
+    if db is None:
+        return {}
+    try:
+        from backend.models.book import Book, BookFile
+        from backend.models.calibre_import import CalibreImport
+
+        rows = (
+            db.query(CalibreImport, BookFile, Book)
+            .join(BookFile, BookFile.id == CalibreImport.book_file_id)
+            .join(Book, Book.id == BookFile.book_id)
+            .filter(
+                CalibreImport.calibre_library_uuid == library_key,
+                CalibreImport.outcome == "referenced",
+                CalibreImport.book_id.isnot(None),
+                BookFile.external.is_(True),
+            )
+            .all()
+        )
+    except Exception:
+        return {}
+    return {
+        (row.calibre_book_uuid, row.format): Reference(
+            calibre_book_id=row.calibre_book_id, calibre_book_uuid=row.calibre_book_uuid, fmt=row.format,
+            import_id=row.id, book_id=bf.book_id, file_id=bf.id, file_path=bf.file_path,
+            file_size=bf.file_size, title=book.title, author=book.author,
+        )
+        for row, bf, book in rows
+    }
+
+
+def same_file_path(path: Path, held: str) -> bool:
+    """Does Calibre's current ``path`` name the file Tome holds as ``held``?"""
+    try:
+        return str(path.resolve()) == held
+    except OSError:
+        return False
+
+
+def gone_references(lib: "CalibreLibrary", refs: dict[tuple[str, str], Reference]) -> list[Reference]:
+    """Referenced files whose book or format is no longer in Calibre's database."""
+    present: set[tuple[str, str]] = set()
+    for book in lib.books:
+        key = lib.book_key(book)
+        for fmt, _name in lib.formats.get(book["id"], []):
+            present.add((key, fmt))
+    return [ref for k, ref in sorted(refs.items()) if k not in present]
 
 
 def _walk_files(root: Path) -> Iterable[Path]:
@@ -644,6 +715,8 @@ def check_library(
     importable = needs_conversion = skipped = 0
     plan_books = plan_files = plan_bytes = plan_before = 0
     recorded, removed = _imported_before(db, lib.library_key)
+    held_refs = referenced_files(db, lib.library_key)
+    ref_books = ref_files = ref_bytes = moved = 0
     seen_pairs: dict[tuple[str, str], list[dict[str, Any]]] = {}
     seen_series: dict[tuple[str, float], list[dict[str, Any]]] = {}
 
@@ -703,6 +776,18 @@ def check_library(
                 plan_bytes += sum(f.size for f in left)
             else:
                 plan_before += 1
+            # Files Tome uses where they are: what an import by copy brings
+            # in, and the ones Calibre has moved since (an import re-links them).
+            used = [] if key in removed else [(f, held_refs[(key, f.fmt)]) for f in result.readable
+                                              if (key, f.fmt) in held_refs]
+            if used:
+                ref_books += 1
+                ref_files += len(used)
+                ref_bytes += sum(f.size for f, _ in used)
+                for f, held in used:
+                    if not same_file_path(f.path, held.file_path):
+                        moved += 1
+                        finding("reference_moved").add(**ref, path=f.rel, format=f.fmt)
         elif result.status == "needs_conversion":
             needs_conversion += 1
         else:
@@ -716,6 +801,15 @@ def check_library(
         if len(refs) > 1:
             for ref in refs:
                 finding("duplicate_series_index").add(**ref, series=series_name, series_index=idx)
+
+    for gone in gone_references(lib, held_refs):
+        held = Path(gone.file_path)
+        try:
+            shown = str(held.relative_to(root.resolve()))
+        except ValueError:
+            shown = gone.file_path
+        finding("reference_gone").add(book_id=gone.calibre_book_id, title=gone.title, author=gone.author,
+                                      path=shown, format=gone.fmt, tome_book_id=gone.book_id)
 
     book_exts = {"." + f.lower() for f in READABLE | CONVERTIBLE} - {".txt", ".html"}
     for file_path in _walk_files(root):
@@ -742,7 +836,8 @@ def check_library(
             "needs_conversion": needs_conversion,
             "skipped": skipped,
         },
-        "plan": {"books": plan_books, "files": plan_files, "bytes": plan_bytes, "imported_before": plan_before},
+        "plan": {"books": plan_books, "files": plan_files, "bytes": plan_bytes, "imported_before": plan_before,
+                 "referenced": {"books": ref_books, "files": ref_files, "bytes": ref_bytes}, "moved": moved},
         "findings": [f.as_dict() for f in ordered],
         "custom_columns": lib.custom_columns,
     }

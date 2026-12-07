@@ -623,7 +623,8 @@ def test_check_plan_matches_what_the_import_does(lib: CalibreLib, db, admin):
 
     # Checked again, nothing is left; a new Calibre book is the whole plan.
     after = check_library(lib.root, db)["plan"]
-    assert after == {"books": 0, "files": 0, "bytes": 0, "imported_before": 3}
+    assert after == {"books": 0, "files": 0, "bytes": 0, "imported_before": 3,
+                     "referenced": {"books": 0, "files": 0, "bytes": 0}, "moved": 0}
     lib.add("Late Arrival")
     assert check_library(lib.root, db)["plan"]["books"] == 1
 
@@ -701,14 +702,18 @@ def test_api_imports_and_reports(client, db, lib: CalibreLib, job):
     data = client.get("/api/admin/calibre/import").json()
     assert data["status"] == "done"
     assert data["path"] == str(lib.root)
-    assert data["options"] == {"library_id": None, "book_type_id": None, "reviewed": True}
+    assert data["options"] == {"library_id": None, "book_type_id": None, "reviewed": True, "mode": "copy"}
     assert data["started_at"] and data["finished_at"]
     assert data["error"] is None
     assert data["progress"]["books_done"] == data["progress"]["books_total"] == 2
     assert data["progress"]["current"] is None
     result = data["result"]
     assert result["imported"]["books"] == 2
-    assert set(result) == {"imported", "added_formats", "skipped", "failed", "book_ids"}
+    assert set(result) == {"mode", "imported", "added_formats", "relinked", "copied_in", "skipped", "failed",
+                           "book_ids"}
+    assert result["mode"] == "copy"
+    assert result["relinked"] == 0
+    assert result["copied_in"] == {"books": 0, "files": 0, "bytes": 0}
     assert {s["code"] for s in result["skipped"]} == {"needs_conversion", "not_importable"}
     assert all({"code", "count", "items", "truncated"} <= set(s) for s in result["skipped"])
     assert len(result["book_ids"]) == 2
@@ -726,11 +731,15 @@ def test_api_writes_audit_entries(client, db, lib: CalibreLib, job):
     details = json.loads(started.details)
     assert details["path"] == str(lib.root)
     assert details["options"]["reviewed"] is False
-    assert details["planned"] == {"books": 1, "files": 1, "bytes": lib.file_of(1).stat().st_size}
+    assert details["mode"] == "copy"
+    assert details["planned"] == {"books": 1, "files": 1, "bytes": lib.file_of(1).stat().st_size,
+                                  "referenced": {"books": 0, "files": 0, "bytes": 0}, "moved": 0}
     finished = db.query(AuditLog).filter(AuditLog.action == "calibre.import_finished").one()
     fin = json.loads(finished.details)
     assert fin["status"] == "done"
+    assert fin["mode"] == "copy"
     assert fin["imported"]["books"] == 1
+    assert fin["relinked"] == 0
 
 
 def _reason(resp) -> str:
@@ -871,7 +880,8 @@ def test_check_report_carries_the_plan(lib: CalibreLib):
     calibre_id = lib.add("Planned", formats=("EPUB", "PDF", "AZW3"))
     plan = check_library(lib.root)["plan"]
     size = lib.file_of(calibre_id, "EPUB").stat().st_size + lib.file_of(calibre_id, "PDF").stat().st_size
-    assert plan == {"books": 1, "files": 2, "bytes": size, "imported_before": 0}
+    assert plan == {"books": 1, "files": 2, "bytes": size, "imported_before": 0,
+                    "referenced": {"books": 0, "files": 0, "bytes": 0}, "moved": 0}
 
 
 # ── A library made by Calibre itself (skipped where Calibre is not installed) ─
@@ -907,3 +917,596 @@ def test_import_from_a_library_made_by_calibredb(tmp_path, db, admin, tome_dirs)
     assert book.language == "en"
     assert sorted(t.tag for t in book.tags) == ["Alpha", "Beta"]
     assert db.query(CalibreImport).one().calibre_library_uuid == lib.library_uuid
+
+
+# ══ Import by reference ══════════════════════════════════════════════════════
+
+def _ref(lib: CalibreLib, db, admin, **kwargs):
+    options = kwargs.pop("options", None) or ImportOptions(mode="reference")
+    return run_import(lib.root, db, options, user_id=admin.id, **kwargs)
+
+
+def _copy(lib: CalibreLib, db, admin, **kwargs):
+    return run_import(lib.root, db, ImportOptions(mode="copy"), user_id=admin.id, **kwargs)
+
+
+def rename_in_calibre(lib: CalibreLib, calibre_id: int, new_title: str, *, content: dict | None = None) -> None:
+    """What Calibre does when a title is edited: the folder and the files get
+    the new name, books.path and data.name follow."""
+    from tests.calibre_lib import connect
+
+    con = connect(lib.db_path)
+    rel = con.execute("SELECT path FROM books WHERE id = ?", (calibre_id,)).fetchone()[0]
+    rows = con.execute("SELECT format, name FROM data WHERE book = ?", (calibre_id,)).fetchall()
+    con.close()
+    author = rel.split("/")[0]
+    new_rel = f"{author}/{new_title} ({calibre_id})"
+    new_name = f"{new_title} - {author}"
+    old_folder, new_folder = lib.root / rel, lib.root / new_rel
+    old_folder.rename(new_folder)
+    for fmt, name in rows:
+        target = new_folder / f"{new_name}.{fmt.lower()}"
+        (new_folder / f"{name}.{fmt.lower()}").rename(target)
+        if content and fmt in content:
+            target.write_bytes(content[fmt])
+    lib.sql("UPDATE books SET path = ?, title = ? WHERE id = ?", new_rel, new_title, calibre_id)
+    lib.sql("UPDATE data SET name = ? WHERE book = ?", new_name, calibre_id)
+
+
+def everything_under(root: Path) -> set[Path]:
+    return set(root.rglob("*"))
+
+
+def test_reference_import_uses_the_files_where_they_are(lib: CalibreLib, db, admin, tome_dirs):
+    one = lib.add("Lamp One", series="Lamps", series_index=1, formats=("EPUB", "PDF"))
+    two = lib.add("Lamp Two", series="Lamps", series_index=2)
+    lib.add("Locked Door", content={"EPUB": epub_bytes(drm=True)})
+    lib.add("Kindle Only", formats=("AZW3",))
+    before = lib.fingerprint()
+
+    result, cancelled = _ref(lib, db, admin)
+
+    assert cancelled is False
+    assert lib.fingerprint() == before
+    assert everything_under(tome_dirs) == set()  # not even a folder
+    assert result["mode"] == "reference"
+    assert result["imported"]["books"] == 2 and result["imported"]["files"] == 3
+    assert result["relinked"] == 0
+    assert result["copied_in"] == {"books": 0, "files": 0, "bytes": 0}
+    assert result["failed"]["count"] == 0
+    assert {s["code"] for s in result["skipped"]} == {"needs_conversion", "not_importable"}
+
+    files = db.query(BookFile).all()
+    assert len(files) == 3 and all(f.external for f in files)
+    expected = {str(lib.file_of(one, "EPUB").resolve()), str(lib.file_of(one, "PDF").resolve()),
+                str(lib.file_of(two).resolve())}
+    assert {f.file_path for f in files} == expected
+    for f in files:
+        assert f.content_hash == sha(Path(f.file_path))
+        assert f.file_size == Path(f.file_path).stat().st_size
+    rows = db.query(CalibreImport).all()
+    assert {r.outcome for r in rows} == {"referenced"}
+    assert result["imported"]["bytes"] == sum(f.file_size for f in files)
+
+
+def test_reference_import_takes_the_same_metadata_as_a_copy(lib: CalibreLib, tmp_path, db, admin):
+    def add(target: CalibreLib) -> None:
+        target.add("The Copper Orchard", authors=["Ida Fenwick", "Tom Ashgrove"], formats=("EPUB", "PDF"),
+                   series="Orchard Tales", series_index=2, isbn="978-0-00-000001-9", tags=["Fantasy"],
+                   comments="<p>First &amp; best.</p>", publisher="Lantern Press", languages=["eng"],
+                   pubdate="2015-03-04 00:00:00+00:00")
+        target.add("Comic Strip", formats=("CBZ",), cover=False)
+
+    add(lib)
+    other = CalibreLib(tmp_path / "calibre-copy")
+    other.add("Shift The Ids")  # so the generated files differ from lib's
+    add(other)
+    _ref(lib, db, admin)
+    referenced = {b.title: b for b in db.query(Book)}
+    _copy(other, db, admin)  # same metadata, different bytes (book ids differ in the files)
+    fields = ("author", "series", "series_index", "isbn", "publisher", "description", "language", "year",
+              "is_reviewed", "book_type_id", "page_count", "word_count")
+    for title in ("The Copper Orchard", "Comic Strip"):  # an EPUB + PDF book, a CBZ
+        pair = db.query(Book).filter(Book.title == title).order_by(Book.id).all()
+        assert len(pair) == 2
+        a, b = pair
+        assert a.id == referenced[title].id
+        assert {k: getattr(a, k) for k in fields} == {k: getattr(b, k) for k in fields}
+        assert sorted(t.tag for t in a.tags) == sorted(t.tag for t in b.tags)
+        assert sorted(l.id for l in a.libraries) == sorted(l.id for l in b.libraries)
+        assert a.cover_path and (settings.covers_dir / a.cover_path).is_file()
+        assert all(f.external for f in a.files) and not any(f.external for f in b.files)
+
+
+def test_reference_import_from_a_read_only_library_into_a_read_only_tome_library(
+        lib: CalibreLib, db, admin, tome_dirs):
+    _mixed(lib)
+    paths = [lib.root, *lib.root.rglob("*"), tome_dirs]
+    modes = {p: p.stat().st_mode for p in paths}
+    for p in paths:
+        p.chmod(modes[p] & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        before = lib.fingerprint()
+        assert calibre_import.library_writable() is False
+        plan = calibre_import.preflight(lib.root, db, mode="reference")
+        assert plan["books"] == 3
+        with pytest.raises(calibre_import.ImportRefused) as exc:
+            calibre_import.preflight(lib.root, db, mode="copy")
+        assert exc.value.reason == "read_only"
+        result, _ = _ref(lib, db, admin)
+        assert lib.fingerprint() == before
+        assert result["imported"]["books"] == 2
+        assert result["failed"]["count"] == 0
+        assert everything_under(tome_dirs) == set()
+    finally:
+        for p in paths:
+            p.chmod(modes[p])
+
+
+def test_second_reference_run_imports_nothing(lib: CalibreLib, db, admin, tome_dirs):
+    _mixed(lib)
+    _ref(lib, db, admin)
+    rows_before = {(f.id, f.file_path, f.content_hash) for f in db.query(BookFile)}
+    before = lib.fingerprint()
+
+    result, _ = _ref(lib, db, admin)
+
+    assert result["imported"] == {"books": 0, "files": 0, "bytes": 0}
+    assert result["relinked"] == 0
+    assert skipped(result)["imported_before"]["count"] == 2
+    assert {(f.id, f.file_path, f.content_hash) for f in db.query(BookFile)} == rows_before
+    assert lib.fingerprint() == before
+    with pytest.raises(calibre_import.ImportRefused) as exc:
+        calibre_import.preflight(lib.root, db, mode="reference")
+    assert exc.value.reason == "nothing_to_import"
+
+
+def test_reference_dedupes_against_a_file_tome_has(lib: CalibreLib, db, admin, tome_dirs):
+    calibre_id = lib.add("Iron Meadow", formats=("EPUB", "PDF"))
+    existing_file = tome_dirs / "own" / "iron.epub"
+    existing_file.parent.mkdir()
+    shutil.copy(lib.file_of(calibre_id, "EPUB"), existing_file)
+    existing = _tome_book(db, admin, existing_file)
+
+    result, _ = _ref(lib, db, admin)
+
+    assert db.query(Book).count() == 1
+    assert result["imported"]["books"] == 0 and result["added_formats"] == 1
+    assert skipped(result)["already_in_tome"]["items"][0]["formats"] == ["EPUB"]
+    db.refresh(existing)
+    by_fmt = {f.format: f for f in existing.files}
+    assert by_fmt["epub"].external is False and Path(by_fmt["epub"].file_path) == existing_file
+    assert by_fmt["pdf"].external is True
+    assert by_fmt["pdf"].file_path == str(lib.file_of(calibre_id, "PDF").resolve())
+    outcomes = {r.format: r.outcome for r in db.query(CalibreImport)}
+    assert outcomes == {"EPUB": "already_in_tome", "PDF": "referenced"}
+
+
+def test_reference_duplicate_inside_calibre_is_used_once(lib: CalibreLib, db, admin):
+    data = epub_bytes("Same Bytes")
+    lib.add("Twin A", content={"EPUB": data})
+    lib.add("Twin B", content={"EPUB": data})
+    result, _ = _ref(lib, db, admin)
+    assert result["imported"]["books"] == 1
+    assert skipped(result)["already_in_tome"]["count"] == 1
+    assert db.query(BookFile).count() == 1
+
+
+# ── Tome never changes a referenced file ─────────────────────────────────────
+
+def test_download_of_a_referenced_book(client, db, admin, lib: CalibreLib, tome_dirs):
+    calibre_id = lib.add("Glass Rivers", formats=("PDF",))
+    _ref(lib, db, admin)
+    book = db.query(Book).one()
+    bf = book.files[0]
+    before = lib.fingerprint()
+    data_before = everything_under(settings.data_dir)
+
+    resp = client.get(f"/api/books/{book.id}/download/{bf.id}")
+
+    assert resp.status_code == 200
+    assert resp.content.startswith(b"%PDF")
+    assert lib.fingerprint() == before
+    assert everything_under(tome_dirs) == set()
+    baked = settings.data_dir / "baked"
+    assert all(p == baked or baked in p.parents for p in everything_under(settings.data_dir) - data_before)
+    detail = client.get(f"/api/books/{book.id}").json()
+    assert [f["external"] for f in detail["files"]] == [True]
+    assert lib.file_of(calibre_id, "PDF").is_file()
+
+
+def _ref_books(lib: CalibreLib, db, admin, titles, **options):
+    ids = [lib.add(t, formats=("EPUB", "PDF")) for t in titles]
+    _ref(lib, db, admin, options=ImportOptions(mode="reference", **options))
+    return ids
+
+
+def test_deleting_referenced_books_leaves_calibre_alone(client, db, admin, lib: CalibreLib):
+    ids = _ref_books(lib, db, admin, ["Moth One", "Moth Two", "Moth Three"])
+    before = lib.fingerprint()
+    books = {b.title: b.id for b in db.query(Book)}
+
+    assert client.delete(f"/api/books/{books['Moth One']}").status_code == 204
+    resp = client.post("/api/books/bulk-delete", json={"book_ids": [books["Moth Two"], books["Moth Three"]]})
+    assert resp.status_code == 200, resp.text
+
+    assert db.query(Book).count() == 0 and db.query(BookFile).count() == 0
+    assert lib.fingerprint() == before
+    for calibre_id in ids:
+        assert lib.file_of(calibre_id, "EPUB").is_file() and lib.file_of(calibre_id, "PDF").is_file()
+    # Deleted in Tome: the next run does not bring them back.
+    result, _ = _ref(lib, db, admin)
+    assert skipped(result)["removed_in_tome"]["count"] == 3
+
+
+def test_bindery_reject_of_an_unreviewed_referenced_book(client, db, admin, lib: CalibreLib):
+    (calibre_id,) = _ref_books(lib, db, admin, ["Pending Moth"], reviewed=False)
+    book = db.query(Book).one()
+    assert book.is_reviewed is False
+    before = lib.fingerprint()
+
+    resp = client.delete(f"/api/bindery/reject/{book.id}")
+
+    assert resp.status_code == 200, resp.text
+    assert db.query(Book).count() == 0
+    assert lib.fingerprint() == before
+    assert lib.file_of(calibre_id).is_file()
+
+
+def test_reorganize_and_library_health_leave_referenced_files_alone(client, db, admin, lib: CalibreLib, tome_dirs):
+    calibre_id = lib.add("Quiet Ferry", formats=("EPUB", "PDF"))
+    _ref(lib, db, admin)
+    book = db.query(Book).one()
+    before = lib.fingerprint()
+
+    health = client.get("/api/books/library-health").json()
+    assert health["misplaced_count"] == 0 and health["missing_count"] == 0
+    assert health["total_files"] == 2
+
+    ids = [f.id for f in book.files]
+    resp = client.post("/api/books/reorganize", json={"file_ids": ids})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["moved"] == [] and body["errors"] == []
+    assert sorted(s["file_id"] for s in body["skipped"]) == sorted(ids)
+    assert lib.fingerprint() == before
+    assert everything_under(tome_dirs) == set()
+
+    # A referenced file that is gone (here: moved by hand) is still listed as missing.
+    epub = lib.file_of(calibre_id, "EPUB")
+    epub.rename(epub.with_name("elsewhere.epub"))
+    health = client.get("/api/books/library-health").json()
+    assert health["misplaced_count"] == 0
+    assert [(m["format"], m["external"]) for m in health["missing"]] == [("epub", True)]
+    assert health["missing"][0]["path"] == str(epub.resolve())
+
+
+# ── Calibre moved a file: re-link ────────────────────────────────────────────
+
+@pytest.mark.parametrize("mode", ["reference", "copy"])
+def test_a_renamed_book_is_relinked(lib: CalibreLib, db, admin, tome_dirs, mode):
+    moved_id = lib.add("Old Name", formats=("EPUB", "PDF"))
+    lib.add("Stays Put")
+    _ref(lib, db, admin)
+    book = db.query(Book).filter(Book.title == "Old Name").one()
+    hashes = {f.format: f.content_hash for f in book.files}
+    rename_in_calibre(lib, moved_id, "New Name")
+
+    report = check_library(lib.root, db)
+    assert report["plan"]["moved"] == 2
+    moved = codes(report)["reference_moved"]
+    assert moved["severity"] == "warning" and moved["count"] == 2
+    assert {i["format"] for i in moved["items"]} == {"EPUB", "PDF"}
+    assert all(i["title"] == "New Name" for i in moved["items"])
+    before = lib.fingerprint()
+
+    result, _ = run_import(lib.root, db, ImportOptions(mode=mode), user_id=admin.id)
+
+    assert result["relinked"] == 2
+    assert result["failed"]["count"] == 0
+    assert lib.fingerprint() == before
+    db.expire_all()
+    book = db.get(Book, book.id)
+    by_fmt = {f.format: f for f in book.files}
+    if mode == "reference":
+        assert by_fmt["epub"].file_path == str(lib.file_of(moved_id, "EPUB").resolve())
+        assert by_fmt["pdf"].file_path == str(lib.file_of(moved_id, "PDF").resolve())
+        assert all(f.external for f in book.files)
+        assert result["copied_in"]["files"] == 0
+    else:
+        # Re-linked, then brought in from the new place.
+        assert result["copied_in"] == {"books": 2, "files": 3, "bytes": result["copied_in"]["bytes"]}
+        assert not any(f.external for f in db.query(BookFile))
+        assert Path(by_fmt["epub"].file_path).read_bytes() == lib.file_of(moved_id, "EPUB").read_bytes()
+    assert {f.format: f.content_hash for f in book.files} == hashes  # same size: not re-hashed
+    assert check_library(lib.root, db)["plan"]["moved"] == 0
+    assert "reference_moved" not in codes(check_library(lib.root, db))
+
+
+def test_relink_rehashes_when_the_size_changed(lib: CalibreLib, db, admin):
+    from backend.models.ko_stats import KoHash
+
+    calibre_id = lib.add("Grown Book")
+    _ref(lib, db, admin)
+    bf = db.query(BookFile).one()
+    new_bytes = epub_bytes("Grown Book, second edition with more words")
+    rename_in_calibre(lib, calibre_id, "Grown Book Revised", content={"EPUB": new_bytes})
+
+    result, _ = _ref(lib, db, admin)
+
+    assert result["relinked"] == 1
+    db.refresh(bf)
+    assert bf.file_size == len(new_bytes)
+    assert bf.content_hash == hashlib.sha256(new_bytes).hexdigest()
+    from backend.services.ko_hash import ko_partial_md5
+    md5s = {k.ko_partial_md5 for k in db.query(KoHash).filter(KoHash.book_id == bf.book_id)}
+    assert ko_partial_md5(Path(bf.file_path)) in md5s
+
+
+def test_a_relink_clash_fails_one_book_not_the_run(lib: CalibreLib, db, admin, tome_dirs):
+    a = lib.add("Clash Alpha")
+    b = lib.add("Clash Beta")
+    _ref(lib, db, admin)
+    rename_in_calibre(lib, a, "Clash Alpha Renamed")
+    rename_in_calibre(lib, b, "Clash Beta Renamed")
+    # Something else in Tome already holds Alpha's new path.
+    squatter = Book(title="Squatter", author="Nobody", status="active", added_by=admin.id)
+    db.add(squatter)
+    db.flush()
+    db.add(BookFile(book_id=squatter.id, file_path=str(lib.file_of(a).resolve()), format="epub"))
+    db.commit()
+
+    result, _ = _ref(lib, db, admin)
+
+    assert result["failed"]["count"] == 1
+    assert result["failed"]["items"][0]["title"] == "Clash Alpha Renamed"
+    assert result["relinked"] == 1
+    beta = db.query(Book).filter(Book.title == "Clash Beta").one()
+    assert beta.files[0].file_path == str(lib.file_of(b).resolve())
+
+
+def test_a_book_gone_from_calibre_is_left_alone(client, lib: CalibreLib, db, admin):
+    keep = lib.add("Still Here")
+    gone = lib.add("Gone Away", formats=("EPUB", "PDF"))
+    half = lib.add("Half Gone", formats=("EPUB", "PDF"))
+    _ref(lib, db, admin)
+    gone_folder = lib.file_of(gone).parent
+    half_pdf = lib.file_of(half, "PDF")
+    # What Calibre does when a book or a format is removed there.
+    shutil.rmtree(gone_folder)
+    lib.sql("DELETE FROM books WHERE id = ?", gone)
+    half_pdf.unlink()
+    lib.sql("DELETE FROM data WHERE book = ? AND format = 'PDF'", half)
+
+    report = check_library(lib.root, db)
+    found = codes(report)["reference_gone"]
+    assert found["severity"] == "warning" and found["count"] == 3
+    assert sorted((i["title"], i["format"]) for i in found["items"]) == [
+        ("Gone Away", "EPUB"), ("Gone Away", "PDF"), ("Half Gone", "PDF")]
+    assert all(i["tome_book_id"] for i in found["items"])
+    assert report["plan"]["referenced"]["files"] == 2  # Still Here + Half Gone's EPUB
+    before = lib.fingerprint()
+
+    result, _ = _ref(lib, db, admin)
+
+    assert result["failed"]["count"] == 0
+    assert lib.fingerprint() == before
+    titles = sorted(b.title for b in db.query(Book))
+    assert titles == ["Gone Away", "Half Gone", "Still Here"]
+    gone_book = db.query(Book).filter(Book.title == "Gone Away").one()
+    assert len(gone_book.files) == 2 and all(f.external for f in gone_book.files)
+    health = client.get("/api/books/library-health").json()
+    assert health["missing_count"] == 3
+    assert lib.file_of(keep).is_file()
+
+
+# ── A copy run over referenced files ─────────────────────────────────────────
+
+def test_copy_run_brings_referenced_files_in(lib: CalibreLib, db, admin, tome_dirs):
+    one = lib.add("Bright Tower", series="Towers", series_index=1, formats=("EPUB", "PDF"))
+    two = lib.add("Dim Tower", series="Towers", series_index=2)
+    _ref(lib, db, admin)
+    ids_before = {f.id for f in db.query(BookFile)}
+    plan = check_library(lib.root, db)["plan"]
+    before = lib.fingerprint()
+    assert plan["books"] == 0
+    assert plan["referenced"]["books"] == 2 and plan["referenced"]["files"] == 3
+
+    preflight = calibre_import.preflight(lib.root, db, mode="copy")
+    assert preflight["referenced"] == plan["referenced"]
+    result, _ = _copy(lib, db, admin)
+
+    assert result["copied_in"] == plan["referenced"]
+    assert result["imported"] == {"books": 0, "files": 0, "bytes": 0}
+    assert result["relinked"] == 0
+    assert "imported_before" not in skipped(result)
+    assert lib.fingerprint() == before
+    assert no_temp_files(tome_dirs)
+    files = db.query(BookFile).all()
+    assert {f.id for f in files} == ids_before  # the same rows, now pointing at the copies
+    for f in files:
+        assert f.external is False
+        assert Path(f.file_path).is_relative_to(tome_dirs.resolve())
+        assert f.content_hash == sha(Path(f.file_path))
+    assert library_files(tome_dirs) == {Path(f.file_path) for f in files}
+    assert {r.outcome for r in db.query(CalibreImport)} == {"imported"}
+    for calibre_id in (one, two):
+        assert lib.file_of(calibre_id).is_file()
+    # Placed where library health expects it.
+    from backend.api.books import library_health
+    assert library_health(db=db, current_user=admin)["misplaced_count"] == 0
+
+    again, _ = _copy(lib, db, admin)
+    assert again["copied_in"]["files"] == 0 and skipped(again)["imported_before"]["count"] == 2
+    with pytest.raises(calibre_import.ImportRefused) as exc:
+        calibre_import.preflight(lib.root, db, mode="copy")
+    assert exc.value.reason == "nothing_to_import"
+
+
+def test_a_failed_bring_in_leaves_no_temp_and_keeps_the_reference(lib: CalibreLib, db, admin, tome_dirs, monkeypatch):
+    calibre_id = lib.add("Fragile Tower")
+    _ref(lib, db, admin)
+    before = lib.fingerprint()
+    real = calibre_import.place_new
+
+    def crash(tmp, dest):
+        raise OSError("power went out")
+
+    monkeypatch.setattr(calibre_import, "place_new", crash)
+    result, _ = _copy(lib, db, admin)
+
+    assert result["failed"]["count"] == 1
+    assert result["copied_in"]["files"] == 0
+    assert no_temp_files(tome_dirs) and library_files(tome_dirs) == set()
+    bf = db.query(BookFile).one()
+    db.refresh(bf)
+    assert bf.external is True and bf.file_path == str(lib.file_of(calibre_id).resolve())
+    assert db.query(CalibreImport).one().outcome == "referenced"
+    assert lib.fingerprint() == before
+
+    monkeypatch.setattr(calibre_import, "place_new", real)
+    result, _ = _copy(lib, db, admin)
+    assert result["copied_in"]["files"] == 1
+    db.refresh(bf)
+    assert bf.external is False
+
+
+def test_copy_run_does_not_bring_back_a_book_deleted_in_tome(lib: CalibreLib, db, admin, tome_dirs):
+    from backend.api.books import _delete_book_record
+
+    lib.add("Paper Tower")
+    _ref(lib, db, admin)
+    _delete_book_record(db.query(Book).one(), db, admin)
+    db.expire_all()
+    assert check_library(lib.root, db)["plan"]["referenced"]["files"] == 0
+    result, _ = _copy(lib, db, admin)
+    assert db.query(Book).count() == 0 and result["copied_in"]["files"] == 0
+    assert library_files(tome_dirs) == set()
+
+
+def test_check_plan_matches_what_reference_runs_do(lib: CalibreLib, db, admin):
+    _mixed(lib)
+    plan = check_library(lib.root, db)["plan"]
+    result, _ = _ref(lib, db, admin)
+    assert result["imported"] == {k: plan[k] for k in ("books", "files", "bytes")}
+    after = check_library(lib.root, db)["plan"]
+    assert after["books"] == 0 and after["imported_before"] == 2
+    assert after["referenced"] == result["imported"]
+    assert after["moved"] == 0
+
+
+def codes(report: dict) -> dict[str, dict]:
+    return {f["code"]: f for f in report["findings"]}
+
+
+# ── The API, by reference ────────────────────────────────────────────────────
+
+def test_api_mode_must_be_copy_or_reference(client, lib: CalibreLib, job):
+    lib.add("Fine")
+    resp = client.post("/api/admin/calibre/import", json={"path": str(lib.root), "mode": "link"})
+    assert resp.status_code == 422
+    assert calibre_import_job.snapshot()["status"] == "idle"
+    with pytest.raises(ValueError):
+        ImportOptions(mode="move")
+
+
+def test_api_reference_import(client, db, lib: CalibreLib, job, monkeypatch, tome_dirs):
+    from backend.models.audit_log import AuditLog
+    import json
+
+    lib.add("Audit Lamp", formats=("EPUB", "PDF"))
+    # Neither applies to a run that writes nothing into Tome's library.
+    monkeypatch.setattr(calibre_import, "library_writable", lambda: False)
+    monkeypatch.setattr(calibre_import, "free_bytes", lambda: 1000)
+
+    resp = client.post("/api/admin/calibre/import", json={"path": str(lib.root), "mode": "reference"})
+    assert resp.status_code == 202, resp.text
+
+    data = client.get("/api/admin/calibre/import").json()
+    assert data["status"] == "done"
+    assert data["options"]["mode"] == "reference"
+    assert data["library_writable"] is False and data["free_bytes"] == 1000
+    result = data["result"]
+    assert result["mode"] == "reference"
+    assert result["imported"]["books"] == 1 and result["imported"]["files"] == 2
+    assert result["relinked"] == 0 and result["copied_in"] == {"books": 0, "files": 0, "bytes": 0}
+    assert everything_under(tome_dirs) == set()
+
+    started = json.loads(db.query(AuditLog).filter(AuditLog.action == "calibre.import_started").one().details)
+    assert started["mode"] == "reference" and started["options"]["mode"] == "reference"
+    finished = json.loads(db.query(AuditLog).filter(AuditLog.action == "calibre.import_finished").one().details)
+    assert finished["mode"] == "reference"
+    assert finished["relinked"] == 0 and finished["copied_in"]["files"] == 0
+
+    # Nothing new, nothing moved: a second reference run is refused ...
+    client.delete("/api/admin/calibre/import")
+    assert _reason(client.post("/api/admin/calibre/import",
+                               json={"path": str(lib.root), "mode": "reference"})) == "nothing_to_import"
+    # ... a copy run still has the referenced files to bring in, if it may write.
+    assert _reason(client.post("/api/admin/calibre/import", json={"path": str(lib.root)})) == "read_only"
+    monkeypatch.setattr(calibre_import, "library_writable", lambda: True)
+    assert _reason(client.post("/api/admin/calibre/import", json={"path": str(lib.root)})) == "no_space"
+
+
+def test_api_copy_space_check_counts_referenced_bytes(client, db, admin, lib: CalibreLib, job, monkeypatch):
+    lib.add("Big Lamp", formats=("PDF",), content={"PDF": b"%PDF-1.4\n" + b"x" * 300_000})
+    _ref(lib, db, admin)
+    lib.add("Small Lamp")
+    plan = calibre_import.preflight(lib.root, db, mode="copy")
+    new_only = calibre_import.space_needed(plan["bytes"])
+    assert calibre_import.space_needed(plan["bytes"] + plan["referenced"]["bytes"]) > new_only
+    monkeypatch.setattr(calibre_import, "SPACE_MARGIN_MIN", 0)
+    monkeypatch.setattr(calibre_import, "free_bytes", lambda: plan["bytes"] + 10)
+    assert _reason(client.post("/api/admin/calibre/import", json={"path": str(lib.root)})) == "no_space"
+    resp = client.post("/api/admin/calibre/import", json={"path": str(lib.root), "mode": "reference"})
+    assert resp.status_code == 202
+
+
+def test_api_moved_files_are_work_for_a_reference_run(client, db, admin, lib: CalibreLib, job):
+    calibre_id = lib.add("Wandering Lamp")
+    _ref(lib, db, admin)
+    rename_in_calibre(lib, calibre_id, "Wandering Lamp Renamed")
+    plan = calibre_import.preflight(lib.root, db, mode="reference")
+    assert plan["moved"] == 1 and plan["books"] == 0
+    resp = client.post("/api/admin/calibre/import", json={"path": str(lib.root), "mode": "reference"})
+    assert resp.status_code == 202
+    assert client.get("/api/admin/calibre/import").json()["result"]["relinked"] == 1
+
+
+# ── book_files.external on an existing install ───────────────────────────────
+
+def test_startup_adds_the_external_column_to_an_old_book_files_table():
+    from sqlalchemy import create_engine, text
+
+    from backend.main import migrate_book_file_external
+
+    engine = create_engine("sqlite://")
+    with engine.connect() as conn:
+        conn.execute(text(
+            "CREATE TABLE book_files (id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL, file_path TEXT NOT NULL UNIQUE, "
+            "format VARCHAR(16) NOT NULL, file_size INTEGER, content_hash VARCHAR(64), added_at DATETIME NOT NULL)"))
+        conn.execute(text("INSERT INTO book_files (book_id, file_path, format, added_at) "
+                          "VALUES (1, '/books/a.epub', 'epub', '2026-11-01 10:00:00')"))
+        conn.commit()
+        migrate_book_file_external(conn)
+        migrate_book_file_external(conn)  # idempotent
+        assert conn.execute(text("SELECT external FROM book_files")).scalar() == 0
+        # An older Tome writing to the migrated table does not name the column.
+        conn.execute(text("INSERT INTO book_files (book_id, file_path, format, added_at) "
+                          "VALUES (1, '/books/b.epub', 'epub', '2026-11-02 10:00:00')"))
+        assert [r[0] for r in conn.execute(text("SELECT external FROM book_files ORDER BY id"))] == [0, 0]
+
+    # Read through the model, an old row is external = False.
+    from sqlalchemy.orm import Session as _Session
+
+    engine2 = create_engine("sqlite://")
+    with engine2.connect() as conn:
+        conn.execute(text(
+            "CREATE TABLE book_files (id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL, file_path TEXT NOT NULL UNIQUE, "
+            "format VARCHAR(16) NOT NULL, file_size INTEGER, content_hash VARCHAR(64), added_at DATETIME NOT NULL)"))
+        conn.execute(text("INSERT INTO book_files (book_id, file_path, format, added_at) "
+                          "VALUES (1, '/books/a.epub', 'epub', '2026-11-01 10:00:00')"))
+        conn.commit()
+        migrate_book_file_external(conn)
+    with _Session(engine2) as session:
+        assert session.query(BookFile).one().external is False

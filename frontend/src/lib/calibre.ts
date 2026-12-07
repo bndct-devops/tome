@@ -37,18 +37,31 @@ export interface ImportSkipped {
   truncated: boolean
 }
 
+/** How an import takes the books: a copy in Tome's library, or the Calibre files where they are. */
+export type ImportMode = 'copy' | 'reference'
+
+export interface ImportCounts { books: number; files: number; bytes: number }
+
 export interface ImportResult {
-  imported: { books: number; files: number; bytes: number }
+  /** Missing on results from before the choice existed (copy). */
+  mode?: ImportMode
+  /** Newly brought in, either mode. */
+  imported: ImportCounts
   added_formats: number
   skipped: ImportSkipped[]
   failed: { count: number; items: ImportBook[]; truncated: boolean }
   book_ids: number[]
+  /** Files used in place that had moved inside Calibre and were found again. */
+  relinked?: number
+  /** Books used in place that a copy import brought into Tome's library. */
+  copied_in?: ImportCounts
 }
 
 export interface ImportOptions {
   library_id: number | null
   book_type_id: number | null
   reviewed: boolean
+  mode?: ImportMode
 }
 
 export interface ImportState {
@@ -77,4 +90,8 @@ export interface ImportPlan {
   bytes: number
   /** Importable books an earlier import already brought over. */
   imported_before?: number
+  /** Books Tome uses from the Calibre folder today; a copy import brings them into Tome's library. */
+  referenced?: ImportCounts
+  /** Files used in place whose place inside Calibre changed; the next import finds them again. */
+  moved?: number
 }

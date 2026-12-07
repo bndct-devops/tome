@@ -78,7 +78,7 @@ import { withBase } from '../../lib/path'
     same series as duplicates. Use dismiss liberally — it's what it's there for.
   </Callout>
 
-  <h2>Library health</h2>
+  <h2 id="library-health">Library health</h2>
   <p>
     The Library Health tab scans the filesystem for two kinds of problems: books whose on-disk
     path doesn't match their expected location based on current metadata, and orphaned entries —
@@ -205,13 +205,14 @@ import { withBase } from '../../lib/path'
   <h2 id="calibre-check">Calibre import</h2>
   <p>
     If you are coming from Calibre, <strong>Admin → Calibre import</strong> brings your Calibre
-    library into Tome in two steps: a check, then an import that copies the books. The guide
-    <a href={withBase("/docs/calibre")}>Coming from Calibre</a> walks through both. Neither step
+    library into Tome in two steps: a check, then an import that copies the books into Tome's
+    library or uses them in place, in the Calibre folder.
+    The guide <a href={withBase("/docs/calibre")}>Coming from Calibre</a> walks through both. Neither step
     writes to the Calibre folder.
   </p>
   <p>
-    To check, enter the folder of the library as the server sees it and click
-    <strong>Check library</strong>. Tome reads <code>metadata.db</code> and the files next to it
+    To check, enter the folder of the library as the server sees it
+    and click <strong>Check library</strong>. Tome reads <code>metadata.db</code> and the files next to it
     and shows a report.
   </p>
   <p>
@@ -232,6 +233,7 @@ import { withBase } from '../../lib/path'
     <li><strong>Files that will not work:</strong> empty or damaged files, files whose content does not match their extension, and copy-protected (DRM) files, which Tome cannot read or convert.</li>
     <li><strong>What Tome does not take over:</strong> custom columns and tables added by Calibre plugins are listed by name.</li>
     <li><strong>Books Tome seems to have already:</strong> same title and author, or the same ISBN.</li>
+    <li><strong>Books used in place:</strong> files that moved inside Calibre since the import (the next import finds them again), and books that are no longer in Calibre (their file is missing in Tome; see <a href="#library-health">Library health</a>).</li>
   </ul>
   <p>
     Each finding says what to do about it and opens to the list of books. <strong>Download
@@ -243,10 +245,13 @@ import { withBase } from '../../lib/path'
   <h3 id="calibre-import">Importing</h3>
   <p>
     After a check that found books Tome can take, an import block appears under the report:
-    how many books and files would be copied, their size, and the free space in Tome's library
-    folder. Pick a library to add them to (optional), a book type (or let Tome detect it), and
-    whether they count as reviewed (off sends them to <strong>Bindery → Unreviewed</strong>),
-    then click <strong>Start import</strong>. Tome copies every importable book with Calibre's
+    how many books and files it would import and their size. Choose <strong>Copy into
+    Tome</strong> (Tome copies the files into its own library; the block shows the free space
+    there) or <strong>Use in place</strong> (Tome reads the files from the Calibre folder and
+    copies nothing; see <a href={withBase("/docs/calibre#copy-or-in-place")}>Copy or use in
+    place</a>). Pick a library to add them to (optional), a book type (or let Tome detect it),
+    and whether they count as reviewed (off sends them to <strong>Bindery → Unreviewed</strong>),
+    then click <strong>Start import</strong>. Tome imports every importable book with Calibre's
     metadata and cover; all readable formats of a book become one Tome book, and nothing is
     fetched from the internet.
   </p>
@@ -254,7 +259,8 @@ import { withBase } from '../../lib/path'
     <li>It runs in the background and survives closing the tab. <strong>Stop</strong> ends it after the current book; what was imported stays.</li>
     <li>Books that need conversion, have damaged or copy-protected files, or are already in Tome are left out and listed in the result, which can be downloaded.</li>
     <li>Running it again later imports only what is new in Calibre. A book imported earlier and then deleted in Tome is not imported again.</li>
-    <li>It does not start while Calibre is writing to the library, when Tome's library folder is read-only, or when there is not enough free space. A library from an untested Calibre version asks for confirmation first.</li>
+    <li>It does not start while Calibre is writing to the library. A copy does not start when Tome's library folder is read-only or there is not enough free space; use in place needs neither. A library from an untested Calibre version asks for confirmation first.</li>
+    <li>An import with <strong>Copy into Tome</strong> also copies the books Tome uses in place from the Calibre folder into its own library.</li>
     <li>Custom columns (read status, your own ratings) are not imported.</li>
   </ul>
 

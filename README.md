@@ -27,7 +27,7 @@ Built with FastAPI, React, and SQLite. Ships as a single Docker image.
 - **Hardcover sync** -- push your ratings (half-stars included), progress, and finish dates to your [Hardcover](https://hardcover.app) profile. One-way, opt-in, per-user; nothing is ever deleted on Hardcover. If you don't know Hardcover yet: it's the indie, ad-free Goodreads alternative with a public API -- well worth a look even without Tome. [Details](https://tome.bndct.sh/docs/hardcover)
 - **Metadata from 3 sources** -- fetch and compare metadata from [Hardcover](https://hardcover.app), Google Books, and OpenLibrary with a side-by-side diff UI
 - **Built-in reader** -- EPUBs, manga (CBZ/CBR), and PDFs render directly in the browser. Two-page spread, RTL mode, webtoon scroll, pinch-to-zoom on mobile. [Details](docs/reader.md)
-- **Calibre import** -- check a Calibre library, then copy its books with their metadata and covers into Tome. The Calibre folder is only read, and running it again picks up only what is new. [Details](https://tome.bndct.sh/docs/calibre)
+- **Calibre import** -- check a Calibre library, then copy its books with their metadata and covers into Tome, or use the files in place without a copy. The Calibre folder is only read, and running it again picks up only what is new. [Details](https://tome.bndct.sh/docs/calibre)
 - **Bindery** -- an inbox for incoming books. Drop files in a folder, review pre-filled metadata, accept into your library. Optional auto-import on a schedule. [Details](docs/bindery-deployment.md)
 - **Scribe** -- a Claude Code Skill for conversational batch ingest, metadata refresh, series-wide audits, and series-level annotation (arc breakdowns, publication status). Uses API tokens for auth and talks to Tome over HTTP. [Details](docs/scribe.md)
 - **Xteink readers (experimental)** -- readers on CrossPoint or CrossInk firmware send their reading sessions to Tome: through a plugin that sends by itself when the reader sleeps, or through CrossInk's built-in sync, which also brings pages and clippings. [Which one to use](https://tome.bndct.sh/docs/xteink)
@@ -41,7 +41,7 @@ Plus: series browsing with story arcs and publication status, bulk operations, l
 
 Tome is for people who read on an e-reader with KOReader and want their library to keep track of it: every sitting, every position, every highlight. It runs as one small container with SQLite, and your books can stay on the NAS where they already are.
 
-**Not for you if** you need audiobooks, Kobo sync (in the works), or want Tome to work on your Calibre database in place (Tome imports a Calibre library by copying the books into its own).
+**Not for you if** you need audiobooks, Kobo sync (in the works), or want Tome to work on your Calibre database (Tome imports a Calibre library, as a copy or using the files in place, but does not keep its metadata in step with Calibre).
 
 [How Tome compares](https://tome.bndct.sh/why) with Calibre-Web, Kavita, Komga, Grimmory (the BookLore continuation) and BookOrbit.
 

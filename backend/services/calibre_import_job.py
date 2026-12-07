@@ -59,14 +59,16 @@ def _close_db(db: Any) -> None:
 
 
 def _finish_audit(db: Any, user: dict[str, Any], path: Path, status: str, result: Optional[dict[str, Any]],
-                  error: Optional[str]) -> None:
+                  error: Optional[str], mode: str = calibre_import.MODE_COPY) -> None:
     from backend.services.audit import audit
 
-    details: dict[str, Any] = {"path": str(path), "status": status}
+    details: dict[str, Any] = {"path": str(path), "mode": mode, "status": status}
     if result is not None:
         details.update({
             "imported": result["imported"],
             "added_formats": result["added_formats"],
+            "relinked": result["relinked"],
+            "copied_in": result["copied_in"],
             "skipped": {s["code"]: s["count"] for s in result["skipped"]},
             "failed": result["failed"]["count"],
         })
@@ -99,7 +101,7 @@ def _run(path: Path, options: ImportOptions, user: dict[str, Any]) -> None:
             _state.update(status=status, result=result, error=error, finished_at=time.time())
             _state["progress"] = {**_state["progress"], "current": None}
         try:
-            _finish_audit(db, user, path, status, result, error)
+            _finish_audit(db, user, path, status, result, error, options.mode)
         finally:
             _close_db(db)
 

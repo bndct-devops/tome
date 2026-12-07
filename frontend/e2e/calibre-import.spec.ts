@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { seed, login, apiToken, apiGet, CALIBRE_DIR } from './helpers'
+import { seed, login, apiToken, apiGet, CALIBRE_DIR, LIBRARY_DIR } from './helpers'
 
-// Admin > Calibre import: check a Calibre library, import it by copy, put the
-// result away. The `calibre` scenario builds the library in e2e/.data/calibre:
+// Admin > Calibre import: check a Calibre library, import it by copy or to use
+// in place, put the result away. The `calibre` scenario builds the library in e2e/.data/calibre:
 // five importable books (one with an EPUB and a PDF, so 6 files), one that is
 // AZW3 only (needs conversion) and one whose only file is gone (skipped).
 
@@ -26,6 +26,21 @@ function listing(root: string): string[] {
   }
   const st = fs.lstatSync(root)
   out.push(`. dir ${st.mtimeMs}`)
+  walk(root)
+  return out
+}
+
+/** Every file (not folder) under `root`, relative; [] when it does not exist. */
+function filesUnder(root: string): string[] {
+  if (!fs.existsSync(root)) return []
+  const out: string[] = []
+  const walk = (dir: string) => {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const full = path.join(dir, name)
+      if (fs.lstatSync(full).isDirectory()) walk(full)
+      else out.push(path.relative(root, full))
+    }
+  }
   walk(root)
   return out
 }
@@ -129,6 +144,51 @@ test.describe('calibre import', () => {
     await expect(page.getByRole('heading', { name: 'Import finished' })).toBeVisible()
     await expect(stat(page, 'Books imported')).toHaveText('5')
     expect(await noOverflow()).toBe(true)
+  })
+
+  test('use in place: the books are in Tome, nothing is copied, the files are marked as in the Calibre folder', async ({ page, request }) => {
+    const before = listing(CALIBRE_DIR)
+    const libraryBefore = filesUnder(LIBRARY_DIR)
+
+    await checkLibrary(page)
+    await expect(page.getByText('Import 5 books', { exact: true })).toBeVisible()
+    // Default is the copy; the choice changes the sentence under it.
+    await expect(page.getByRole('radio', { name: 'Copy into Tome' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('radio', { name: 'Use in place' }).click()
+    await expect(page.getByRole('radio', { name: 'Use in place' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByText(/^No copy and no extra disk space/)).toBeVisible()
+    await expect(page.getByText(/Nothing is copied, so no extra space is needed\.$/)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Start import' }).click()
+    await expect(page.getByRole('heading', { name: 'Import finished' })).toBeVisible()
+    await expect(stat(page, 'Books imported')).toHaveText('5')
+    await expect(stat(page, 'Files used in place')).toHaveText('6')
+    await expect(page.getByText('Files copied', { exact: true })).toHaveCount(0)
+    const { body: state } = await apiGet<{ options: { mode?: string } | null; result: { mode?: string } | null }>(request, token, '/api/admin/calibre/import')
+    expect(state.options?.mode).toBe('reference')
+    expect(state.result?.mode).toBe('reference')
+
+    // The books are in Tome; Tome's library folder got no book file; the Calibre folder is as it was.
+    const { body: books } = await apiGet<{ id: number; title: string }[]>(request, token, '/api/books?limit=100')
+    expect(books.map(b => b.title).sort()).toEqual([
+      'Copper Weather',
+      'Moss Road',
+      'Paper Harbour',
+      'Salt and Ember',
+      'The Lantern Keeper',
+    ])
+    expect(filesUnder(LIBRARY_DIR)).toEqual(libraryBefore)
+    expect(listing(CALIBRE_DIR)).toEqual(before)
+
+    const twin = books.find(b => b.title === 'Salt and Ember')!
+    const { body: detail } = await apiGet<{ files: { format: string; external?: boolean }[] }>(request, token, `/api/books/${twin.id}`)
+    expect(detail.files.map(f => f.format).sort()).toEqual(['epub', 'pdf'])
+    expect(detail.files.every(f => f.external === true)).toBe(true)
+
+    // The book page marks each file as living in the Calibre folder.
+    await page.goto(`/books/${twin.id}`)
+    await expect(page.getByText('In Calibre folder', { exact: true })).toHaveCount(2)
+    await expect(page.getByText('In Calibre folder', { exact: true }).first()).toBeVisible()
   })
 
   test('a second import of the same library is refused: nothing to import', async ({ request }) => {
