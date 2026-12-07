@@ -423,6 +423,14 @@ async def lifespan(app: FastAPI):
     from backend.services.book_types import seed_book_types
     with SessionLocal() as db:
         seed_book_types(db)
+    try:
+        from backend.services.oidc import sso_only_lockout_warning
+        with SessionLocal() as db:
+            _lockout = sso_only_lockout_warning(db)
+        if _lockout:
+            logger.warning(_lockout)
+    except Exception:
+        logger.exception("SSO lockout check failed (continuing startup)")
 
     # Repair collateral from the first 2.2.0 build's Hardcover shelf mirror
     # (wrongly-dismissed follows/wishes; see repair_shelf_sync_collateral).
@@ -1178,6 +1186,12 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     # TLS deployment without breaking plain-http local dev.
     from starlette.middleware.sessions import SessionMiddleware
     settings.ensure_dirs()
+    if (settings.oidc_only or settings.oidc_auto_connect) and not settings.oidc_configured:
+        logger.warning(
+            "TOME_OIDC_ONLY / TOME_OIDC_AUTO_CONNECT are set but SSO is not fully "
+            "configured (TOME_OIDC_ENABLED, issuer, client id and secret). Both are "
+            "ignored and password sign-in stays on."
+        )
     _session_secure = (
         (settings.oidc_redirect_url or settings.public_url or "").lower().startswith("https")
     )

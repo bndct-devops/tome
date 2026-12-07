@@ -22,6 +22,7 @@ import { Pill, PillGroup, Input, Select, Checkbox, FormLabel, Textarea, Glide, G
 import { saveWeekStart, type WeekStart } from '@/lib/goals'
 import { ModalShell } from '@/components/ModalShell'
 import { api } from '@/lib/api'
+import { useSsoConfig } from '@/lib/sso'
 import { SUPPORTERS } from '@/lib/supporters'
 import { cn, formatLongDate } from '@/lib/utils'
 import {
@@ -179,11 +180,12 @@ function AccountSection() {
   const { t } = useLingui()
 
   // ── SSO linking ────────────────────────────────────────────────────────────
-  const [ssoEnabled, setSsoEnabled] = useState(false)
+  const sso = useSsoConfig()
+  const ssoEnabled = sso?.enabled === true
+  const ssoOnly = sso?.only === true
   const [ssoMsg, setSsoMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [linkingSso, setLinkingSso] = useState(false)
   useEffect(() => {
-    api.get<{ enabled: boolean }>('/auth/oidc/config').then(r => setSsoEnabled(r.enabled)).catch(() => {})
     const p = new URLSearchParams(window.location.search)
     if (p.get('sso_linked')) {
       setSsoMsg({ ok: true, text: t`SSO sign-in linked to your account.` })
@@ -324,7 +326,12 @@ function AccountSection() {
             {/* Password */}
             <div className="py-6 first:pt-0 last:pb-0">
               <p className="text-[15px] font-semibold text-foreground mb-3"><Trans>Change password</Trans></p>
-              {user?.auth_source === 'oidc' ? (
+              {ssoOnly ? (
+                <p className="text-sm text-muted-foreground max-w-sm">
+                  <Trans>Password sign-in is turned off on this server. You sign in through
+                  your identity provider.</Trans>
+                </p>
+              ) : user?.auth_source === 'oidc' ? (
                 <p className="text-sm text-muted-foreground max-w-sm">
                   <Trans>You're signed in via SSO. Manage your credentials at your identity
                   provider; there's no Tome password to change.</Trans>
@@ -393,7 +400,9 @@ function AccountSection() {
                 ) : (
                   <div className="space-y-3 max-w-sm">
                     <p className="text-sm text-muted-foreground">
-                      {user?.auth_source === 'oidc'
+                      {ssoOnly
+                        ? <Trans>This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out.</Trans>
+                        : user?.auth_source === 'oidc'
                         ? <Trans>Link your identity provider to this account so you can sign in with SSO. Your existing login keeps working.</Trans>
                         : <Trans>Link your identity provider to this account so you can sign in with SSO. Your existing login and password keep working.</Trans>}
                     </p>

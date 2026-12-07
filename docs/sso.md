@@ -2,8 +2,8 @@
 
 Authenticate to Tome with an external OpenID Connect provider — [Pocket ID](https://pocket-id.org),
 Authelia, Authentik, Keycloak, Zitadel, Google, and others. SSO is **additive and off by default**:
-local username/password login always stays, and at least one local admin remains a break-glass login
-regardless of your IdP's state.
+local username/password login stays, and a local admin remains a break-glass login regardless of your
+IdP's state. If you want SSO to be the only way in, see [Only SSO, and skipping the sign-in page](#only-sso-and-skipping-the-sign-in-page).
 
 ---
 
@@ -59,6 +59,8 @@ To keep the secret out of the environment, set `TOME_OIDC_CLIENT_SECRET_FILE` to
 | `TOME_OIDC_ALLOWED_GROUP` | If set, membership is required to sign in at all. |
 | `TOME_OIDC_GROUPS_CLAIM` | Claim carrying group membership (default `groups`). |
 | `TOME_OIDC_BUTTON_LABEL` | Login-page button text (default `Sign in with SSO`). |
+| `TOME_OIDC_ONLY` | Turn password sign-in off (default `false`). See [below](#only-sso-and-skipping-the-sign-in-page). |
+| `TOME_OIDC_AUTO_CONNECT` | Send signed-out visitors straight to the IdP (default `false`). See [below](#only-sso-and-skipping-the-sign-in-page). |
 
 A "Sign in with SSO" button then appears on the login page.
 
@@ -83,6 +85,63 @@ To keep your existing account (library, progress, shelves) instead of creating a
 > Tome only auto-links by email when the IdP marks the email `verified` — many providers (including
 > Pocket ID) don't, which is why explicit linking exists.
 
+## Only SSO, and skipping the sign-in page
+
+Two optional settings, each usable on its own. Both count only while SSO itself is fully configured:
+if the issuer, client ID or secret is missing, Tome ignores them, says so in the log, and keeps
+password sign-in on.
+
+### `TOME_OIDC_ONLY=true`: no passwords
+
+- The sign-in page shows the SSO button and Quick Connect, and no password form.
+- Tome refuses the account password everywhere: the web sign-in, the apps and OPDS. The answer is the
+  same for a right and a wrong password.
+- Nobody is signed out when you turn it on. Sessions that exist keep working.
+- The KOReader plugin, KOSync, linked readers and API tokens are not affected: they use their own keys.
+- **OPDS** apps sign in with an OPDS PIN (Settings → Access) instead of the account password.
+- **The Tome app** and anything else that asks for a password signs in with Quick Connect: start it
+  on the device, approve the code in a browser where you are signed in.
+
+**Before you turn it on, link every existing account** (see [Adding SSO to an existing account](#adding-sso-to-an-existing-account)).
+An account without a link cannot sign in again once it is signed out. Settings tells the people it
+concerns while their session lasts.
+
+**On a new server** there is no setup page, and the first account comes from SSO, also with
+`TOME_OIDC_AUTO_CREATE=false`. Who becomes admin depends on `TOME_OIDC_ADMIN_GROUP`:
+
+- **Set (recommended, and needed on an IdP that other people use):** your IdP decides. The first
+  account must be a member of that group; anyone else is turned away until one of them has signed in.
+- **Not set:** the first person who signs in becomes the admin, like the first person on the setup
+  page. Role sync leaves this account alone. `TOME_OIDC_ALLOWED_GROUP` still applies.
+
+**New people** get their account from their first SSO sign-in. "Add user" in Admin still asks for a
+temporary password that nobody will use; it only helps when your IdP reports the same, verified email.
+
+**If your IdP is down** nobody can sign in, the admin included: there is no break-glass login in this
+mode. The sign-in page then shows an error and Quick Connect still works from a device that is signed
+in. To get back in with a password, remove `TOME_OIDC_ONLY` and restart. That only helps accounts that
+have a password: accounts made through SSO have none. If you want that way back, give your admin
+account a password under Admin → Users while you are signed in.
+
+At start, Tome warns in its log when the setting is on and no admin account is linked to SSO.
+
+### `TOME_OIDC_AUTO_CONNECT=true`: no click
+
+- Opening Tome signed out goes straight to your IdP. With a session there, you land in Tome without
+  seeing the sign-in page.
+- After **Log out** the sign-in page stays and waits for a click. Otherwise you would be signed
+  straight back in. This holds for every tab of that browser, until somebody signs in there again.
+- If the sign-in fails or your IdP cannot be reached, the page shows the error and does not try again
+  by itself.
+- `https://tome.example.com/login?local=1` opens the sign-in page without the redirect, for example
+  to use a password (unless `TOME_OIDC_ONLY` is on).
+
+### The classic interface
+
+With `TOME_UI=classic` both settings work on the server, but the classic sign-in page is frozen: it
+keeps its password form (a password attempt answers that password sign-in is turned off) and it does
+not redirect by itself. Its SSO button signs in as usual.
+
 ## Behind a reverse proxy
 
 Behind a TLS-terminating proxy, the app server sees plain `http` internally, so Tome could hand your
@@ -99,3 +158,6 @@ registered in your IdP client.
 
 Logging out of Tome clears the Tome session only — it does not end your IdP session. To fully sign
 out, also log out at your identity provider.
+
+With `TOME_OIDC_AUTO_CONNECT` the sign-in page waits for a click after a log out, in every tab of
+that browser.

@@ -123,7 +123,12 @@ PASSWORD_CHANGE_DETAIL = "Change your temporary password before using this accou
 
 
 def refuse_if_password_change_pending(user) -> None:
-    """403 for an account that must still replace its temporary password."""
+    """403 for an account that must still replace its temporary password.
+
+    Not with SSO as the only sign-in: that password is never used and cannot
+    be changed, so waiting for it would lock the account out for good."""
+    if settings.oidc_only_active:
+        return
     if user is not None and getattr(user, "must_change_password", False):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=PASSWORD_CHANGE_DETAIL)
 
@@ -348,7 +353,12 @@ def get_current_user_basic(
         login_throttle.throttle.failure(throttle_key)
         raise _unauth
 
-    password_ok = bcrypt.checkpw(credentials.password.encode(), user.hashed_password.encode())
+    # With SSO as the only sign-in the account password opens nothing, OPDS
+    # included: a catalogue app signs in with an OPDS PIN.
+    password_ok = (
+        not settings.oidc_only_active
+        and bcrypt.checkpw(credentials.password.encode(), user.hashed_password.encode())
+    )
     if not password_ok:
         # Fall back to checking OPDS PINs
         from backend.models.opds_pin import OpdsPin

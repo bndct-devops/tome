@@ -11,6 +11,13 @@ Invariants:
 - **Break-glass:** OIDC role-sync only ever mutates ``auth_source='oidc'`` users.
   A local account linked by email keeps its role/admin under Tome's control, so a
   misconfigured IdP can't lock the operator out.
+- **First account with SSO only** (``TOME_OIDC_ONLY``): there is no setup page.
+  With ``TOME_OIDC_ADMIN_GROUP`` set, the IdP decides who is admin, as always:
+  on a server without accounts only a member of that group may create the
+  first one (even with auto-create off), and it is an ordinary ``oidc`` admin.
+  Without an admin group nobody could ever be admin, so the first person to
+  sign in becomes it, as a ``local`` account without a usable password:
+  ``local`` keeps role-sync from taking the role away at the next sign-in.
 """
 from __future__ import annotations
 
@@ -135,15 +142,28 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
                   details={"auth_source": user.auth_source})
 
     # 3. Else provision a new SSO user, or deny.
+    # With SSO as the only sign-in, a server without accounts has no setup
+    # page, so its first account is made here even with auto-create off
+    # (nobody could ever get in otherwise). Who that may be: a member of the
+    # admin group when one is configured, else whoever signs in first.
+    empty = user is None and s.oidc_only_active and db.query(User).count() == 0
+    by_group = bool(s.oidc_admin_group)
+    first_admin = empty and (not by_group or s.oidc_admin_group in groups)
     if user is None:
-        if not s.oidc_auto_create:
+        if empty and not first_admin:
+            # An admin group exists and this person is not in it: the server
+            # stays empty until one of its members has signed in.
+            audit(db, "auth.oidc_denied", username=str(claims.get("preferred_username") or sub),
+                  details={"reason": "first account must be in the admin group"})
+            raise NotAllowed("the first account must be a member of the admin group")
+        if not s.oidc_auto_create and not first_admin:
             audit(db, "auth.oidc_denied", username=str(claims.get("preferred_username") or sub),
                   details={"reason": "auto-create disabled, no matching account"})
             raise NoSuchUser("no matching Tome account and auto-create is off")
         username = _unique_username(
             db, claims.get("preferred_username") or (email.split("@")[0] if email else sub)
         )
-        role = map_role(groups)
+        role = "admin" if first_admin else map_role(groups)
         # Adopt the IdP email for this NEW account whenever it's present and not
         # already taken by another account. Verification matters for *linking* to
         # an existing local account (step 2, where hijack risk lives) — not for a
@@ -159,7 +179,9 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
             is_active=True,
             is_admin=(role == "admin"),
             role=role,
-            auth_source="oidc",
+            # Without an admin group, "local" keeps role-sync from demoting
+            # the first admin (see the top). With one, the IdP stays in charge.
+            auth_source="local" if first_admin and not by_group else "oidc",
             oidc_sub=sub,
             oidc_issuer=issuer,
             must_change_password=False,
@@ -168,7 +190,7 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
         db.flush()
         db.add(UserPermission(user_id=user.id))
         audit(db, "auth.oidc_provisioned", user_id=user.id, username=user.username,
-              details={"role": role})
+              details={"role": role, "first_admin": True} if first_admin else {"role": role})
 
     if not user.is_active:
         raise Inactive("account disabled")
@@ -179,9 +201,36 @@ def resolve_user_from_claims(db: Session, claims: dict) -> User:
         user.role = new_role
         user.is_admin = (new_role == "admin")
 
+    # An admin-made account waits for its first password change, which blocks
+    # the web and every device. With SSO as the only sign-in that password is
+    # never used, so signing in through the IdP settles it.
+    if s.oidc_only_active and user.must_change_password:
+        user.must_change_password = False
+
     db.commit()
     db.refresh(user)
     return user
+
+
+def sso_only_lockout_warning(db: Session) -> str | None:
+    """What to tell the operator at start when SSO is the only sign-in but no
+    admin can use it: there are accounts, and none of the active admins is
+    linked to an IdP identity. Such a server has no admin once the current
+    sessions end, unless the IdP's admin group or a verified email gets one in.
+    """
+    if not settings.oidc_only_active:
+        return None
+    admins = db.query(User).filter(
+        User.is_active.is_(True), (User.is_admin.is_(True)) | (User.role == "admin")
+    ).all()
+    if not admins or any(a.oidc_sub for a in admins):
+        return None
+    return (
+        "TOME_OIDC_ONLY is on, but no admin account is linked to SSO. Unless your "
+        "identity provider's admin group or a verified email matches one, nobody can "
+        "sign in as admin once the current sessions end. Remove TOME_OIDC_ONLY, sign "
+        "in, link the account under Settings > Single sign-on, then turn it on again."
+    )
 
 
 def link_oidc_to_user(db: Session, user_id: int, claims: dict) -> User:

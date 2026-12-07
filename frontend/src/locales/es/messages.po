@@ -682,11 +682,6 @@ msgstr "{0, plural, one {Mejor racha: # día} other {Mejor racha: # días}}"
 msgid "{0, plural, one {book} other {books}}"
 msgstr ""
 
-#. placeholder {0}: ref.books
-#: src/components/CalibreImport.tsx
-#~ msgid "{0, plural, one {Bring # book into Tome's library} other {Bring # books into Tome's library}}"
-#~ msgstr ""
-
 #. placeholder {0}: healthData.missing.length
 #: src/components/LibraryHealth.tsx
 msgid "{0, plural, one {Confirm: remove # entry} other {Confirm: remove # entries}}"
@@ -800,11 +795,6 @@ msgstr "{0, plural, one {Se ha enviado # libro al dispositivo} other {Se han env
 #: src/pages/AdminPage.tsx
 msgid "{0, plural, one {Suggested match:} other {Suggested matches:}}"
 msgstr "{0, plural, one {Coincidencia sugerida:} other {Coincidencias sugeridas:}}"
-
-#. placeholder {0}: ref.books
-#: src/components/CalibreImport.tsx
-#~ msgid "{0, plural, one {Tome uses # book from the Calibre folder already. Copy into Tome brings it into Tome's library.} other {Tome uses # books from the Calibre folder already. Copy into Tome brings them into Tome's library.}}"
-#~ msgstr ""
 
 #. placeholder {0}: ref.books
 #: src/components/CalibreImport.tsx
@@ -1475,20 +1465,12 @@ msgid "{more, plural, one {# more finished} other {# more finished}}"
 msgstr ""
 
 #: src/components/CalibreImport.tsx
-#~ msgid "{moved, plural, one {# file moved inside Calibre since it was imported, so Tome cannot open it.} other {# files moved inside Calibre since they were imported, so Tome cannot open them.}}"
-#~ msgstr ""
-
-#: src/components/CalibreImport.tsx
 msgid "{moved, plural, one {# file moved inside Calibre since it was imported. The import finds it again.} other {# files moved inside Calibre since they were imported. The import finds them again.}}"
 msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "{moved, plural, one {# file moved since it was imported, so Tome cannot open it.} other {# files moved since they were imported, so Tome cannot open them.}}"
 msgstr ""
-
-#: src/components/CalibreImport.tsx
-#~ msgid "{moved, plural, one {Find # moved file again} other {Find # moved files again}}"
-#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "{moved, plural, one {Find it again} other {Find them again}}"
@@ -3271,10 +3253,6 @@ msgid "Amber"
 msgstr "Ámbar"
 
 #: src/components/CalibreImport.tsx
-#~ msgid "An earlier import brought these in. They are not copied twice."
-#~ msgstr ""
-
-#: src/components/CalibreImport.tsx
 msgid "An earlier import brought these in. They are not imported twice."
 msgstr ""
 
@@ -4062,14 +4040,6 @@ msgid "Breadcrumb"
 msgstr "Ruta de navegación"
 
 #: src/pages/AdminPage.tsx
-#~ msgid "Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books and their metadata into its own library, or uses them in place. The Calibre folder is only read, never changed."
-#~ msgstr ""
-
-#: src/pages/AdminPage.tsx
-#~ msgid "Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books and their metadata into its own library. The Calibre folder is only read, never changed."
-#~ msgstr ""
-
-#: src/pages/AdminPage.tsx
 msgid "Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books into its own library, or uses them where they are. The Calibre folder is only read, never changed."
 msgstr ""
 
@@ -4246,10 +4216,6 @@ msgstr "Capítulos"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Chart type"
 msgstr "Tipo de gráfico"
-
-#: src/pages/AdminPage.tsx
-#~ msgid "Check a Calibre library before bringing it into Tome. The check reads the library and reports what it finds; it changes nothing and imports nothing yet."
-#~ msgstr ""
 
 #: src/components/CalibreCheck.tsx
 msgid "Check again"
@@ -7715,10 +7681,6 @@ msgstr "Faltan"
 msgid "Missing, empty, damaged or copy-protected files. Open this row to see what is wrong with each."
 msgstr ""
 
-#: src/components/CalibreImport.tsx
-#~ msgid "Missing, empty, damaged or copy-protected files. The check report says what is wrong with each."
-#~ msgstr ""
-
 #: src/pages/DashboardPage.tsx
 msgid "Missing: {filterMissingLabel}"
 msgstr "Faltan: {filterMissingLabel}"
@@ -8698,10 +8660,6 @@ msgstr "No contabilizada"
 msgid "Not enough free space: the books need {need} and {free} is free."
 msgstr ""
 
-#: src/components/CalibreImport.tsx
-#~ msgid "Not enough free space: the books need {needLine} and {free} is free."
-#~ msgstr ""
-
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "Not enough reading history yet."
@@ -8877,10 +8835,6 @@ msgstr ""
 #: src/pages/DashboardPage.tsx
 msgid "Nothing matched “{search}”"
 msgstr "Nada coincide con “{search}”"
-
-#: src/components/CalibreImport.tsx
-#~ msgid "Nothing new to import"
-#~ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "Nothing new was in the file."
@@ -9514,6 +9468,10 @@ msgstr "La contraseña debe tener al menos 8 caracteres"
 #: src/components/ForcePasswordChange.tsx
 msgid "Password must be at least 8 characters."
 msgstr "La contraseña debe tener al menos 8 caracteres."
+
+#: src/pages/SettingsPage.tsx
+msgid "Password sign-in is turned off on this server. You sign in through your identity provider."
+msgstr ""
 
 #: src/pages/SettingsPage.tsx
 msgid "Password updated successfully"
@@ -11539,6 +11497,10 @@ msgstr "Encoge o amplía esta tarjeta para que se ajuste a su contenido. Desacti
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
+#: src/pages/LoginPage.tsx
+msgid "Sign in again to open your library"
+msgstr ""
+
 #: src/pages/LinkReaderPage.tsx
 msgid "Sign in first"
 msgstr ""
@@ -11685,10 +11647,6 @@ msgstr ""
 #: src/components/WhatsNewPanel.tsx
 msgid "Something broken or missing?"
 msgstr "¿Algo no funciona o falta algo?"
-
-#: src/components/CalibreImport.tsx
-#~ msgid "Something went wrong while copying these. The error is under each book; run the import again to retry them."
-#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "Something went wrong while importing these. The error is under each book; run the import again to retry them."
@@ -12084,6 +12042,10 @@ msgstr "Etiquetas"
 msgid "Tags (comma-separated)"
 msgstr "Etiquetas (separadas por comas)"
 
+#: src/pages/LoginPage.tsx
+msgid "Taking you to sign-in…"
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tall"
 msgstr ""
@@ -12373,6 +12335,10 @@ msgstr "La dirección del remitente. Obligatoria si no hay usuario; si lo hay, s
 msgid "The shape of your year"
 msgstr ""
 
+#: src/pages/LoginPage.tsx
+msgid "The sign-in service could not be reached. Try again in a moment."
+msgstr ""
+
 #: src/components/stats/SessionLog.tsx
 msgid "The triangle marks an implausibly long session. Scissors shorten a session, the bin deletes it."
 msgstr "El triángulo marca una sesión de duración inverosímil. Las tijeras acortan una sesión y la papelera la elimina."
@@ -12473,6 +12439,10 @@ msgstr ""
 msgid "They moved inside the Calibre folder since an earlier import, for example after a title edit in Calibre. Tome uses them from their new place."
 msgstr ""
 
+#: src/pages/SettingsPage.tsx
+msgid "This account is not linked to your identity provider yet. Password sign-in is turned off on this server, so link it now: without the link you cannot sign in again after signing out."
+msgstr ""
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "This board is empty."
 msgstr "Este panel está vacío."
@@ -12492,10 +12462,6 @@ msgstr ""
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "This browser has no share sheet for images. On a phone, Share opens it with the images attached."
 msgstr ""
-
-#: src/components/CalibreCheck.tsx
-#~ msgid "This check only reads. Nothing in the Calibre folder was changed, and nothing was imported."
-#~ msgstr ""
 
 #: src/components/ConnectPhoneModal.tsx
 msgid "This code has expired."
@@ -12520,10 +12486,6 @@ msgstr "Este es el informe"
 #: src/components/CalibreImport.tsx
 msgid "This library was written by a Calibre version Tome was not tested with. Confirm to import it anyway."
 msgstr ""
-
-#: src/components/CalibreImport.tsx
-#~ msgid "This library was written by a Calibre version Tome was not tested with. Read the report above first. Import anyway?"
-#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "This library was written by a Calibre version Tome was not tested with. Read the report below first. Import anyway?"
@@ -12819,10 +12781,6 @@ msgstr ""
 msgid "Tome cannot use this folder as a Calibre library: {detail}"
 msgstr ""
 
-#: src/components/CalibreImport.tsx
-#~ msgid "Tome copies the books into its own library and takes Calibre's metadata with them. The Calibre folder is only read: nothing in it is changed, moved or deleted."
-#~ msgstr ""
-
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Tome did not answer in time. The list shows what is saved; try again if needed."
 msgstr ""
@@ -12838,10 +12796,6 @@ msgstr ""
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "Tome has no reading time for this year, only the books you marked as read."
 msgstr ""
-
-#: src/components/CalibreImport.tsx
-#~ msgid "Tome has the same files, so nothing was copied for these."
-#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "Tome has the same files, so nothing was imported for these."
@@ -13861,6 +13815,10 @@ msgstr "Tendrás que volver a iniciar sesión aquí."
 #: src/pages/SettingsPage.tsx
 msgid "You're signed in via SSO. Manage your credentials at your identity provider; there's no Tome password to change."
 msgstr "Has iniciado sesión con SSO. Gestiona tus credenciales en tu proveedor de identidad; no hay ninguna contraseña de Tome que cambiar."
+
+#: src/pages/LoginPage.tsx
+msgid "You're signed out"
+msgstr ""
 
 #: src/components/goals/GoalDialog.tsx
 msgid "You've read {recent} a day over the last {recentDays} days."

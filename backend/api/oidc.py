@@ -60,6 +60,10 @@ def oidc_config():
     return {
         "enabled": settings.oidc_configured,
         "button_label": settings.oidc_button_label,
+        # Password sign-in is off (TOME_OIDC_ONLY): no password form.
+        "only": settings.oidc_only_active,
+        # The sign-in page goes straight to the IdP (TOME_OIDC_AUTO_CONNECT).
+        "auto_connect": settings.oidc_auto_connect_active,
     }
 
 
@@ -82,7 +86,15 @@ async def oidc_login(request: Request):
     if redirect_uri is None:
         return _error_redirect("misconfigured")
     oauth = get_oauth()
-    return await oauth.tome_oidc.authorize_redirect(request, redirect_uri)
+    try:
+        return await oauth.tome_oidc.authorize_redirect(request, redirect_uri)
+    except Exception as exc:
+        # Authlib reads the IdP's discovery document here. With the automatic
+        # redirect this is every signed-out visitor's first request, so an IdP
+        # that is down must land on the sign-in page (where Quick Connect still
+        # works), not on a bare 500.
+        log.warning("OIDC: the identity provider could not be reached: %s", exc)
+        return _error_redirect("unreachable")
 
 
 @router.get("/callback")
