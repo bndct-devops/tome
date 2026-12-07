@@ -109,6 +109,10 @@ class BookFile(Base):
     file_size: Mapped[Optional[int]] = mapped_column(Integer)
     content_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
     added_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    # True = the file lives outside Tome's library (a Calibre library imported
+    # by reference) and is read-only for Tome: nothing ever moves, renames,
+    # rewrites or deletes it. Deleting the book removes only the rows.
+    external: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
 
     book: Mapped["Book"] = relationship("Book", back_populates="files")
 

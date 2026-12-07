@@ -121,7 +121,12 @@ def record_served_artifact(db: Session, book_id: int, book_file, served_path) ->
     so hash exactly what goes over the wire.
     """
     import os
-    kind = "raw" if os.path.samefile(served_path, book_file.file_path) else "baked"
+    try:
+        kind = "raw" if os.path.samefile(served_path, book_file.file_path) else "baked"
+    except OSError:
+        # A file is gone (a moved or deleted source); the caller answers
+        # that, the bookkeeping must not turn it into a server error.
+        return
     try:
         record_ko_hash(db, book_id, ko_partial_md5(served_path), kind)
         db.commit()

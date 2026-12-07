@@ -13,9 +13,11 @@ export const MEMBER = { username: 'e2e-member', password: 'e2e-password-1' }
 export const GUEST = { username: 'e2e-guest', password: 'e2e-password-1' }
 export const LIBRARY_DIR = path.join(E2E_DIR, '.data', 'library')
 export const BINDERY_DIR = path.join(E2E_DIR, '.data', 'bindery')
+/** The Calibre library the `calibre` scenario builds. */
+export const CALIBRE_DIR = path.join(E2E_DIR, '.data', 'calibre')
 
 /** Reset the sandbox DB + library and load a scenario (see e2e/seed.py). */
-export function seed(scenario: 'orphans' | 'duplicates' | 'many' | 'race' | 'shelves' | 'sessions' | 'stats' | 'goals' | 'goals-history' | 'goal-entry' | 'lengths' | 'reset', count?: number) {
+export function seed(scenario: 'orphans' | 'duplicates' | 'many' | 'race' | 'shelves' | 'sessions' | 'stats' | 'goals' | 'goals-history' | 'goal-entry' | 'lengths' | 'calibre' | 'reset', count?: number) {
   const args = [path.join(E2E_DIR, 'seed.py'), scenario]
   if (count !== undefined) args.push(String(count))
   execFileSync(PYTHON, args, { stdio: 'pipe' })

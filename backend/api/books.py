@@ -1068,7 +1068,13 @@ def library_health(
                     "format": bf.format,
                     "path": str(actual_path.relative_to(settings.library_dir)) if actual_path.is_relative_to(settings.library_dir) else str(actual_path),
                     "book_file_count": len(book.files),
+                    "external": bool(bf.external),
                 })
+                continue
+
+            # A file used where it is (outside Tome's library) has no place in
+            # Tome's layout and is never moved, so it is never "misplaced".
+            if bf.external:
                 continue
 
             expected_rel = get_library_path(meta, actual_path.name, type_layout(book.book_type))
@@ -1179,9 +1185,15 @@ def reorganize_files(
 
     moved: list[dict] = []
     errors: list[dict] = []
+    skipped: list[dict] = []
     affected_dirs: set[Path] = set()
 
     for bf in files:
+        if bf.external:
+            # Used where it is (e.g. a Calibre library imported by reference):
+            # Tome never moves it.
+            skipped.append({"file_id": bf.id, "error": "file is outside Tome's library and is never moved"})
+            continue
         book = books[bf.book_id]
         meta = {
             "title": book.title,
@@ -1236,7 +1248,7 @@ def reorganize_files(
                   username=current_user.username,
                   details={"moved": len(moved), "folders_removed": len(folders_removed)})
 
-    return {"moved": moved, "errors": errors, "folders_removed": folders_removed}
+    return {"moved": moved, "errors": errors, "skipped": skipped, "folders_removed": folders_removed}
 
 
 # ── Metadata audit ───────────────────────────────────────────────────────────
@@ -2558,9 +2570,12 @@ def _delete_book_record(book: Book, db: Session, actor: User) -> None:
     Delete the row first, remove files after. A crash between the two leaves
     orphaned files that the next scan re-imports; the reverse order leaves a
     permanent ghost row (files gone, nothing on disk to heal it from).
+
+    An external file (one used where it is, e.g. in a Calibre library
+    imported by reference) is never touched: only its row goes.
     """
     deleted_id, deleted_title = book.id, book.title
-    file_paths = [Path(bf.file_path) for bf in book.files]
+    file_paths = [Path(bf.file_path) for bf in book.files if not bf.external]
     cover_file = settings.covers_dir / book.cover_path if book.cover_path else None
 
     # A file-less book made from a reader's sync must not come back from the

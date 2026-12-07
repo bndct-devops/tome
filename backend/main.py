@@ -39,6 +39,7 @@ from backend.api import share as share_api
 from backend.services import outbound_notifications  # noqa: F401  (registers ORM fanout listeners)
 from backend.api import quick_connect
 from backend.api import admin_duplicates
+from backend.api import calibre as calibre_api
 from backend.api import word_count as word_count_api
 from backend.api import home
 from backend.api import bindery
@@ -71,6 +72,7 @@ from backend.models.wish import Wish  # noqa: F401
 from backend.models.notification import Notification  # noqa: F401
 from backend.models.reading_goal import ReadingGoal, ReadingGoalTarget  # noqa: F401
 from backend.models.book import BookChapter  # noqa: F401
+from backend.models.calibre_import import CalibreImport  # noqa: F401
 
 
 @asynccontextmanager
@@ -401,6 +403,7 @@ async def lifespan(app: FastAPI):
         migrate_book_cover_color(conn)
         migrate_reading_history_index(conn)
         migrate_api_key_kind(conn)
+        migrate_book_file_external(conn)
         # Hardcover Want-to-Read pull resolves shelf entries by matched book id
         # every cycle — create_all only builds indexes for brand-new tables, and
         # this must run after the hardcover_book_id column-add above.
@@ -1074,6 +1077,19 @@ def migrate_api_key_kind(conn) -> None:
         conn.commit()
 
 
+def migrate_book_file_external(conn) -> None:
+    """``book_files.external`` (a file used where it is, outside Tome's
+    library; see the model). Every file from before the column lives in Tome's
+    library, which is the default 0. An older Tome ignores the column and its
+    inserts get the default. Idempotent. Commits."""
+    from sqlalchemy import text
+
+    cols = {r[1] for r in conn.execute(text("PRAGMA table_info(book_files)")).fetchall()}
+    if cols and "external" not in cols:
+        conn.execute(text("ALTER TABLE book_files ADD COLUMN external BOOLEAN NOT NULL DEFAULT 0"))
+        conn.commit()
+
+
 def migrate_reader_page_attribution(conn) -> None:
     """Columns for pages attributed from a KOSync reader's page counter
     (services/kosync_stats.py, "page attribution"); create_all does not add
@@ -1218,6 +1234,7 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     app.include_router(stats.router, prefix="/api")
     app.include_router(quick_connect.router, prefix="/api")
     app.include_router(admin_duplicates.router, prefix="/api")
+    app.include_router(calibre_api.router, prefix="/api")
     app.include_router(word_count_api.router, prefix="/api")
     app.include_router(bindery.router, prefix="/api/bindery", tags=["bindery"])
     app.include_router(api_tokens.router, prefix="/api")

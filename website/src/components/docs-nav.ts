@@ -10,6 +10,7 @@ export const DOCS_NAV: DocGroup[] = [
       { href: '/docs',                    title: 'Welcome' },
       { href: '/docs/installation',       title: 'Installation' },
       { href: '/docs/first-run',          title: 'First-run setup' },
+      { href: '/docs/calibre',            title: 'Coming from Calibre' },
     ],
   },
   {

@@ -9,6 +9,8 @@ class BookFileOut(BaseModel):
     filename: str | None = None
     file_size: Optional[int] = None
     added_at: datetime
+    # The file is used where it is (outside Tome's library) and never changed by Tome.
+    external: bool = False
 
     class Config:
         from_attributes = True

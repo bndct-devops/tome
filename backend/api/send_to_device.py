@@ -230,9 +230,9 @@ def send_to_device(
         raise HTTPException(404, "Device not found")
 
     baked = get_baked_path(book, book_file)
-    record_served_artifact(db, book.id, book_file, baked)
     if not baked.exists():
         raise HTTPException(404, "Book file not found on disk")
+    record_served_artifact(db, book.id, book_file, baked)
 
     try:
         attachment_name = koreader_style_name(
@@ -306,10 +306,10 @@ def bulk_send_to_device(
             errors.append({"book_id": bid, "error": "No file available"})
             continue
         baked = get_baked_path(book, bf)
-        record_served_artifact(db, book.id, bf, baked)
         if not baked.exists():
             errors.append({"book_id": bid, "error": "File not found on disk"})
             continue
+        record_served_artifact(db, book.id, bf, baked)
         name = koreader_style_name(book.author, book.title, book.series_index, bf.format)
         to_send.append((book.title, name, baked, bf.format, book))
 
