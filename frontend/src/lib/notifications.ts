@@ -16,7 +16,10 @@ export interface NotificationOut {
 // ── API ────────────────────────────────────────────────────────────────────
 
 export function listNotifications(unread?: boolean): Promise<NotificationOut[]> {
-  const qs = unread != null ? `?unread=${unread}` : ''
+  // The zone lets the server date the Yearbook notice by the reader's own day.
+  // The api client adds the IANA name (`tz`) next to tz_offset, as for the Yearbook request.
+  const tz = `tz_offset=${new Date().getTimezoneOffset()}`
+  const qs = unread != null ? `?unread=${unread}&${tz}` : `?${tz}`
   return api.get<NotificationOut[]>(`/notifications${qs}`)
 }
 

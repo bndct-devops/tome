@@ -31,6 +31,7 @@ from backend.models.user_book_status import UserBookStatus
 from backend.services.audit import audit
 from backend.services.book_filters import apply_word_count_bounds
 from backend.services import cover_thumbs
+from backend.services.cover_color import refresh_cover_color
 from backend.models.library import Library
 from backend.models.user import User
 from pydantic import BaseModel as PydanticBaseModel
@@ -649,7 +650,7 @@ def get_series(
     # within a series, by volume (nulls last, then id), instead of one query
     # per series.
     volume_rows = (
-        db.query(Book.id, Book.series, Book.cover_path, Book.description, Book.author)
+        db.query(Book.id, Book.series, Book.cover_path, Book.cover_color, Book.description, Book.author)
         .filter(Book.status == "active", Book.series.isnot(None), visibility)
         .order_by(
             Book.series,
@@ -686,6 +687,7 @@ def get_series(
             "name": series_name,
             "book_count": len(series_books),
             "cover_book_id": cover_book.id if cover_book else None,
+            "cover_color": cover_book.cover_color if cover_book else None,
             "description": first_book.description,
             "author": first_book.author,
             "read_count": read_count,
@@ -713,6 +715,7 @@ def get_series(
             "name": "__unserialized__",
             "book_count": unserialized_count,
             "cover_book_id": first_unserialized.id if first_unserialized else None,
+            "cover_color": first_unserialized.cover_color if first_unserialized else None,
             "description": None,
             "author": None,
             "read_count": 0,
@@ -767,6 +770,7 @@ def get_series_detail(
             "title": b.title,
             "series_index": b.series_index,
             "cover_path": b.cover_path,
+            "cover_color": b.cover_color,
             "updated_at": b.updated_at.isoformat() if b.updated_at else None,
             "reading_status": st.status if st else "unread",
             "progress_pct": st.progress_pct if st else None,
@@ -1064,7 +1068,13 @@ def library_health(
                     "format": bf.format,
                     "path": str(actual_path.relative_to(settings.library_dir)) if actual_path.is_relative_to(settings.library_dir) else str(actual_path),
                     "book_file_count": len(book.files),
+                    "external": bool(bf.external),
                 })
+                continue
+
+            # A file used where it is (outside Tome's library) has no place in
+            # Tome's layout and is never moved, so it is never "misplaced".
+            if bf.external:
                 continue
 
             expected_rel = get_library_path(meta, actual_path.name, type_layout(book.book_type))
@@ -1175,9 +1185,15 @@ def reorganize_files(
 
     moved: list[dict] = []
     errors: list[dict] = []
+    skipped: list[dict] = []
     affected_dirs: set[Path] = set()
 
     for bf in files:
+        if bf.external:
+            # Used where it is (e.g. a Calibre library imported by reference):
+            # Tome never moves it.
+            skipped.append({"file_id": bf.id, "error": "file is outside Tome's library and is never moved"})
+            continue
         book = books[bf.book_id]
         meta = {
             "title": book.title,
@@ -1232,7 +1248,7 @@ def reorganize_files(
                   username=current_user.username,
                   details={"moved": len(moved), "folders_removed": len(folders_removed)})
 
-    return {"moved": moved, "errors": errors, "folders_removed": folders_removed}
+    return {"moved": moved, "errors": errors, "skipped": skipped, "folders_removed": folders_removed}
 
 
 # ── Metadata audit ───────────────────────────────────────────────────────────
@@ -1434,7 +1450,7 @@ def get_reader_pacing(
 
     wpm = None
     covered = rr.covered_book_ids(db, current_user.id)
-    secs_by_book = rr.book_seconds(db, current_user.id, DayCtx(0), covered, None, None)
+    secs_by_book = rr.book_seconds(db, current_user.id, DayCtx(0), covered, None, None, sessions=False)
     rows = (
         db.query(Book.id, Book.word_count)
         .join(UserBookStatus, UserBookStatus.book_id == Book.id)
@@ -1972,6 +1988,7 @@ async def bulk_fetch_metadata(
                     cover_path.parent.mkdir(parents=True, exist_ok=True)
                     cover_path.write_bytes(cover_data)
                     book.cover_path = cover_filename
+                    refresh_cover_color(book)
                     changed = True
                 except Exception:
                     pass  # cover fetch failure is non-fatal
@@ -2003,6 +2020,7 @@ class BulkMetadataUpdate(PydanticBaseModel):
     tags: Optional[list[str]] = None       # if set, REPLACE tags on all selected books
     tags_add: Optional[list[str]] = None   # if set, ADD these tags without removing existing
     book_type_id: Optional[int] = None
+    content_type: Optional[str] = None     # "volume" | "chapter"
 
 
 @router.put("/bulk-metadata")
@@ -2019,6 +2037,8 @@ def bulk_update_metadata(
         bt = db.get(BookType, body.book_type_id)
         if not bt:
             raise HTTPException(status_code=400, detail="Invalid book_type_id")
+    if body.content_type is not None and body.content_type not in ("volume", "chapter"):
+        raise HTTPException(status_code=400, detail="Invalid content_type")
 
     # Same rule as the single-book edit: members change only their own uploads.
     books, skipped_ids = editable_books(db, current_user, body.book_ids)
@@ -2038,6 +2058,8 @@ def bulk_update_metadata(
                     book.tags.append(BookTag(book_id=book.id, tag=t.strip(), source="user"))
         if bt is not None:
             book.book_type_id = bt.id
+        if body.content_type is not None:
+            book.content_type = body.content_type
     db.flush()
     from backend.services.fts import index_book
     for book in books:
@@ -2227,6 +2249,7 @@ async def set_book_cover(
         cover_path.write_bytes(data)
 
     book.cover_path = cover_filename
+    refresh_cover_color(book)
     # The file name is reused on a second upload, so mark the change by hand:
     # cover URLs are versioned by updated_at.
     book.updated_at = datetime.utcnow()
@@ -2547,9 +2570,12 @@ def _delete_book_record(book: Book, db: Session, actor: User) -> None:
     Delete the row first, remove files after. A crash between the two leaves
     orphaned files that the next scan re-imports; the reverse order leaves a
     permanent ghost row (files gone, nothing on disk to heal it from).
+
+    An external file (one used where it is, e.g. in a Calibre library
+    imported by reference) is never touched: only its row goes.
     """
     deleted_id, deleted_title = book.id, book.title
-    file_paths = [Path(bf.file_path) for bf in book.files]
+    file_paths = [Path(bf.file_path) for bf in book.files if not bf.external]
     cover_file = settings.covers_dir / book.cover_path if book.cover_path else None
 
     # A file-less book made from a reader's sync must not come back from the
@@ -2780,6 +2806,7 @@ def upload_book(
         added_by=current_user.id,
         book_type_id=book_type_id,
     )
+    refresh_cover_color(book)
     db.add(book)
     db.flush()
 
@@ -3157,6 +3184,7 @@ async def apply_metadata(
 
         cover_path.write_bytes(cover_data)
         book.cover_path = cover_filename
+        refresh_cover_color(book)
         book.updated_at = datetime.utcnow()   # same file name as the last fetch: bump the cover URL version
 
     db.flush()

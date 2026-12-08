@@ -46,4 +46,5 @@ export const DOCS = {
   troubleshooting: docsUrl('/docs/troubleshooting'),
   changelog:      docsUrl('/docs/changelog'),
   wishlist:       docsUrl('/docs/wishlist'),
+  calibre:        docsUrl('/docs/calibre'),
 } as const

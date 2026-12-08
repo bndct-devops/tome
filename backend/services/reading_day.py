@@ -17,10 +17,31 @@ from sqlalchemy import func
 
 ROLLOVER_HOURS = 4
 
+# The offsets a real clock can have, in JS getTimezoneOffset minutes: UTC+14
+# (Line Islands) is -840, UTC-12 (Baker Island) is +720. A client offset is
+# clamped into this range wherever it becomes a day (``clamp_offset``), so a
+# made-up offset can neither move "today" by more than a real zone could nor
+# overflow date arithmetic. Routes may also refuse values outside
+# ``TZ_OFFSET_LIMIT`` with a 422; the clamp is what every path relies on.
+TZ_OFFSET_MIN = -14 * 60
+TZ_OFFSET_MAX = 12 * 60
+TZ_OFFSET_LIMIT = 24 * 60
+# Longer than any IANA zone name; a longer ``tz`` is ignored like an unknown one.
+TZ_NAME_MAX = 64
+
+
+def clamp_offset(tz_offset_minutes) -> int:
+    """``tz_offset_minutes`` as an int inside [TZ_OFFSET_MIN, TZ_OFFSET_MAX]."""
+    try:
+        v = int(tz_offset_minutes or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return max(TZ_OFFSET_MIN, min(TZ_OFFSET_MAX, v))
+
 
 def effective_hours(tz_offset_minutes: int, rollover_hours: int = ROLLOVER_HOURS) -> int:
     """Hours to add to a UTC timestamp so its date() is the reading day."""
-    tz_hours = -(tz_offset_minutes // 60)
+    tz_hours = -(clamp_offset(tz_offset_minutes) // 60)
     return tz_hours - rollover_hours
 
 
@@ -106,11 +127,13 @@ def _transitions(tz_name: str, end_year: int) -> tuple[tuple[int, int], ...]:
 
 
 def _valid_tz(name: str | None) -> str | None:
-    if not name:
+    if not name or not isinstance(name, str) or len(name) > TZ_NAME_MAX:
         return None
     try:
         ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return None
+    except Exception:  # noqa: BLE001 - any other lookup failure is an unknown zone
         return None
     return name
 
@@ -128,6 +151,8 @@ class DayCtx:
     rollover_hours: int = ROLLOVER_HOURS
 
     def __post_init__(self) -> None:
+        # The one place a client offset becomes a day: clamped, see clamp_offset.
+        object.__setattr__(self, "tz_offset_minutes", clamp_offset(self.tz_offset_minutes))
         object.__setattr__(self, "tz_name", _valid_tz(self.tz_name))
 
     # ── internals ────────────────────────────────────────────────────────────
@@ -199,6 +224,27 @@ class DayCtx:
             lambda i: column >= i, shift))
 
     # ── Python side ──────────────────────────────────────────────────────────
+
+    def shifted_epochs(self, starts: list[int], *, rollover: bool = True) -> list[int]:
+        """Python twin of ``epoch_shifted`` / ``epoch_day`` for ascending epoch
+        seconds: each value moved by exactly the modifier the SQL CASE picks for
+        it, so ``shifted // 86400`` is the same day and ``% 86400`` the same time."""
+        if self.tz_name is None:
+            hours = self.rollover_hours if rollover else 0
+            s = effective_hours(self.tz_offset_minutes, hours) * 3600
+            return [t + s for t in starts]
+        from bisect import bisect_left
+        shift = self.rollover_hours * 60 if rollover else 0
+        trans = self._trans()
+        # The CASE takes the latest transition at or before the row, else the first offset.
+        out: list[int] = []
+        lo = 0
+        for k, (_, off) in enumerate(trans):
+            hi = bisect_left(starts, trans[k + 1][0], lo) if k + 1 < len(trans) else len(starts)
+            s = (off - shift) * 60
+            out.extend([t + s for t in starts[lo:hi]])
+            lo = hi
+        return out
 
     def py_day(self, epoch_seconds: int) -> date:
         """Reading day of an epoch timestamp."""

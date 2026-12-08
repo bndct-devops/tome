@@ -3,15 +3,19 @@ import { useNavigate, Navigate } from 'react-router-dom'
 import { LogIn, Smartphone, X, Clock, KeyRound } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { afterLoginPath } from '@/lib/afterLogin'
+import { SSO_LOGIN_URL, SSO_OFF, noteAutoRedirect, shouldAutoConnect, useSsoConfig, wasSignedOut } from '@/lib/sso'
 import { ThemePill } from '@/components/ThemeToggle'
 import { Pill } from '@/components/page'
-import { AuthError, AuthField, AuthFrame, AuthInput, AuthPanel, AuthPasswordInput, Spinner } from '@/components/auth/AuthPanel'
+import { AnimatePresence, m } from 'motion/react'
+import { Unfold, stepSwap } from '@/components/motion'
+import { AuthError, AuthField, AuthFrame, AuthInput, AuthPanel, AuthPasswordInput, Spinner, Wordmark } from '@/components/auth/AuthPanel'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 
 const API_BASE = '/api'
+
 
 // Human-readable messages for the ?sso_error= codes the OIDC callback bounces back.
 const SSO_ERRORS: Record<string, MessageDescriptor> = {
@@ -23,6 +27,7 @@ const SSO_ERRORS: Record<string, MessageDescriptor> = {
   no_account: msg`No Tome account is linked to this identity, and self-signup is disabled.`,
   inactive: msg`Your Tome account is disabled.`,
   oidc_error: msg`SSO sign-in failed. Please try again.`,
+  unreachable: msg`The sign-in service could not be reached. Try again in a moment.`,
   callback: msg`SSO sign-in did not complete. Please try again.`,
 }
 
@@ -37,21 +42,35 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function LoginPage() {
   const { t } = useLingui()
-  const { user, login, refreshUser } = useAuth()
+  const { user, loading: authLoading, login, refreshUser } = useAuth()
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The last message stays in the box while it folds away.
+  const [shownError, setShownError] = useState(error)
+  if (error && error !== shownError) setShownError(error)
   const [loading, setLoading] = useState(false)
 
-  // SSO (OIDC) state
-  const [sso, setSso] = useState<{ enabled: boolean; button_label: string }>({ enabled: false, button_label: 'Sign in with SSO' })
+  // SSO (OIDC). The app shell has loaded the config before this page renders.
+  const sso = useSsoConfig() ?? SSO_OFF
+  // Decided once, from the address this page was opened with: the effect
+  // below scrubs ?sso_error from it.
+  const [autoConnect] = useState(() => shouldAutoConnect(sso, window.location.search))
+  // Signed out by choice while the automatic redirect is on: say so, and wait
+  // for a click instead of signing them straight back in.
+  const [signedOut] = useState(() => sso.auto_connect && wasSignedOut())
+  // Leave for the provider without a click, once it is known that no stored
+  // sign-in is about to restore itself.
+  const leaving = autoConnect && !authLoading && !user
+  useEffect(() => {
+    if (!leaving) return
+    noteAutoRedirect()
+    window.location.replace(SSO_LOGIN_URL)
+  }, [leaving])
 
   useEffect(() => {
-    apiFetch<{ enabled: boolean; button_label: string }>('/auth/oidc/config')
-      .then(setSso)
-      .catch(() => {})
     // Surface an error bounced back from the OIDC callback (?sso_error=…)
     const reason = new URLSearchParams(window.location.search).get('sso_error')
     if (reason) {
@@ -69,6 +88,8 @@ export function LoginPage() {
   const [qcLoading, setQcLoading] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // The outgoing panel stays clickable while it fades: one start at a time.
+  const qcStartingRef = useRef(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -102,6 +123,8 @@ export function LoginPage() {
   }
 
   async function startQuickConnect() {
+    if (qcStartingRef.current) return
+    qcStartingRef.current = true
     setQcMode(true)
     setQcError(null)
     setQcLoading(true)
@@ -122,6 +145,9 @@ export function LoginPage() {
           setQcError(t`Code expired. Try again.`)
         }
       }
+      // Never orphan an earlier pair of intervals.
+      if (timerRef.current) clearInterval(timerRef.current)
+      if (pollRef.current) clearInterval(pollRef.current)
       updateTimer()
       timerRef.current = setInterval(updateTimer, 1000)
 
@@ -158,6 +184,8 @@ export function LoginPage() {
       setQcMode(false)
     } finally {
       setQcLoading(false)
+      // Held past the button's fade-out, where a second click of a double click lands.
+      setTimeout(() => { qcStartingRef.current = false }, 300)
     }
   }
 
@@ -174,6 +202,36 @@ export function LoginPage() {
   // React's "rendered fewer hooks than expected".
   if (user) return <Navigate to={afterLoginPath()} replace />
 
+  if (autoConnect) {
+    // Same quiet card as the page the provider sends them back to.
+    return (
+      <AuthFrame>
+        <div className="w-full max-w-[420px] rounded-[var(--radius-panel)] bg-background p-8 flex flex-col items-center gap-6">
+          <Wordmark />
+          <div className="flex items-center gap-3 text-[15px] text-muted-foreground">
+            <Spinner className="text-primary" />
+            <Trans>Taking you to sign-in…</Trans>
+          </div>
+        </div>
+      </AuthFrame>
+    )
+  }
+
+  const ssoButton = (variant: 'primary' | 'secondary') => (
+    <Pill variant={variant} size="lg" className="w-full" onClick={() => { window.location.href = SSO_LOGIN_URL }}>
+      <KeyRound className="w-4 h-4" />
+      {sso.button_label}
+    </Pill>
+  )
+  const quickConnectButton = (
+    <Pill variant="quiet" size="lg" className="w-full" onClick={startQuickConnect}>
+      <Smartphone className="w-4 h-4" />
+      <Trans>Quick connect</Trans>
+    </Pill>
+  )
+  const panelTitle = signedOut ? <Trans>You're signed out</Trans> : <Trans>Welcome back</Trans>
+  const panelSubtitle = signedOut ? <Trans>Sign in again to open your library</Trans> : <Trans>Sign in to your library</Trans>
+
   const fmtTime = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
 
   return (
@@ -183,7 +241,9 @@ export function LoginPage() {
           the vertical centre, not panel + footer. */}
       <p aria-hidden className="invisible mb-6 text-[13px]">&nbsp;</p>
 
+      <AnimatePresence mode="wait" initial={false}>
       {qcMode ? (
+        <m.div key="qc" {...stepSwap} className="w-full flex justify-center">
         <AuthPanel
           eyebrow={<Trans>Sign in with a code</Trans>}
           title={<Trans>Quick connect</Trans>}
@@ -229,8 +289,18 @@ export function LoginPage() {
             </div>
           ) : null}
         </AuthPanel>
+        </m.div>
       ) : (
-        <AuthPanel title={<Trans>Welcome back</Trans>} subtitle={<Trans>Sign in to your library</Trans>}>
+        <m.div key="password" {...stepSwap} className="w-full flex justify-center">
+        <AuthPanel title={panelTitle} subtitle={panelSubtitle}>
+          {sso.only ? (
+            // TOME_OIDC_ONLY: the server takes no password, so there is no form.
+            <div className="flex flex-col gap-2">
+              <Unfold open={!!error} gap={16}><AuthError>{shownError}</AuthError></Unfold>
+              {ssoButton('primary')}
+              {quickConnectButton}
+            </div>
+          ) : (<>
           <form onSubmit={handleSubmit} className="space-y-4">
             <AuthField label={<Trans>Username or email</Trans>}>
               <AuthInput
@@ -257,7 +327,7 @@ export function LoginPage() {
               />
             </AuthField>
 
-            {error && <AuthError>{error}</AuthError>}
+            <Unfold open={!!error} gap={16}><AuthError>{shownError}</AuthError></Unfold>
 
             <div className="pt-2">
               <Pill type="submit" variant="primary" size="lg" disabled={loading} className="w-full">
@@ -267,19 +337,14 @@ export function LoginPage() {
           </form>
 
           <div className="mt-2 flex flex-col gap-2">
-            {sso.enabled && (
-              <Pill variant="secondary" size="lg" className="w-full" onClick={() => { window.location.href = `${API_BASE}/auth/oidc/login` }}>
-                <KeyRound className="w-4 h-4" />
-                {sso.button_label}
-              </Pill>
-            )}
-            <Pill variant="quiet" size="lg" className="w-full" onClick={startQuickConnect}>
-              <Smartphone className="w-4 h-4" />
-              <Trans>Quick connect</Trans>
-            </Pill>
+            {sso.enabled && ssoButton('secondary')}
+            {quickConnectButton}
           </div>
+          </>)}
         </AuthPanel>
+        </m.div>
       )}
+      </AnimatePresence>
 
       <p className="text-center text-[13px] text-muted-foreground mt-6">
         <Trans>Tome · Your personal library</Trans>

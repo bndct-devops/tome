@@ -10,6 +10,8 @@ export interface BookFile {
   filename: string | null
   file_size: number | null
   added_at: string
+  /** The file lives in the Calibre folder (imported to use in place); Tome only reads it. */
+  external?: boolean
 }
 
 export interface Book {
@@ -25,6 +27,8 @@ export interface Book {
   status: string
   content_type: string
   cover_path: string | null
+  /** "#rrggbb" placeholder while the cover loads. */
+  cover_color?: string | null
   updated_at?: string | null
   added_at: string
   files: BookFile[]

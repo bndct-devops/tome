@@ -4,6 +4,13 @@ import SiteHeader from '../../components/SiteHeader.astro'
 
 const posts = [
   {
+    slug: 'tome-reader-0-3-0',
+    title: 'Tome Reader 0.3.0: iPad and offline reading',
+    date: '2026-11-22',
+    readTime: '2 min read',
+    summary: 'Tome Reader 0.3.0 is on TestFlight with a real iPad layout, a library that works without a connection, page curl and Home Screen widgets.',
+  },
+  {
     slug: 'ios-app-on-testflight',
     title: 'The Tome iPhone app is on TestFlight',
     date: '2026-10-25',
@@ -22,7 +29,7 @@ const posts = [
 <BaseLayout title="Blog — Tome" description="Technical writing about building a self-hosted ebook library.">
   <SiteHeader />
 
-  <div class="blog-index">
+  <main class="blog-index">
     <header class="relative max-w-3xl mx-auto px-6 pt-32 pb-12 text-center">
       <div class="accent-glow"></div>
       <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-4">Blog</h1>
@@ -31,14 +38,14 @@ const posts = [
 
     <div class="max-w-2xl mx-auto px-6 pb-24">
       {posts.map(post => (
-        <a href={`/blog/${post.slug}`} class="blog-post-card">
+        <a href={`/blog/${post.slug}/`} class="blog-post-card">
           <div class="blog-post-meta"><time class="blog-post-date">{post.date}</time><span class="blog-post-date">&middot;</span><span class="blog-post-date">{post.readTime}</span></div>
           <h2 class="blog-post-title">{post.title}</h2>
           <p class="blog-post-summary">{post.summary}</p>
         </a>
       ))}
     </div>
-  </div>
+  </main>
 </BaseLayout>
 
 <style>

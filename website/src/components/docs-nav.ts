@@ -10,6 +10,7 @@ export const DOCS_NAV: DocGroup[] = [
       { href: '/docs',                    title: 'Welcome' },
       { href: '/docs/installation',       title: 'Installation' },
       { href: '/docs/first-run',          title: 'First-run setup' },
+      { href: '/docs/calibre',            title: 'Coming from Calibre' },
     ],
   },
   {
@@ -22,6 +23,7 @@ export const DOCS_NAV: DocGroup[] = [
       { href: '/docs/series',             title: 'Series & arcs' },
       { href: '/docs/stats',              title: 'Reading stats' },
       { href: '/docs/calendar',           title: 'Calendar' },
+      { href: '/docs/yearbook',           title: 'Yearbook' },
       { href: '/docs/highlights',         title: 'Highlights' },
       { href: '/docs/bindery',            title: 'Bindery (auto-import)' },
       { href: '/docs/send-to-device',     title: 'Send to device' },

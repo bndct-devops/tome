@@ -21,7 +21,7 @@ from backend.models.user_book_status import UserBookStatus
 from backend.models.user_series_rating import UserSeriesRating
 from backend.models.library import BookType
 from backend.services.streaks import reconciled_streak_summary
-from backend.services.reading_day import ROLLOVER_HOURS, DayCtx
+from backend.services.reading_day import ROLLOVER_HOURS, DayCtx, clamp_offset
 from backend.services import reconciled_reading as rr
 from backend.services.reading_stats import finished_date, finished_date_expr
 from backend.services.audit import audit
@@ -45,6 +45,7 @@ def _resolve_range(days: int, start: Optional[str], end: Optional[str], tz_offse
     keep the local dates for the daily-fill window, since the daily rows are
     bucketed by local date. `range_end` is the exclusive upper bound in UTC.
     """
+    tz_offset = clamp_offset(tz_offset)
     range_end: Optional[datetime] = None
     fill_start_local = None
     fill_end_local = None
@@ -217,6 +218,9 @@ def get_stats(
     # Books whose time comes from imported KOReader page-stats (those win; their live
     # sessions are excluded to avoid double-counting). Empty -> identical to session-only.
     covered = rr.covered_book_ids(db, current_user.id)
+    if covered:
+        # This answer reads every page-stat row (streaks, lifetime): read them once, up front.
+        rr._page_rows(db, current_user.id, None)
 
     total_seconds, total_sessions, pages_turned = rr.totals(
         db, current_user.id, day_ctx, covered, cutoff, range_end
@@ -1101,24 +1105,28 @@ def get_stats(
     # A page read on 2+ distinct reading days is a re-read. We rank books by how
     # many of their pages got revisited. Pure page-stats, no plugin work.
     from backend.models.ko_stats import PageStat as _PageStat
-    _day = day_ctx.epoch_day(_PageStat.start_time)
-    _reread_pages_sq = (
-        db.query(
-            _PageStat.book_id.label("book_id"),
-            _PageStat.page.label("page"),
+    _rows = rr._page_rows(db, current_user.id, None) if covered else None
+    if _rows is not None:
+        reread_counts = rr.revisited_pages(_rows, day_ctx)
+    else:
+        _day = day_ctx.epoch_day(_PageStat.start_time)
+        _reread_pages_sq = (
+            db.query(
+                _PageStat.book_id.label("book_id"),
+                _PageStat.page.label("page"),
+            )
+            .filter(_PageStat.user_id == current_user.id)
+            # Page N is only "the same page" within one pagination — after a font
+            # change, page 10 is different content, not a revisit.
+            .group_by(_PageStat.book_id, _PageStat.total_pages, _PageStat.page)
+            .having(func.count(func.distinct(_day)) > 1)
+            .subquery()
         )
-        .filter(_PageStat.user_id == current_user.id)
-        # Page N is only "the same page" within one pagination — after a font
-        # change, page 10 is different content, not a revisit.
-        .group_by(_PageStat.book_id, _PageStat.total_pages, _PageStat.page)
-        .having(func.count(func.distinct(_day)) > 1)
-        .subquery()
-    )
-    reread_counts = dict(
-        db.query(_reread_pages_sq.c.book_id, func.count())
-        .group_by(_reread_pages_sq.c.book_id)
-        .all()
-    )
+        reread_counts = dict(
+            db.query(_reread_pages_sq.c.book_id, func.count())
+            .group_by(_reread_pages_sq.c.book_id)
+            .all()
+        )
     reread_books: list[dict] = []
     if reread_counts:
         rr_ids = list(reread_counts.keys())

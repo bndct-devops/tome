@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     library_dir: Path = Path("./library")
     # incoming_dir: the Bindery — files here await triage before entering the library
     incoming_dir: Path = Path("./bindery")
+    # calibre_dir: where the admin Calibre check looks first (env
+    # TOME_CALIBRE_DIR). Only ever read; another folder can be typed in.
+    calibre_dir: Path = Path("/calibre")
     port: int = 8080
     # Level for Tome's own log lines (env TOME_LOG_LEVEL): DEBUG, INFO,
     # WARNING or ERROR. Libraries stay at WARNING whatever this says.
@@ -100,6 +103,13 @@ class Settings(BaseSettings):
     # instances point this elsewhere; the receiver is github.com/bndct-devops/tome-pulse.
     telemetry_url: str = "https://pulse.bndct.dev/v1/report"
 
+    # Yearbook all year (env TOME_YEARBOOK_ALWAYS). Off by default: Yearbook is
+    # seasonal (1 December to 31 January plus the introduction window, see
+    # backend/services/yearbook_offer.py). True keeps the story, keep private
+    # and making share links open on every day; the Home card and the bell
+    # notice still follow their December/January/introduction rule.
+    yearbook_always: bool = False
+
     # Auto-import settings
     auto_import: bool = False
     auto_import_interval: int = 300  # seconds
@@ -161,8 +171,9 @@ class Settings(BaseSettings):
     web_session_idle_days: int = 90          # env TOME_WEB_SESSION_IDLE_DAYS
 
     # ── OIDC / SSO (env TOME_OIDC_*) ──────────────────────────────────────────
-    # Additive single sign-on. Local username/password login always stays. The
-    # callback mints the SAME Tome JWT, so all downstream auth is unchanged.
+    # Additive single sign-on. Local username/password login stays unless
+    # oidc_only is set. The callback mints the SAME Tome JWT, so all downstream
+    # auth is unchanged.
     oidc_enabled: bool = False              # kill switch (default off)
     oidc_issuer: str | None = None         # e.g. https://auth.example.com (Authlib appends /.well-known/openid-configuration)
     oidc_client_id: str | None = None
@@ -182,6 +193,11 @@ class Settings(BaseSettings):
     oidc_role_sync: str = "login"          # "login" (IdP is truth each login) | "create" (set once)
     oidc_allowed_group: str | None = None  # if set, membership required to log in at all
     oidc_post_login_redirect: str = "/auth/callback"  # frontend route that receives #token
+    # Both need a working SSO configuration and are ignored without one (see
+    # oidc_only_active / oidc_auto_connect_active), so a typo in the SSO
+    # settings can never leave a server with no way to sign in.
+    oidc_only: bool = False                # no account password is accepted anywhere (issue #357)
+    oidc_auto_connect: bool = False        # the sign-in page goes straight to the IdP
 
     # Files to read the FILE_SECRETS from (env TOME_<NAME>_FILE). Paths, not
     # secrets: the contents land in the plain field, see _read_file_secrets.
@@ -236,6 +252,16 @@ class Settings(BaseSettings):
             and self.oidc_client_id
             and self.oidc_client_secret
         )
+
+    @property
+    def oidc_only_active(self) -> bool:
+        """SSO is the only way to sign in: account passwords are refused."""
+        return bool(self.oidc_only and self.oidc_configured)
+
+    @property
+    def oidc_auto_connect_active(self) -> bool:
+        """The sign-in page sends a signed-out visitor straight to the IdP."""
+        return bool(self.oidc_auto_connect and self.oidc_configured)
 
     @property
     def smtp_configured(self) -> bool:

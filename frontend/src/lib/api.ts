@@ -22,6 +22,12 @@ function withTz(path: string): string {
 // (kept in sessionStorage by AuthContext) instead of the login page. If the
 // admin's token is dead too, its own 401 lands on /login as usual.
 function signedOut() {
+  // A public page (a share link) never sends anyone to sign in: a stale token
+  // left in this browser is dropped and the page carries on signed out.
+  if (window.location.pathname.startsWith("/share/")) {
+    localStorage.removeItem("tome_token")
+    return
+  }
   const adminToken = sessionStorage.getItem("tome_admin_token")
   sessionStorage.removeItem("tome_admin_token")
   sessionStorage.removeItem("tome_impersonated_username")
@@ -32,6 +38,33 @@ function signedOut() {
   }
   localStorage.removeItem("tome_token")
   window.location.href = "/login"
+}
+
+// Told after every write that went through, so answers kept ahead (book and
+// series seeds, the dashboard's group lists) never outlive the data they show.
+const writeListeners = new Set<() => void>()
+/** Runs `fn` after every successful write; returns the unsubscribe. */
+export function onWrite(fn: () => void): () => void {
+  writeListeners.add(fn)
+  return () => { writeListeners.delete(fn) }
+}
+// Batch reads sent as POST: they change nothing, and /books/statuses follows
+// every list load (it would drop the group lists it just kept).
+const POST_READS = /^\/(books\/(statuses|check-hashes|bulk-fetch-candidates)|book-types\/layout-preview|bindery\/preview)(\?|$)/
+/** Tells the listeners a write went through. For writes not sent through `api`. */
+export function notifyWrite(method: string | undefined, path: string): void {
+  if (!method || method.toUpperCase() === "GET" || POST_READS.test(path)) return
+  for (const fn of writeListeners) fn()
+}
+
+/** A refusal the server tagged with a machine-readable `reason` (for example
+ *  `out_of_season` from a Yearbook route). Told to the whole page as the
+ *  window event `tome:refused`, so a screen can react to it whichever of its
+ *  requests met it (YearbookPage turns into its closed page). */
+export interface Refusal { detail?: string; reason: string; [key: string]: unknown }
+export const REFUSED_EVENT = "tome:refused"
+function announceRefusal(body: Refusal) {
+  try { window.dispatchEvent(new CustomEvent<Refusal>(REFUSED_EVENT, { detail: body })) } catch { /* no window */ }
 }
 
 // `noRedirect`: a 401 is the caller's answer, not an expired session (the
@@ -51,8 +84,10 @@ async function request<T>(path: string, options?: RequestInit, noRedirect = fals
   }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }))
-    throw Object.assign(new Error(error.detail ?? "Request failed"), { status: res.status })
+    if (typeof error?.reason === "string") announceRefusal(error)
+    throw Object.assign(new Error(error.detail ?? "Request failed"), { status: res.status, reason: error.reason, body: error })
   }
+  notifyWrite(options?.method, path)
   if (res.status === 204 || res.headers.get("content-length") === "0") {
     return undefined as T
   }
@@ -76,8 +111,10 @@ async function requestWithHeaders<T>(
   }
   if (!res.ok) {
     const error = await res.json().catch(() => ({ detail: res.statusText }))
+    if (typeof error?.reason === "string") announceRefusal(error)
     throw new Error(error.detail ?? "Request failed")
   }
+  notifyWrite(options?.method, path)
   const data: T =
     res.status === 204 || res.headers.get("content-length") === "0"
       ? (undefined as T)
@@ -97,6 +134,9 @@ export const api = {
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** PUT a file's bytes as the whole body (a picture, not a form). */
+  putBytes: <T>(path: string, body: Blob, type: string) =>
+    request<T>(path, { method: "PUT", body, headers: { "Content-Type": type } }),
   upload: <T>(path: string, form: FormData) => {
     const token = localStorage.getItem("tome_token")
     return fetch(`${API_BASE}${path}`, {
@@ -108,6 +148,7 @@ export const api = {
         const error = await res.json().catch(() => ({ detail: res.statusText }))
         throw new Error(error.detail ?? "Upload failed")
       }
+      notifyWrite("POST", path)
       return res.json() as Promise<T>
     })
   },

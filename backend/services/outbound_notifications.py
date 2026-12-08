@@ -43,12 +43,15 @@ _PENDING_KEY = "pending_outbound_notifications"
 # The bell notice that tells a user one of their channels is refused. It is
 # never pushed outward itself, or it would go straight back to that channel.
 CHANNEL_BLOCKED_KIND = "channel_blocked"
+# Notices that stay in the bell: the channel notice (above) and the Yearbook
+# notice, which is an offer, not an event, and must never reach a phone as a push.
+BELL_ONLY_KINDS = {CHANNEL_BLOCKED_KIND, "yearbook"}
 
 
 @event.listens_for(Notification, "after_insert")
 def _collect_inserted(mapper, connection, target: Notification) -> None:  # noqa: ARG001
     sess = object_session(target)
-    if sess is None or target.kind == CHANNEL_BLOCKED_KIND:
+    if sess is None or target.kind in BELL_ONLY_KINDS:
         return
     sess.info.setdefault(_PENDING_KEY, []).append({
         "user_id": target.user_id,

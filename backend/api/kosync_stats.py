@@ -120,6 +120,33 @@ def put_books(
     return {"until": int(time.time()), "accepted": accepted, "accepted_daily": 0}
 
 
+# ── counters with an identity (CrossInk 2.0.0) ───────────────────────────────
+# The released firmware sends its totals here and nowhere else: the bodies are
+# the ones above plus a ``counter_id`` on each snapshot, each day and each
+# book, which changes when the reader's stats are reset. It takes the upload
+# as delivered only when the reply says ``counter_ids: 1``, and it stops a
+# sync at the first step that fails, so without these routes no day and no
+# session arrives either (issue #355). The older routes stay for firmware
+# from before the change.
+
+@router.put("/stats/counters/global")
+def put_counters_global(
+    body: dict[str, Any],
+    db: Session = Depends(get_db),
+    user_id: int = Depends(_tome_user_id),
+):
+    return {**put_global(body, db, user_id), "counter_ids": 1}
+
+
+@router.put("/stats/counters/books")
+def put_counters_books(
+    body: dict[str, Any],
+    db: Session = Depends(get_db),
+    user_id: int = Depends(_tome_user_id),
+):
+    return {**put_books(body, db, user_id), "counter_ids": 1}
+
+
 # ── clippings (see services/kosync_clippings.py) ─────────────────────────────
 # For a linked account no error here is a 404 or 405: the firmware's stats
 # client reads either on an upload as "this server has no extended API" and

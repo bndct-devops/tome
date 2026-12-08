@@ -30,6 +30,7 @@ from backend.api import crosspoint
 from backend.api import tome_sync
 from backend.api import stats
 from backend.api import reading_calendar as reading_calendar_api
+from backend.api import yearbook as yearbook_api
 from backend.api import meta as meta_api
 from backend.api import admin_covers
 from backend.api import reading_import
@@ -38,6 +39,7 @@ from backend.api import share as share_api
 from backend.services import outbound_notifications  # noqa: F401  (registers ORM fanout listeners)
 from backend.api import quick_connect
 from backend.api import admin_duplicates
+from backend.api import calibre as calibre_api
 from backend.api import word_count as word_count_api
 from backend.api import home
 from backend.api import bindery
@@ -70,6 +72,7 @@ from backend.models.wish import Wish  # noqa: F401
 from backend.models.notification import Notification  # noqa: F401
 from backend.models.reading_goal import ReadingGoal, ReadingGoalTarget  # noqa: F401
 from backend.models.book import BookChapter  # noqa: F401
+from backend.models.calibre_import import CalibreImport  # noqa: F401
 
 
 @asynccontextmanager
@@ -97,19 +100,8 @@ async def lifespan(app: FastAPI):
         _restore_marker.unlink(missing_ok=True)
     # Add columns that create_all can't add to existing tables
     from sqlalchemy import text, inspect
+    upgrade_share_links(engine)
     with engine.connect() as conn:
-        # share_links grew series/book targets while unreleased. The original
-        # shape had saved_filter_id NOT NULL, which SQLite cannot relax via
-        # ALTER — rebuild the table (feature unreleased: only dev DBs can have
-        # the old shape, and links are cheap to re-mint).
-        sl_info = conn.execute(text("PRAGMA table_info(share_links)")).fetchall()
-        sl_notnull = {r[1]: bool(r[3]) for r in sl_info}
-        if sl_info and (sl_notnull.get("saved_filter_id") or "series_name" not in sl_notnull or "expires_at" not in sl_notnull):
-            conn.execute(text("DROP TABLE share_links"))
-            conn.commit()
-            from backend.models.library import ShareLink as _SL
-            _SL.__table__.create(bind=conn)
-            conn.commit()
         cols = {r[1] for r in conn.execute(text("PRAGMA table_info(books)")).fetchall()}
         if "content_type" not in cols:
             conn.execute(text("ALTER TABLE books ADD COLUMN content_type VARCHAR(16) DEFAULT 'volume' NOT NULL"))
@@ -408,8 +400,10 @@ async def lifespan(app: FastAPI):
                 "ALTER TABLE user_book_status ADD COLUMN hardcover_created BOOLEAN NOT NULL DEFAULT 0"))
             conn.commit()
         migrate_reader_page_attribution(conn)
+        migrate_book_cover_color(conn)
         migrate_reading_history_index(conn)
         migrate_api_key_kind(conn)
+        migrate_book_file_external(conn)
         # Hardcover Want-to-Read pull resolves shelf entries by matched book id
         # every cycle — create_all only builds indexes for brand-new tables, and
         # this must run after the hardcover_book_id column-add above.
@@ -429,6 +423,14 @@ async def lifespan(app: FastAPI):
     from backend.services.book_types import seed_book_types
     with SessionLocal() as db:
         seed_book_types(db)
+    try:
+        from backend.services.oidc import sso_only_lockout_warning
+        with SessionLocal() as db:
+            _lockout = sso_only_lockout_warning(db)
+        if _lockout:
+            logger.warning(_lockout)
+    except Exception:
+        logger.exception("SSO lockout check failed (continuing startup)")
 
     # Repair collateral from the first 2.2.0 build's Hardcover shelf mirror
     # (wrongly-dismissed follows/wishes; see repair_shelf_sync_collateral).
@@ -469,6 +471,12 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=repair_fuzzy_matches_startup, daemon=True,
                      name="ko-stats-repair").start()
 
+    # Placeholder colours for covers that predate cover_color. Only rows with
+    # a cover and no colour, so later startups are no-ops.
+    from backend.services.cover_color import backfill_cover_colors
+    threading.Thread(target=backfill_cover_colors, daemon=True,
+                     name="cover-color-backfill").start()
+
     release_task: asyncio.Task | None = None
     if settings.release_detection:
         logger.info("Release detection enabled — checking follows every %d seconds",
@@ -499,6 +507,70 @@ async def lifespan(app: FastAPI):
                 await task
             except asyncio.CancelledError:
                 pass
+
+
+def upgrade_share_links(engine) -> None:
+    """Bring an existing share_links table up to the current shape.
+    Idempotent; no-op when the table does not exist yet (create_all made it
+    whole).
+
+    1. share_links grew series/book targets while unreleased. The original
+       shape had saved_filter_id NOT NULL, which SQLite cannot relax via
+       ALTER: rebuild the table (feature unreleased then: only dev DBs can
+       have that shape, and links are cheap to re-mint). A released table
+       (series_name and expires_at present, saved_filter_id nullable) never
+       takes this branch, so no released link is ever dropped here.
+    2. The Yearbook target (year, payload_json, snapshot_at, and the link
+       preview picture preview_jpeg / preview_version) came after release:
+       plain nullable column adds, so every existing shelf, series and book
+       link keeps its row, token and expiry. Plus the unique index that
+       holds one Yearbook link per (owner, year)."""
+    from sqlalchemy import text
+    from backend.models.library import ShareLink
+
+    with engine.connect() as conn:
+        info = conn.execute(text("PRAGMA table_info(share_links)")).fetchall()
+        if not info:
+            return
+        notnull = {r[1]: bool(r[3]) for r in info}
+        if notnull.get("saved_filter_id") or "series_name" not in notnull or "expires_at" not in notnull:
+            conn.execute(text("DROP TABLE share_links"))
+            conn.commit()
+            ShareLink.__table__.create(bind=conn)
+            conn.commit()
+            return
+        for name, ddl in (
+            ("year", "INTEGER"),
+            ("payload_json", "TEXT"),
+            ("snapshot_at", "DATETIME"),
+            ("preview_jpeg", "BLOB"),
+            ("preview_version", "VARCHAR(16)"),
+        ):
+            if name not in notnull:
+                conn.execute(text(f"ALTER TABLE share_links ADD COLUMN {name} {ddl}"))
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_share_links_owner_year "
+            "ON share_links (owner_id, year)"
+        ))
+        conn.commit()
+    drop_expired_share_previews(engine)
+
+
+def drop_expired_share_previews(engine) -> None:
+    """An expired Yearbook link never shows its preview picture again (its
+    expiry never moves), so the bytes go. Runs on startup; the share routes
+    also drop one when they meet it expired (backend/api/share.py)."""
+    from datetime import datetime
+    from sqlalchemy import text
+
+    # Stored the way SQLAlchemy writes DateTime on SQLite, so the strings compare.
+    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S.%f")
+    with engine.connect() as conn:
+        conn.execute(text(
+            "UPDATE share_links SET preview_jpeg = NULL, preview_version = NULL "
+            "WHERE preview_version IS NOT NULL AND expires_at IS NOT NULL AND expires_at < :now"
+        ), {"now": now})
+        conn.commit()
 
 
 def upgrade_reading_goals(engine) -> None:
@@ -758,6 +830,8 @@ async def _run_auto_import() -> None:
                 added_by=added_by_id,
                 is_reviewed=False,
             )
+            from backend.services.cover_color import refresh_cover_color
+            refresh_cover_color(book)
             db.add(book)
             db.flush()
 
@@ -882,6 +956,8 @@ async def _run_auto_import() -> None:
                     cover_data = asyncio.run(fetch_safe_image(best.cover_url))
                     from backend.services.metadata import save_cover
                     book.cover_path = save_cover(cover_data, settings.covers_dir, content_hash)
+                    from backend.services.cover_color import refresh_cover_color
+                    refresh_cover_color(book)
                 except (UnsafeURLError, Exception) as exc:
                     logger.warning(
                         "Auto-import: failed to download cover for %s: %s",
@@ -958,6 +1034,18 @@ def _cleanup_empty_dir(start: Path, stop_at: Path) -> None:
         current = current.parent
 
 
+def migrate_book_cover_color(conn) -> None:
+    """``books.cover_color``, the placeholder tint of a cover that has not
+    loaded yet. Nullable: existing rows stay NULL until the background
+    backfill (services/cover_color.py) reaches them. Idempotent. Commits."""
+    from sqlalchemy import text
+
+    cols = {r[1] for r in conn.execute(text("PRAGMA table_info(books)")).fetchall()}
+    if cols and "cover_color" not in cols:
+        conn.execute(text("ALTER TABLE books ADD COLUMN cover_color VARCHAR(7)"))
+        conn.commit()
+
+
 def migrate_reading_history_index(conn) -> None:
     """Composite index on reading_history (user_id, book_id); create_all only
     builds indexes for brand-new tables. Tome never runs ANALYZE, so with the
@@ -986,6 +1074,19 @@ def migrate_api_key_kind(conn) -> None:
     cols = {r[1] for r in conn.execute(text("PRAGMA table_info(api_keys)")).fetchall()}
     if cols and "kind" not in cols:
         conn.execute(text("ALTER TABLE api_keys ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'plugin'"))
+        conn.commit()
+
+
+def migrate_book_file_external(conn) -> None:
+    """``book_files.external`` (a file used where it is, outside Tome's
+    library; see the model). Every file from before the column lives in Tome's
+    library, which is the default 0. An older Tome ignores the column and its
+    inserts get the default. Idempotent. Commits."""
+    from sqlalchemy import text
+
+    cols = {r[1] for r in conn.execute(text("PRAGMA table_info(book_files)")).fetchall()}
+    if cols and "external" not in cols:
+        conn.execute(text("ALTER TABLE book_files ADD COLUMN external BOOLEAN NOT NULL DEFAULT 0"))
         conn.commit()
 
 
@@ -1057,6 +1158,16 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
+    # Yearbook outside its season (backend/services/yearbook_offer.py): 403
+    # with a machine-readable reason and the day it opens again.
+    from fastapi.responses import JSONResponse
+    from backend.services.yearbook_offer import YearbookOutOfSeason
+
+    @app.exception_handler(YearbookOutOfSeason)
+    async def _yearbook_out_of_season(_request, exc: YearbookOutOfSeason):
+        return JSONResponse(status_code=403, content={
+            "detail": str(exc), "reason": exc.reason, "opens_on": exc.opens_on.isoformat()})
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173"],  # Vite dev server
@@ -1075,6 +1186,12 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     # TLS deployment without breaking plain-http local dev.
     from starlette.middleware.sessions import SessionMiddleware
     settings.ensure_dirs()
+    if (settings.oidc_only or settings.oidc_auto_connect) and not settings.oidc_configured:
+        logger.warning(
+            "TOME_OIDC_ONLY / TOME_OIDC_AUTO_CONNECT are set but SSO is not fully "
+            "configured (TOME_OIDC_ENABLED, issuer, client id and secret). Both are "
+            "ignored and password sign-in stays on."
+        )
     _session_secure = (
         (settings.oidc_redirect_url or settings.public_url or "").lower().startswith("https")
     )
@@ -1113,9 +1230,11 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     app.include_router(crosspoint.router, prefix="/api")  # /api/v1/crosspoint/
     app.include_router(tome_sync.router, prefix="/api")
     app.include_router(reading_calendar_api.router, prefix="/api")
+    app.include_router(yearbook_api.router, prefix="/api")
     app.include_router(stats.router, prefix="/api")
     app.include_router(quick_connect.router, prefix="/api")
     app.include_router(admin_duplicates.router, prefix="/api")
+    app.include_router(calibre_api.router, prefix="/api")
     app.include_router(word_count_api.router, prefix="/api")
     app.include_router(bindery.router, prefix="/api/bindery", tags=["bindery"])
     app.include_router(api_tokens.router, prefix="/api")
@@ -1144,6 +1263,7 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
 
         index_html = frontend_dist / "index.html"
         _dist_root = frontend_dist.resolve()
+        _classic_ui = frontend_dist.name == "dist-classic"
 
         # Built files under /assets carry a content hash in their name, so a
         # browser may keep them for good. index.html, the service worker and
@@ -1203,6 +1323,35 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
                 headers["Content-Security-Policy"] = csp_for_file(file)
             return headers
 
+        # A share page: the same index.html, plus the link preview tags of a
+        # live Yearbook link (crawlers run no script; backend/api/share.py).
+        # Only this path takes the lookup. Any other answer is the file as
+        # the fallback serves it, so an unknown, expired or revoked token and
+        # a link of another kind give the same page.
+        from fastapi import Depends, Request
+        from fastapi.responses import HTMLResponse
+        from sqlalchemy.orm import Session
+        from backend.core.database import get_db
+
+        def share_page(token: str, request: Request, db: Session = Depends(get_db)):
+            headers = {**_page_headers(index_html), "X-Robots-Tag": "noindex, nofollow"}
+            try:
+                if _classic_ui:
+                    # The classic share page predates the Yearbook.
+                    plain = share_api.yearbook_classic_page(db, request, token)
+                    if plain is not None:
+                        return share_api.head_like_get(request, HTMLResponse(plain, headers=headers))
+                page = index_html.read_text(encoding="utf-8")
+                tagged = share_api.yearbook_share_page(db, request, token, page)
+            except Exception:  # noqa: BLE001 - a preview never breaks the page
+                logger.exception("Share page tags failed")
+                tagged = None
+            if tagged is None:
+                return _FileResponse(str(index_html), headers=headers)
+            return share_api.head_like_get(request, HTMLResponse(tagged, headers=headers))
+
+        # HEAD as well: link preview crawlers often ask HEAD before GET.
+        app.router.add_api_route("/share/{token}", share_page, methods=["GET", "HEAD"])
         app.router.add_api_route(
             "/{full_path:path}", spa_fallback, methods=["GET"], route_class_override=_SpaRoute,
         )

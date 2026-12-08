@@ -21,12 +21,6 @@ const changelogHtml = marked.parse(changelogRaw.slice(changelogRaw.indexOf('## [
   </p>
   <DocsMeta />
 
-  <Callout variant="info" title="Pre-1.0 history is intentionally not here">
-    The 0.x line was the build-it-and-see phase — schema churn, half-finished features, breaking
-    changes between minor versions. Anything from before 1.0 isn't documented here because it
-    isn't a path anyone should be on; just upgrade to the latest 1.x.
-  </Callout>
-
   <Fragment set:html={changelogHtml} />
 
   <Callout variant="tip" title="Upgrading from 0.x">

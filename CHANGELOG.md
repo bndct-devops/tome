@@ -6,6 +6,232 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Import a Calibre library.** Admin has a new **Calibre import** tab with
+  two steps. The check reads a Calibre library and reports what it finds: how
+  many books Tome can take as they are, how many exist only in a format it
+  cannot read (AZW3, KEPUB and others), and what is wrong: files the database
+  lists that are not on disk, book files no record points to, damaged or empty
+  files, copy-protected files, books without a title or author, two volumes
+  with one series number, missing covers, and data from Calibre plugins and
+  custom columns that Tome does not take over. Every finding says what to do
+  about it, and the whole report can be downloaded. The import then copies
+  every book Tome can read into its own library with Calibre's metadata:
+  title, authors, series and number, tags, description, publisher, language,
+  year, ISBN and cover, with nothing fetched from the internet. Or choose
+  "Use in place": Tome copies nothing and reads the books from the Calibre
+  folder, which then has to stay mounted where it is; the book page marks such
+  a file "In Calibre folder", a book deleted in Tome stays in Calibre, files
+  Calibre moved after a title edit are found again by the next import, and a
+  later import with "Copy into Tome" brings them into Tome's library. All
+  readable formats of a book become one Tome book; files Tome has already are
+  not imported twice. Pick a library and a book type for the imported books,
+  or send them to the review queue. It runs in the background, can be stopped (what
+  was imported stays), and imports only what is new when run again later; a
+  book deleted in Tome after an import is not brought back. Books that need
+  conversion or have broken files are left out and listed. Custom columns are
+  not imported. Neither step changes anything in the Calibre folder, and both
+  work on a read-only mount. `TOME_CALIBRE_DIR` (default `/calibre`) is the
+  folder the tab suggests. See the new guide "Coming from Calibre" in the
+  docs.
+- **SSO can be the only way to sign in, and can skip the sign-in page.** Two
+  new settings for servers that use single sign-on. `TOME_OIDC_ONLY=true`
+  turns password sign-in off: the sign-in page shows only the SSO button and
+  Quick Connect, and Tome refuses the account password in the web, the apps
+  and OPDS (OPDS apps use a PIN, the Tome app uses Quick Connect). On a new
+  server there is no setup page: the first account comes from SSO, and it is
+  the admin when it is in `TOME_OIDC_ADMIN_GROUP`, or the first person to
+  sign in when no admin group is set. `TOME_OIDC_AUTO_CONNECT=true` sends a
+  signed-out visitor straight to the identity provider; after a log out the
+  page waits for a click, and `/login?local=1` opens it without the redirect.
+  Both are ignored while SSO is not fully configured, so a wrong setting
+  cannot lock a server. Link existing accounts to SSO in Settings before
+  turning passwords off; Tome warns in its log at start when no admin account
+  is linked (#357).
+
+### Fixed
+- **An identity provider that is down no longer shows a server error.**
+  "Sign in with SSO" now returns to the sign-in page with a message that the
+  sign-in service could not be reached.
+- **CrossInk 2.0.0 sends its reading stats to Tome again.** The released
+  firmware moved its totals and per-book page counters to new addresses, so
+  "Sync Book" showed "Server error (HTTP 404)" for the stats and no reading
+  session, daily time or page count arrived; only position and clippings
+  did. Tome now answers those addresses. The reader keeps what it could not
+  send, so the missing days and sessions arrive with the next sync after the
+  update. Readers still on the release candidate keep working. A book whose
+  stats were reset on the reader is now recognised by the reader's own marker
+  and no longer only by a lower page count (#355).
+
+### Security
+- Updated `react-router` to 7.18.7 and the build tool `cross-spawn` to 7.1.2,
+  clearing four advisories. None of them is reachable in Tome: the three in
+  `react-router` (a cross-site scripting hole, a denial of service and a
+  prototype pollution) sit in its server rendering and Framework modes, and
+  Tome uses it in the browser only; the one in `cross-spawn` needs Windows
+  batch files and the package is used only while building the frontend.
+
+## [3.4.0] - 2026-12-01 - "Yearbook"
+
+Feedback: https://github.com/bndct-devops/tome/discussions/350
+
+### Added
+- **Yearbook: your year in books.** A year of reading as pages you click
+  through: hours and days, the books read to the end, the series that ran
+  through the year, how quickly you moved on to the next volume, your biggest
+  binge, your latest night, your pace in words a minute, your days with a
+  book, favourites, the books you gave one star, and a summary card. Books
+  count from your reading, not from the read mark, and sittings under five
+  minutes never decide when a book started or ended. Pages without enough data
+  are left out, so a light year shows fewer pages.
+- **Open for two months.** From 1 December to 31 January, and for two weeks
+  after the update. Any year with reading can be opened; in December the
+  running year covers the year so far and projects the rest from your last 60
+  days. The rest of the year the Yearbook is closed and says when it comes
+  back; share links already made keep working. `TOME_YEARBOOK_ALWAYS=true`
+  keeps it open on every day.
+- **Where to find it.** The Yearbook button on Stats, with a menu of the years
+  that have one, and the link on the Year in review tile. In December, in
+  January and for two weeks after the update, Home also shows a card and the
+  bell one notice per year, when the year has at least an hour of reading or a
+  book marked read. A closed card stays closed for that year on every device,
+  and the notice is never pushed to ntfy, Gotify or a webhook.
+- **Turning pages.** Arrow keys, A and D, the space bar, a mouse wheel or a
+  trackpad turn one page at a time. Hovering a cover shows the book's series
+  and volume, when you finished it and how long you read it that year.
+- The What's new panel after an update leads with a call-out that opens your
+  Yearbook, whenever Home would offer it too.
+- Save any Yearbook page, all of them or one combined image as PNG, wide
+  (1920 by 1080) or tall (1080 by 1920), or share and copy them where the
+  browser allows it (over https). Images are made in your browser and carry
+  a small "Tome Yearbook · tome.bndct.sh" line.
+- **Keep private.** A series you tick in the Yearbook still counts in every
+  total but is never named or shown, on any page, in any image or in a share
+  link. Tome remembers the choice for every year.
+- **Yearbook share link.** A read-only link to a year's Yearbook, served by
+  your own server, with the same expiry choices and revoke as the other share
+  links and listed under Settings → Share links. The link keeps the Yearbook
+  as it was when made; Refresh updates it under the same address and expiry,
+  and the panel says when a change to Keep private is not in the link yet.
+  Visitors see the pages read-only, without a save button. A server running
+  the classic interface (`TOME_UI=classic`) shows a short page saying the
+  Yearbook cannot be shown there. On first start Tome adds the columns it
+  needs to the share links table.
+- **Yearbook link preview.** A Yearbook link pasted into a chat app unfolds
+  as a card: "Yearbook <year>", one line with the hours and books read, and
+  a picture of the summary card. Your browser draws the picture from the
+  copy the link stores when you create or refresh the link; the server checks
+  it, re-encodes it and keeps it with the link in its database. Refresh
+  replaces it, and revoking or expiry removes it. The card only appears in
+  apps whose servers can reach your Tome; the Link section shows it as they
+  will, and offers to try again if the picture could not be made.
+
+### Changed
+- **French is fully translated again.** Every string of the web UI has a French
+  text, the Yearbook included, with a glossary of recurring terms in the
+  catalog. Contributed by @llaumgui. (#349, #352)
+
+### Fixed
+- Stats on a phone: the range buttons no longer wrap inside themselves in
+  French and Spanish, and the row scrolls sideways like the Stats tabs.
+
+## [3.3.0] - 2026-11-28 - "Flipbook"
+
+### Added
+- **Libraries and shelves can be reordered in the sidebar.** Drag a row to a
+  new place and the others step aside; on a touch screen, drag by the grip at
+  the end of the row. Libraries can be reordered by anyone who may edit all
+  of the libraries in their list, shelves by their owner.
+- **Bulk edit can change whether books are volumes or chapters.** Select the
+  books in the library, choose Edit metadata and set Content type to
+  Volume or Chapter, instead of opening each book's edit form. (#338)
+
+### Changed
+- **The interface moves with you.** Opening a book or a series grows the
+  cover you clicked into the cover of the page it opens, and Back sends it
+  home (in browsers that support view transitions). Pages, sections and
+  themes change with a short cross-fade. Switching the library between grid
+  and list, sorting and grouping series sends each cover to its new place.
+  Menus, dialogs, tabs, list rows and figures move the same way everywhere,
+  and all of it stays still when the system asks for reduced motion.
+- Covers lift and lean toward the pointer wherever they can be clicked, not
+  only in the library.
+- A book's page shows its cover and title at once when opened from a list,
+  loads while the pointer rests on its cover, and steps to the next or
+  previous volume without reloading.
+- Stats and the calendar answer faster, and changing the range moves bars
+  and figures to their new values instead of restarting the page.
+- Long lists stay quick: a library scrolled far down, the Admin metadata
+  table, select all in the Bindery and a Hardcover page with hundreds of
+  books no longer stall.
+- A cover that is still loading holds its place in its own colour instead of
+  a grey shimmer. Tome works out the colours of existing covers in the
+  background after the update.
+- Dialogs no longer blur the page behind them.
+
+### Fixed
+- **Downloads keep the file's own cover and pages.** Every download wrote
+  Tome's stored cover, a 600 px copy, into the file: an EPUB lost its
+  full-size cover, and a comic got its first page a second time as a small
+  cover page. The cover is now written only when Tome shows a different
+  picture than the file carries (or, for an EPUB, the same one clearly
+  larger). A replaced EPUB cover keeps the image type the book declares, a
+  comic's cover page is always a JPEG, and an EPUB that names no cover gets
+  one added instead of having its first image overwritten. This applies to
+  downloads from the web, OPDS, the KOReader plugin and send-to-device. (#344)
+- **A book opened from "No series" leads back to it.** The trail above the
+  book's title now has a "No series" step when the book was opened from the
+  library filtered to books without a series, so after editing one book the
+  next is one click away. It stays through editing and when stepping to the
+  previous or next book, and goes away once the book is given a series.
+  (#338)
+- **Downloaded EPUBs stay valid when the book has an ISBN.** Writing the ISBN
+  into the file removed every identifier, including the book's unique one.
+  Now only other ISBN identifiers are replaced, and the unique identifier is
+  left exactly as it was. Contributed by @jayhemnani9910 (#334).
+- **Highlights page: KOReader highlights on a book without a file.** A
+  highlight made in KOReader on a book that Tome only knows from an Xteink
+  reader's sync showed on the book's page but was missing from the
+  Highlights page and from the "On this day" card on Home. Both now list it.
+- **Bindery: a series can be accepted as volumes or chapters, or rejected
+  whole.** Files named like "Name 01.cbz" are read as chapters, and the only
+  way to change that was to open every file on its own. Each entry under
+  Series review now has a Volumes / Chapters choice that applies to all of
+  its files, and a Reject button that deletes them after the usual
+  confirmation (#338).
+- **Bindery: accepting a second series no longer breaks the first.** Clicking
+  Accept on another series while one was still being imported ran both at
+  once, and the list refreshed when one of them finished. The other series
+  then showed its remaining volumes as if nothing was happening, and
+  accepting those again made the running import report them as failed.
+  Further Accept clicks now wait in line: the entry shows Queued and starts
+  when the one ahead of it is done, and the server never lets two accepts
+  work on the same file. The queue lives in the open page, so keep the tab
+  open until it is done (#338).
+- **A volume named with the chapters it holds is detected as a volume.** A
+  file such as "Series Vol 1 Ch 1-7.cbz" was taken for chapter 1 of a series
+  called "Series Vol 1". A chapter range after a volume number now counts as
+  what the volume contains, so the file comes in as volume 1 of "Series".
+- **Back on a Settings or Admin page leaves the page.** It goes to the page
+  you came from instead of stepping back through each section you visited.
+- Clicking a book in a Stats widget opens it inside the app instead of
+  reloading the whole app.
+- The calendar's day card never shows one day's date over another day's
+  numbers while a day loads.
+- On a book page the previous and next volume arrows stay in the same place
+  on every volume of a series.
+- Keyboard focus rings use the theme's own colour in every theme instead of
+  the browser's blue.
+- The Hardcover page scrolls smoothly in Safari.
+- Smaller layout jumps are gone: the series rating row, the Home "Also
+  reading" scroll arrow, the Stats timeline zoom, the sync time in the top
+  bar and the Admin Library health buttons.
+- **ISBNs are read from calibre and retail EPUBs.** Only the first identifier
+  was checked, which in calibre files is its own id, so no ISBN was found.
+  An identifier marked as an ISBN is now preferred, then a plain number
+  without a scheme, and an ISBN-10 that ends in X is read too. Contributed
+  by @jayhemnani9910 (#335).
+
 ## [3.2.0] - 2026-11-22 - "Chapbook"
 
 ### Added
@@ -2361,7 +2587,7 @@ Feedback: https://github.com/bndct-devops/tome/discussions/292
   books arrive the next time KOReader checks in. Per-user — every connected
   KOReader shares one inbox. Off by default; enable with
   `TOME_SEND_TO_KOREADER=true`. See the
-  [KOReader docs](https://tome.bndct.sh/docs/koreader#send-to-koreader).
+  [KOReader docs](https://tome.bndct.sh/docs/koreader/#send-to-koreader).
 - **Download a single book from KOReader.** The TomeSync plugin's series browser
   now drills into a per-volume list when you tap a series — pick one title to
   download on its own, or use the "Download all" row for the whole series as

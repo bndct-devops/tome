@@ -1,13 +1,15 @@
-// Public, read-only view of a shared shelf - /share/:token, no login.
+// Public, read-only view of a shared shelf, series, book or Yearbook -
+// /share/:token, no login.
 // Deliberately minimal surface: covers, identity, tags, description, the
 // owner's rating and highlights. A shelf or series is a cover grid; a cover
 // opens the book in a sheet. No downloads, no reader, no links into the
 // app beyond the landing page. Renders noindex so links stay unlisted.
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { BookOpen, Quote, Star, StickyNote, X } from 'lucide-react'
 import { TomeMark } from '@/components/TomeMark'
 import { CoverImage } from '@/components/CoverImage'
+import { CoverLift } from '@/components/motion'
 import { ModalShell } from '@/components/ModalShell'
 import { PageBody, PageHeader, Pill, SectionTitle } from '@/components/page'
 import { Wordmark } from '@/components/auth/AuthPanel'
@@ -18,6 +20,10 @@ import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 import { coverSrc } from '@/lib/covers'
+import type { SharedYearbook } from '@/components/yearbook/YearbookShareView'
+
+// A shared Yearbook is its own full-bleed story: loaded only for that kind.
+const YearbookShareView = lazy(() => import('@/components/yearbook/YearbookShareView'))
 
 interface SharedHighlight {
   text: string | null
@@ -252,12 +258,14 @@ function BookTile({ b, onOpen }: { b: SharedBook; onOpen: () => void }) {
   return (
     <li>
       <button type="button" onClick={onOpen} className="group block w-full text-left">
-        <div
-          className="relative aspect-[2/3] overflow-hidden rounded-[8px] bg-muted transition-transform group-hover:-translate-y-0.5"
-          style={{ boxShadow: 'var(--cover-bloom-fan)' }}
-        >
-          <CoverImage src={coverSrc(b.id, { w: 400 })} alt="" iconClassName="w-6 h-6" />
-        </div>
+        <CoverLift>
+          <div
+            className="relative aspect-[2/3] overflow-hidden rounded-[8px] bg-muted"
+            style={{ boxShadow: 'var(--cover-bloom-fan)' }}
+          >
+            <CoverImage src={coverSrc(b.id, { w: 400 })} alt="" iconClassName="w-6 h-6" />
+          </div>
+        </CoverLift>
         <div className="mt-2.5 text-[14px] font-medium leading-snug text-foreground line-clamp-2 group-hover:text-primary">{b.title}</div>
         {b.series && <div className="mt-0.5 text-[13px] text-primary truncate">{seriesLabel(b)}</div>}
         {b.author && <div className="mt-0.5 text-[13px] text-muted-foreground truncate">{b.author}</div>}
@@ -297,7 +305,7 @@ function TopBar({ narrow = false }: { narrow?: boolean }) {
 
 export function SharePage() {
   const { token } = useParams()
-  const [data, setData] = useState<ShareResponse | null>(null)
+  const [data, setData] = useState<ShareResponse | SharedYearbook | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openBook, setOpenBook] = useState<SharedBook | null>(null)
 
@@ -345,8 +353,18 @@ export function SharePage() {
     return (
       <div className="min-h-screen bg-background">
         <TopBar />
-        <p className="animate-pulse py-24 text-center text-[15px] text-muted-foreground"><Trans>Loading…</Trans></p>
+        {/* Shows only on a slow answer, so a fast one goes straight to the page. */}
+        <div className="appear-late"><p className="animate-pulse py-24 text-center text-[15px] text-muted-foreground"><Trans>Loading…</Trans></p></div>
       </div>
+    )
+  }
+
+  if (data.kind === 'yearbook') {
+    // The story's own dark stage, also while its code loads.
+    return (
+      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0c0b0a' }} />}>
+        <YearbookShareView share={data} />
+      </Suspense>
     )
   }
 

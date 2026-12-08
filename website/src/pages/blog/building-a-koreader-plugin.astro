@@ -72,20 +72,22 @@ const codeMenu = `do
 end`
 ---
 <BaseLayout
+  article={{ published: '2026-05-25' }}
   title="Building a KOReader plugin from scratch — Tome"
   description="Why I built my own .koplugin instead of using KOSync, how KOReader plugins actually work, the gotchas that cost me days, and what it unlocked for Tome."
 >
   <SiteHeader />
 
+  <main>
   <article class="blog-article">
     <header class="relative max-w-3xl mx-auto px-6 pt-32 pb-12 text-center">
       <div class="accent-glow"></div>
-      <a href="/blog" class="blog-back">&larr; Blog</a>
+      <a href="/blog/" class="blog-back">&larr; Blog</a>
       <h1 class="text-3xl md:text-5xl font-bold tracking-tight mb-4 leading-[1.1]">
         Building a KOReader plugin from scratch
       </h1>
       <div class="blog-meta">
-        <time class="blog-date">2026-05-25</time>
+        <time class="blog-date" datetime="2026-05-25">2026-05-25</time>
         <span class="blog-date">&middot;</span>
         <span class="blog-date">10 min read</span>
       </div>
@@ -448,12 +450,13 @@ end`
       </p>
 
       <div class="blog-footer-links">
-        <a href="/docs/koreader">TomeSync docs</a>
-        <a href="/why">Why Tome?</a>
+        <a href="/docs/koreader/">TomeSync docs</a>
+        <a href="/why/">Why Tome?</a>
         <a href="https://github.com/bndct-devops/tome">GitHub</a>
       </div>
     </div>
   </article>
+  </main>
 </BaseLayout>
 
 <style>

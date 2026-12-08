@@ -5,7 +5,7 @@ import Callout from '../../components/Callout.astro'
 import { ThemedShot } from '../../components/ThemedShot'
 import { withBase } from '../../lib/path'
 ---
-<DocsLayout title="Welcome" description="A self-hosted ebook library that knows how you read.">
+<DocsLayout title="Welcome" description="Documentation for Tome, the self-hosted ebook library: installation, the KOReader plugin, reading stats, OPDS, single sign-on and configuration.">
   <SectionHero section="getting-started" />
   <h1>Welcome to Tome</h1>
   <p>
@@ -52,9 +52,11 @@ import { withBase } from '../../lib/path'
 
   <h2>If you already have Tome running</h2>
   <ul>
+    <li><a href={withBase("/docs/calibre")}>Coming from Calibre</a>: check your Calibre library, then copy its books and metadata into Tome or use them in place. The Calibre folder is only read.</li>
     <li><a href={withBase("/docs/series")}>Series & arcs</a> — how Tome groups manga, light novels, and multi-volume sagas.</li>
     <li><a href={withBase("/docs/stats#goals")}>Reading goals</a> — books a year, minutes a day, reading days a week, or a series finished by a date.</li>
     <li><a href={withBase("/docs/calendar")}>Calendar</a> — every month of your reading as a calendar, with what each day looked like.</li>
+    <li><a href={withBase("/docs/yearbook")}>Yearbook</a>: your year in books as pages to click through, save as images or share as a link from your own server.</li>
     <li><a href={withBase("/docs/bindery")}>Bindery</a> — the drop folder for automatic and manual imports.</li>
     <li><a href={withBase("/docs/reader")}>Built-in reader</a> — EPUB + CBZ readers, with position sync to KOReader.</li>
     <li><a href={withBase("/docs/users-and-roles")}>Users & roles</a> — share with family, friends, or kids without leaking the adult shelf.</li>

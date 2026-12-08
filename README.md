@@ -23,33 +23,27 @@ Built with FastAPI, React, and SQLite. Ships as a single Docker image.
 - **Reading stats** -- session tracking, streaks, time-of-day heatmaps, reading pace, completion estimates, genre trends, monthly comparisons, and per-book breakdowns -- all powered by real session data from your e-reader
 - **Reading goals** -- books a year or a month, minutes or pages a day or a week, reading days a week, or finishing a book or series by a date. Each goal shows how far ahead or behind pace you are, on Home and in Stats. [Details](https://tome.bndct.sh/docs/stats#goals)
 - **Calendar** -- every month of your reading as a calendar: the books you had open each day as chips, a card for any day with what you read, how far you got, your pace, and when you read. [Details](https://tome.bndct.sh/docs/calendar)
+- **Yearbook** -- your year in books as pages to click through: hours, the books read to the end, series by series, binges, late nights and pace, for any year with reading. It is seasonal: open from 1 December to 31 January (and for two weeks after the update), from Stats, Home and the bell, and not reachable the rest of the year; share links you already made keep working all year. `TOME_YEARBOOK_ALWAYS=true` keeps it open all year. Save the pages as images, keep a series private, or share a read-only link served by your own server. [Details](https://tome.bndct.sh/docs/yearbook)
 - **Hardcover sync** -- push your ratings (half-stars included), progress, and finish dates to your [Hardcover](https://hardcover.app) profile. One-way, opt-in, per-user; nothing is ever deleted on Hardcover. If you don't know Hardcover yet: it's the indie, ad-free Goodreads alternative with a public API -- well worth a look even without Tome. [Details](https://tome.bndct.sh/docs/hardcover)
 - **Metadata from 3 sources** -- fetch and compare metadata from [Hardcover](https://hardcover.app), Google Books, and OpenLibrary with a side-by-side diff UI
 - **Built-in reader** -- EPUBs, manga (CBZ/CBR), and PDFs render directly in the browser. Two-page spread, RTL mode, webtoon scroll, pinch-to-zoom on mobile. [Details](docs/reader.md)
+- **Calibre import** -- check a Calibre library, then copy its books with their metadata and covers into Tome, or use the files in place without a copy. The Calibre folder is only read, and running it again picks up only what is new. [Details](https://tome.bndct.sh/docs/calibre)
 - **Bindery** -- an inbox for incoming books. Drop files in a folder, review pre-filled metadata, accept into your library. Optional auto-import on a schedule. [Details](docs/bindery-deployment.md)
 - **Scribe** -- a Claude Code Skill for conversational batch ingest, metadata refresh, series-wide audits, and series-level annotation (arc breakdowns, publication status). Uses API tokens for auth and talks to Tome over HTTP. [Details](docs/scribe.md)
 - **Xteink readers (experimental)** -- readers on CrossPoint or CrossInk firmware send their reading sessions to Tome: through a plugin that sends by itself when the reader sleeps, or through CrossInk's built-in sync, which also brings pages and clippings. [Which one to use](https://tome.bndct.sh/docs/xteink)
 - **OPDS feed** -- browse and download from KOReader, Panels, Chunky, or any OPDS client
-- **SSO (OIDC)** -- optional single sign-on against any OpenID Connect provider (Pocket ID, Authelia, Authentik, Keycloak, …) with group-to-role mapping and account linking. Local login always stays. [Details](docs/sso.md)
+- **SSO (OIDC)** -- optional single sign-on against any OpenID Connect provider (Pocket ID, Authelia, Authentik, Keycloak, …) with group-to-role mapping and account linking. Local login stays unless you turn it off (`TOME_OIDC_ONLY`), and `TOME_OIDC_AUTO_CONNECT` skips the sign-in page. [Details](docs/sso.md)
 - **Themes** -- 3 built-in (light, dark, amber) plus fully custom themes via 10-value hex palette
 
 Plus: series browsing with story arcs and publication status, bulk operations, libraries with icons, shelves (saved filters), Quick Connect (6-char code sign-in), OPDS PINs (e-ink-friendly passwords), role-based access control, per-user book visibility, user-level API tokens, audit logging, and a bulk import script. [Full feature list](docs/features.md)
 
-## How is Tome different?
+## Who is Tome for?
 
-There are several self-hosted ebook tools — here's where Tome sits.
+Tome is for people who read on an e-reader with KOReader and want their library to keep track of it: every sitting, every position, every highlight. It runs as one small container with SQLite, and your books can stay on the NAS where they already are.
 
-| | Tome | Calibre-Web | Komga | Kavita |
-|---|---|---|---|---|
-| **Reading session tracking** (time, pace, streaks from your e-reader) | ✅ via TomeSync plugin | ❌ | ❌ | ❌ |
-| **Bidirectional position sync** with KOReader | ✅ | partial (KOSync) | ❌ | partial |
-| **Built-in EPUB + manga reader** | ✅ | ✅ | manga only | ✅ |
-| **Stats / reading insights** | ✅ rich | minimal | minimal | minimal |
-| **Single-binary deploy** | ✅ Docker, FastAPI + SQLite | requires Calibre install | ✅ | ✅ |
-| **Comics & novels in one place** | ✅ | EPUB-focused | comics-focused | ✅ |
-| **Maturity** | v1.0 | mature, dated UI | mature | mature |
+**Not for you if** you need audiobooks, Kobo sync (in the works), or want Tome to work on your Calibre database (Tome imports a Calibre library, as a copy or using the files in place, but does not keep its metadata in step with Calibre).
 
-Pick **Calibre-Web** if you want the largest ecosystem and don't mind the dated UI. **Komga** if you're comics/manga-only. **Kavita** if you want a featureful all-rounder. **Tome** if reading-session tracking and KOReader integration are what you actually want — that's what it's built around.
+[How Tome compares](https://tome.bndct.sh/why) with Calibre-Web, Kavita, Komga, Grimmory (the BookLore continuation) and BookOrbit.
 
 ![Home](docs/screenshots/home.png)
 *Home is built around the book you are reading: progress, Resume, the other books in progress, what comes next in the series, and four bare numbers.*
@@ -154,7 +148,7 @@ Did click? **Don't run it on your laptop long-term.** Move `~/Tome` to an always
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `PUID` / `PGID` | No | `1000` / `1000` | Host UID/GID the container runs as. Set to the owner of your mounts (Synology/QNAP/TrueNAS: your docker user; Unraid: `99`/`100`) |
-| `TOME_SECRET_KEY` | Yes | -- | JWT signing secret |
+| `TOME_SECRET_KEY` | No | generated on first start | JWT signing secret. Left unset, Tome creates one and keeps it in `/data/secret.key` |
 | `TOME_DATA_DIR` | No | `/data` | DB and cover cache |
 | `TOME_LIBRARY_DIR` | No | `/books` | Library root |
 | `TOME_INCOMING_DIR` | No | `/bindery` | Bindery folder |
@@ -163,6 +157,8 @@ Did click? **Don't run it on your laptop long-term.** Move `~/Tome` to an always
 | `TOME_HARDCOVER_TOKEN` | No | -- | [Hardcover](https://hardcover.app) API token for metadata |
 | `TOME_AUTO_IMPORT` | No | `false` | Auto-import files from the bindery on a schedule |
 | `TOME_AUTO_IMPORT_INTERVAL` | No | `300` | Seconds between auto-import scans |
+| `TOME_YEARBOOK_ALWAYS` | No | `false` | Keep the Yearbook open all year instead of 1 December to 31 January. The Home card and bell notice still come only in their season |
+| `TOME_CALIBRE_DIR` | No | `/calibre` | Folder the admin Calibre import suggests. Only ever read; mount it read-only |
 | `TOME_SCAN_WORKERS` | No | `1` | Parallel scan workers (>1 = multi-process; ~60–80 MB each) |
 | `TOME_LOG_LEVEL` | No | `INFO` | Level of Tome's own log lines: `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 | `TOME_KOSYNC_POSITION_BRIDGE` | No | `false` | Experimental: let TomeSync plugin devices pick up progress pushed by third-party KOSync clients for library books (read-only bridge). Books Tome only knows from a reader, without a file, always do |

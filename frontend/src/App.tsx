@@ -1,9 +1,10 @@
 import { useEffect, useState, lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Keyboard } from 'lucide-react'
 import { AuthProvider, useAuth } from '@/contexts/AuthContext'
 import { ToastProvider } from '@/contexts/ToastContext'
 import { MotionProvider } from '@/lib/motion'
+import { TransitionRouter } from '@/components/motion'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { ImpersonationBanner } from '@/components/ImpersonationBanner'
 import { ForcePasswordChange } from '@/components/ForcePasswordChange'
@@ -14,6 +15,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { BookDetailPage } from '@/pages/BookDetailPage'
 import { api } from '@/lib/api'
+import { useSsoConfig } from '@/lib/sso'
 import { applyTheme, getStoredTheme } from '@/lib/theme'
 
 // Library and Home (and the book page they open) are in the main bundle; every
@@ -34,6 +36,7 @@ const PAGE_LOADERS = {
   HighlightsPage: () => import('@/pages/HighlightsPage').then(m => ({ default: m.HighlightsPage })),
   ReadingCalendarPage: () => import('@/pages/ReadingCalendarPage').then(m => ({ default: m.ReadingCalendarPage })),
   LinkReaderPage: () => import('@/pages/LinkReaderPage').then(m => ({ default: m.LinkReaderPage })),
+  YearbookPage: () => import('@/pages/YearbookPage').then(m => ({ default: m.YearbookPage })),
 }
 const ReaderPage = lazy(() => import('@/pages/ReaderPage'))
 const OidcCallbackPage = lazy(PAGE_LOADERS.OidcCallbackPage)
@@ -48,6 +51,7 @@ const HardcoverPage = lazy(PAGE_LOADERS.HardcoverPage)
 const HighlightsPage = lazy(PAGE_LOADERS.HighlightsPage)
 const ReadingCalendarPage = lazy(PAGE_LOADERS.ReadingCalendarPage)
 const LinkReaderPage = lazy(PAGE_LOADERS.LinkReaderPage)
+const YearbookPage = lazy(PAGE_LOADERS.YearbookPage)
 
 function prefetchPages() {
   const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500))
@@ -63,6 +67,9 @@ function AppRoutes() {
   const { user } = useAuth()
   const location = useLocation()
   const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null)
+  // Loaded before the first route renders, so the sign-in page never shows a
+  // password form it is about to take away (SSO only, automatic redirect).
+  const sso = useSsoConfig()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   useEffect(() => { if (user) prefetchPages() }, [user])
@@ -90,7 +97,7 @@ function AppRoutes() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isAuthenticatedPage])
 
-  if (setupNeeded === null) {
+  if (setupNeeded === null || sso === null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -99,7 +106,9 @@ function AppRoutes() {
   }
 
   // Block entire app until password is changed
-  if (user?.must_change_password) {
+  // Not with SSO as the only sign-in: that password is never used and the
+  // server would refuse the change, so the screen could not be left.
+  if (user?.must_change_password && !sso.only) {
     return <ForcePasswordChange />
   }
 
@@ -170,6 +179,21 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        {/* Yearbook: full-bleed, its own dark surface; the fallback is that
+            surface too, so opening it never flashes the app's theme. */}
+        {['/yearbook', '/yearbook/:year'].map(path => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0c0b0a' }} />}>
+                  <YearbookPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        ))}
         <Route
           path="/highlights"
           element={
@@ -237,7 +261,7 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <TransitionRouter>
       <AuthProvider>
         <ToastProvider>
           <MotionProvider>
@@ -246,7 +270,7 @@ function App() {
           </MotionProvider>
         </ToastProvider>
       </AuthProvider>
-    </BrowserRouter>
+    </TransitionRouter>
   )
 }
 
