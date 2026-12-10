@@ -137,8 +137,8 @@ logger = logging.getLogger(__name__)
 # update fetched over the fallback address does not bake that one in; the
 # self-update checks its file writes (write, close, read-back) before the
 # swap. Baked config values are escaped for Lua.
-TOMESYNC_PLUGIN_BUILD = 55
-TOMESYNC_PLUGIN_SEMVER = "1.20.1"
+TOMESYNC_PLUGIN_BUILD = 56
+TOMESYNC_PLUGIN_SEMVER = "1.20.2"
 TOMESYNC_PLUGIN_VERSION = str(TOMESYNC_PLUGIN_BUILD)
 
 
@@ -896,7 +896,7 @@ def _shift_ko_dt(stamp: Optional[str], seconds: int) -> Optional[str]:
 def _serialize_annotation(a: Annotation, offset: int = 0) -> dict:
     # Server-minted stamps travel to the device in the DEVICE's clock frame.
     shift = -offset if a.server_minted else 0
-    return {
+    item = {
         "id": a.id,
         "anchor": a.anchor,
         "anchor_end": a.anchor_end,
@@ -908,6 +908,10 @@ def _serialize_annotation(a: Annotation, offset: int = 0) -> dict:
         "datetime_updated": _shift_ko_dt(a.koreader_datetime_updated, shift),
         "updated_at": a.updated_at.isoformat() + "Z",
     }
+    # Older plugins copy these values straight into KOReader annotations.
+    # rapidjson's null is truthy userdata, not nil: absent notes then crash the
+    # bookmark list, and absent modification dates break LWW comparisons.
+    return {k: v for k, v in item.items() if v is not None}
 
 
 def _annotation_state(db: Session, user_id: int, book_id: int):
@@ -4467,6 +4471,15 @@ end
 -- baseline so a highlight removed on one device can't be resurrected by another's
 -- stale copy. All timestamps are KOReader local wall-clock strings (sortable).
 
+local function cleanAnnotation(a)
+    -- JSON null is truthy userdata in rapidjson. Keep it out of KOReader's
+    -- sidecar/UI, including annotations imported by an older plugin build.
+    for _, key in ipairs({{ "note", "text", "chapter", "color", "datetime",
+                            "datetime_updated", "anchor_end", "highlighted_text", "pos1" }}) do
+        a[key] = jval(a[key])
+    end
+end
+
 local function annotMtime(a)
     return a.datetime_updated or a.datetime or ""
 end
@@ -4506,6 +4519,7 @@ function TomeSync:_localAnnotationMap()
     if type(list) ~= "table" then return nil end
     local map = {{}}
     for _, a in ipairs(list) do
+        cleanAnnotation(a)
         local anchor = annotAnchor(a)
         if anchor then
             -- Repaired foreign highlights render at a local position but keep
@@ -4541,6 +4555,7 @@ function TomeSync:_applyServerState(alive, tombstones)
 
     local pending_web = {{}}
     for _, s in ipairs(alive or {{}}) do
+        cleanAnnotation(s)
         if isWebAnchor(s.anchor) then
             -- Not a real position — never addItem it; adopt it below instead.
             table.insert(pending_web, s)
@@ -4568,7 +4583,7 @@ function TomeSync:_applyServerState(alive, tombstones)
     for _, t in ipairs(tombstones or {{}}) do
         local map2 = self:_localAnnotationMap() or {{}}
         local L = map2[t.anchor]
-        if L and L.mtime <= clampStamp(t.deleted_at or "") then
+        if L and L.mtime <= clampStamp(jval(t.deleted_at) or "") then
             for i = #ann.annotations, 1, -1 do
                 if ann.annotations[i] == L.item then
                     table.remove(ann.annotations, i); changed = true; break
@@ -4614,6 +4629,7 @@ function TomeSync:_locateText(text, chapter)
 end
 
 function TomeSync:_applyForeign(ann, s)
+    cleanAnnotation(s)
     -- A highlight made on another device. NEVER paint it on the wrong words:
     -- verify that the anchor reproduces the highlighted text on THIS copy of
     -- the book, repair by text search when it doesn't (a different bake of the

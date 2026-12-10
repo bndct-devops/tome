@@ -255,5 +255,5 @@ def test_build_bumped_for_rebake():
     # into KOReader's own book status.
     # 1.20.1 / build 55: review fixes (resolve miss memory, update keeps the
     # main server address, checked self-update writes, escaped config).
-    assert TOMESYNC_PLUGIN_BUILD >= 55
-    assert TOMESYNC_PLUGIN_SEMVER == "1.20.1"
+    assert TOMESYNC_PLUGIN_BUILD >= 56
+    assert TOMESYNC_PLUGIN_SEMVER == "1.20.2"

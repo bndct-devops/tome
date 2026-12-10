@@ -62,6 +62,13 @@ All notable changes to Tome are documented here. Format loosely follows
   update. Readers still on the release candidate keep working. A book whose
   stats were reset on the reader is now recognised by the reader's own marker
   and no longer only by a lower page count (#355).
+- **KOReader's Bookmarks list no longer crashes after a highlight without a
+  note arrives from another device.** Opening Bookmarks could fail with
+  "attempt to concatenate field 'note'", and a highlight without a
+  modification date could stop the highlight sync. Tome no longer sends empty
+  fields to the plugin, so plugins that have not updated are fixed as well,
+  and plugin build 56 (1.20.2) cleans up highlights that were already
+  affected at the next sync (#360).
 
 ### Security
 - Updated `react-router` to 7.18.7 and the build tool `cross-spawn` to 7.1.2,
