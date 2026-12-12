@@ -69,6 +69,15 @@ All notable changes to Tome are documented here. Format loosely follows
   fields to the plugin, so plugins that have not updated are fixed as well,
   and plugin build 56 (1.20.2) cleans up highlights that were already
   affected at the next sync (#360).
+- **A KOReader crash no longer deletes highlights that had just arrived from
+  another device.** The plugin noted which highlights a book had before
+  KOReader had saved them. When KOReader crashed or the device lost power in
+  between, the next sync took the missing highlights for deleted and removed
+  them from Tome and from every other device. The plugin now keeps that note
+  in the book's own settings file, together with the highlights, and saves
+  the file right after a sync that changed something (plugin build 57,
+  1.20.3). Highlights already lost this way are not brought back by the
+  update (reported on #360).
 
 ### Security
 - Updated `react-router` to 7.18.7 and the build tool `cross-spawn` to 7.1.2,
