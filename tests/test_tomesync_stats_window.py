@@ -128,10 +128,10 @@ def test_ux_batch_mechanics_present(impl):
 
 def test_baseline_bound_to_sidecar_instance(impl):
     """Re-downloading a book must not tombstone its highlights: the annotation
-    baseline only diffs against a sidecar it has seen before (marker
-    tomesync_annot_bound); a fresh sidecar resets the baseline instead of
-    treating its emptiness as user deletions."""
-    assert "tomesync_annot_bound" in impl
-    i_guard = impl.index('readSetting("tomesync_annot_bound")')
+    baseline is read from the book's own sidecar, so a fresh sidecar has no
+    baseline and its emptiness is never treated as user deletions. Behaviour
+    is covered in test_tomesync_annotation_baseline.py."""
+    i_guard = impl.index('ds:readSetting("tomesync_annot_baseline")')
     i_deletes = impl.index("table.insert(deletes,")
-    assert i_guard < i_deletes, "guard must run before the delete diff"
+    assert i_guard < i_deletes, "the sidecar baseline must be read before the delete diff"
+    assert "tomesync_annot_bound" not in impl

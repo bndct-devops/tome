@@ -255,5 +255,9 @@ def test_build_bumped_for_rebake():
     # into KOReader's own book status.
     # 1.20.1 / build 55: review fixes (resolve miss memory, update keeps the
     # main server address, checked self-update writes, escaped config).
-    assert TOMESYNC_PLUGIN_BUILD >= 56
-    assert TOMESYNC_PLUGIN_SEMVER == "1.20.2"
+    # 1.20.2 / build 56 (#360): JSON null no longer reaches KOReader's
+    # annotations or the timestamp comparisons.
+    # 1.20.3 / build 57: the annotation baseline lives in the book's sidecar,
+    # so a crash after a highlight import no longer deletes the highlights.
+    assert TOMESYNC_PLUGIN_BUILD >= 57
+    assert TOMESYNC_PLUGIN_SEMVER == "1.20.3"

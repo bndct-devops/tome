@@ -137,8 +137,15 @@ logger = logging.getLogger(__name__)
 # update fetched over the fallback address does not bake that one in; the
 # self-update checks its file writes (write, close, read-back) before the
 # swap. Baked config values are escaped for Lua.
-TOMESYNC_PLUGIN_BUILD = 56
-TOMESYNC_PLUGIN_SEMVER = "1.20.2"
+# BUILD 56 (#360): JSON null is kept out of KOReader's annotations and out of
+# the timestamp comparisons (a highlight without a note crashed Bookmarks).
+# BUILD 57: the annotation baseline moved from the plugin's state file into
+# each book's sidecar, where KOReader keeps the annotations, and a sync that
+# changed anything writes the sidecar at once. Before, a crash between the
+# baseline write and KOReader's own sidecar write made the next sync report
+# freshly imported highlights as deleted. The old baseline is not taken over.
+TOMESYNC_PLUGIN_BUILD = 57
+TOMESYNC_PLUGIN_SEMVER = "1.20.3"
 TOMESYNC_PLUGIN_VERSION = str(TOMESYNC_PLUGIN_BUILD)
 
 
@@ -2792,8 +2799,9 @@ function TomeSync:init()
     self.repair_map = self.state:readSetting("tomesync_repair_map") or {{}}
     self._heartbeat_armed = false
     self._heartbeat_task = function() self:_heartbeatNow() end
-    -- Per-book annotation sync baseline: book_id -> {{ anchor -> mtime }} as of last
-    -- sync. Lets a diff tell "I deleted this" from "this is new from another device".
+    -- Annotation baselines written by builds before 57: book_id -> {{ anchor ->
+    -- mtime }}. The baseline now lives in each book's sidecar (see
+    -- _syncAnnotations); an entry here is dropped at that book's next sync.
     self.annot_baseline = self.state:readSetting("tomesync_annot_baseline") or {{}}
     -- Per-book rating sync baseline: book_id (string) -> {{ rating=, review= }} as of
     -- the last reconcile. Lets a diff tell which side (device or Tome) changed.
@@ -4738,22 +4746,24 @@ function TomeSync:_syncAnnotations()
     local localmap = self:_localAnnotationMap()
     if not localmap then return nil end
     local bk = tostring(self.book_id)
-    local baseline = self.annot_baseline[bk] or {{}}
 
-    -- Bind the baseline to THIS sidecar instance. A fresh sidecar (new
-    -- download of the book, or a wiped sidecar) starts without our marker:
-    -- its empty annotation list reflects a NEW FILE, not the user deleting
-    -- every highlight — diffing the old baseline against it would push
-    -- deletes and tombstone the book's highlights server-side (observed live:
-    -- re-downloading a book wiped its synced highlight). Reset the baseline
-    -- instead; the pull below re-applies the server state. True deletions
-    -- still propagate: once the marker is set, baseline diffs work as before.
-    if self.ui.doc_settings then
-        if not self.ui.doc_settings:readSetting("tomesync_annot_bound") and next(baseline) ~= nil then
-            baseline = {{}}
-            self.annot_baseline[bk] = {{}}
-        end
-        self.ui.doc_settings:saveSetting("tomesync_annot_bound", true)
+    -- The baseline lives in the book's own sidecar, next to the annotations
+    -- it describes, so one write puts both on disk and they cannot disagree.
+    -- It used to live in the plugin's state file, which is written at once,
+    -- while KOReader writes the sidecar later: a crash in between left a
+    -- baseline that listed highlights the sidecar never got, and the next
+    -- sync reported them as deleted (#360: 14 highlights from another device
+    -- tombstoned, twice). A missing baseline is always safe: nothing is in
+    -- it, so nothing can be reported as deleted. That also covers a fresh
+    -- sidecar (book downloaded again) and the first sync after this build,
+    -- which does not take over the old baseline because it may be ahead of
+    -- the sidecar already.
+    local ds = self.ui.doc_settings
+    local stored = ds and ds:readSetting("tomesync_annot_baseline")
+    if type(stored) ~= "table" then stored = nil end
+    local baseline = {{}}
+    for anchor, m in pairs(stored or {{}}) do
+        if type(m) == "string" then baseline[anchor] = m end
     end
 
     -- Future-watermark guard: no local stamp may sit ahead of this device's
@@ -4837,8 +4847,30 @@ function TomeSync:_syncAnnotations()
     local newbase = {{}}
     local after = self:_localAnnotationMap() or {{}}
     for anchor, L in pairs(after) do newbase[anchor] = L.mtime end
-    self.annot_baseline[bk] = newbase
-    self:_saveState("tomesync_annot_baseline", self.annot_baseline)
+    if ds then
+        local moved = stored == nil
+        if not moved then
+            for anchor, m in pairs(newbase) do
+                if stored[anchor] ~= m then moved = true; break end
+            end
+        end
+        if not moved then
+            for anchor in pairs(stored) do
+                if newbase[anchor] == nil then moved = true; break end
+            end
+        end
+        ds:saveSetting("tomesync_annot_baseline", newbase)
+        -- Write the sidecar now when this sync changed anything: KOReader's
+        -- own save broadcasts SaveSettings first, so the annotations and the
+        -- baseline reach the disk in the same file. Without it a change sat
+        -- in memory until the next auto-save or book close.
+        if moved then pcall(function() self.ui:saveSettings() end) end
+    end
+    -- The copy older builds kept in the state file is no longer read.
+    if self.annot_baseline[bk] ~= nil then
+        self.annot_baseline[bk] = nil
+        self:_saveState("tomesync_annot_baseline", self.annot_baseline)
+    end
 
     -- Drop aliases whose local rendering is gone (a local delete already went
     -- out under the server identity above) so the map can't grow stale.
