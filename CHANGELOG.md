@@ -6,6 +6,9 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+---
+## [3.5.0] - 2026-12-13 - "Bookplate"
+
 ### Added
 - **Import a Calibre library.** Admin has a new **Calibre import** tab with
   two steps. The check reads a Calibre library and reports what it finds: how
