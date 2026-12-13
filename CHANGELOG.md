@@ -86,6 +86,11 @@ All notable changes to Tome are documented here. Format loosely follows
   prototype pollution) sit in its server rendering and Framework modes, and
   Tome uses it in the browser only; the one in `cross-spawn` needs Windows
   batch files and the package is used only while building the frontend.
+- Updated the build tools `minimatch` to 11.0.13 and `terser` to 5.51.4,
+  clearing three advisories (a slow pattern compile and a wrong `escape()`
+  result in `minimatch`, source text leaking through source maps in
+  `terser`). Both are used only while building and checking the frontend and
+  are not part of what the server ships.
 
 ## [3.4.0] - 2026-12-01 - "Yearbook"
 
