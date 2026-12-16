@@ -21,7 +21,7 @@ from backend.core.security import get_current_user
 from backend.models.book import Book
 from backend.models.user import User
 from backend.models.user_book_status import UserBookStatus
-from backend.services.reading_import import match_rows, parse_csv
+from backend.services.reading_import import match_rows, merge_rows, parse_csv
 from backend.services.audit import audit
 
 log = logging.getLogger(__name__)
@@ -102,10 +102,17 @@ def apply_reading_csv(
     }
     applied = {"status": 0, "rating": 0, "finished_on": 0, "review": 0}
     skipped = 0
+    # One item per book. The preview already sends it that way; a client that
+    # sends two for one book (an older web bundle, a script) gets them merged
+    # by the same rule instead of two inserts for one (user, book) row.
+    by_book: dict[int, list[dict]] = {}
     for item in body.items:
         if item.book_id not in visible or item.status not in ("read", "reading"):
             skipped += 1
             continue
+        by_book.setdefault(item.book_id, []).append(item.model_dump())
+    for group in by_book.values():
+        item = ApplyItem(**{k: v for k, v in merge_rows(group).items() if k != "entries"})
         row = (
             db.query(UserBookStatus)
             .filter(UserBookStatus.user_id == current_user.id,

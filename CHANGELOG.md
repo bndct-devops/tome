@@ -6,6 +6,22 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **Importing a StoryGraph or Goodreads export no longer fails when the export
+  lists a book twice.** StoryGraph keeps one row per edition, so a book logged
+  as hardcover and again as ebook is two rows in the export and one book in
+  Tome. Applying such an import ended in a server error, nothing was written,
+  and the page showed no message. The preview now shows one line per book and
+  says how many entries of the export it stands for; the status, the latest
+  finish date, and the rating and review of the most recently finished entry
+  are taken together. Three more things are fixed in the same import: a
+  Kindle edition's Amazon ID in StoryGraph's ISBN column is no longer read as
+  an ISBN (unrelated books could share one), a row for a volume the library
+  does not have is no longer filed on another volume of the same series, and
+  the count of skipped rows no longer calls rows marked "did not finish" or
+  left without a status "to-read". An ISBN-10 in the export now also matches
+  a book stored with its ISBN-13. (#365)
+
 ---
 ## [3.5.0] - 2026-12-13 - "Bookplate"
 

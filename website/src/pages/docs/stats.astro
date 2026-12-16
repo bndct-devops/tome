@@ -81,6 +81,9 @@ import { withBase } from '../../lib/path'
     history</strong> takes a Goodreads or StoryGraph CSV export, matches it against your
     library (ISBN first, then title/author) with a full preview, and only ever fills gaps —
     statuses, ratings, reviews, and finish dates you already have are never overwritten.
+    Two editions of one title in the export count as one book: the preview shows a single
+    line for it and takes the latest finish date. Rows marked to-read or did-not-finish are
+    left out.
   </p>
   <p>
     The same place takes a <strong>CrossPoint Sync account export</strong> (experimental). A

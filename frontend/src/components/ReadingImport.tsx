@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { CheckCircle2, FileUp, Loader2, Upload } from 'lucide-react'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { Trans } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { t, msg } from '@lingui/core/macro'
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
@@ -22,6 +22,8 @@ interface MatchedRow {
   book_id: number
   matched_title: string
   match_via: 'isbn' | 'title' | 'fuzzy'
+  // How many rows of the export are this one book (two editions of a title).
+  entries?: number
   will_apply: { status: boolean; rating: boolean; finished_on: boolean; review: boolean }
 }
 
@@ -62,6 +64,7 @@ export function ReadingImport() {
   async function apply() {
     if (!preview || phase === 'applying') return
     setPhase('applying')
+    setError(null)
     try {
       const items = preview.matched
         .filter((_, i) => checked.has(i))
@@ -132,7 +135,7 @@ export function ReadingImport() {
           <p className="text-[13px] text-muted-foreground">
             <Trans>Recognized a <span className="font-semibold text-foreground">{dialect}</span> export:{' '}
             {matched} matched, {unmatched} not in your library,{' '}
-            {skipped} to-read rows skipped.</Trans>
+            {skipped} rows skipped (not read or currently reading).</Trans>
           </p>
           ) })()}
 
@@ -167,6 +170,12 @@ export function ReadingImport() {
                             {m.finished_on ? (() => { const d = m.finished_on; return t` · finished ${d}` })() : ''}
                             {(() => { const via = i18n._(VIA_LABEL[m.match_via]); return t` · matched by ${via}` })()}
                             {noop ? t` · nothing to fill (already tracked)` : ''}
+                            {(m.entries ?? 1) > 1 && (
+                              <>
+                                {' · '}
+                                <Plural value={m.entries ?? 1} one="# entry in the export" other="# entries in the export" />
+                              </>
+                            )}
                           </span>
                         </span>
                       }
@@ -207,6 +216,7 @@ export function ReadingImport() {
             >
               <Trans>Cancel</Trans>
             </Pill>
+            {error && <span role="alert" className="text-[13px] text-destructive">{error}</span>}
           </div>
         </div>
       )}
