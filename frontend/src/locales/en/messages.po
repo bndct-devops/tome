@@ -452,6 +452,11 @@ msgstr "{0, plural, one {# day} other {# days}}"
 msgid "{0, plural, one {# duplicate group found.} other {# duplicate groups found.}}"
 msgstr "{0, plural, one {# duplicate group found.} other {# duplicate groups found.}}"
 
+#. placeholder {0}: m.entries ?? 1
+#: src/components/ReadingImport.tsx
+msgid "{0, plural, one {# entry in the export} other {# entries in the export}}"
+msgstr "{0, plural, one {# entry in the export} other {# entries in the export}}"
+
 #. placeholder {0}: healthData.missing_count
 #: src/components/LibraryHealth.tsx
 msgid "{0, plural, one {# entry is missing from disk} other {# entries are missing from disk}}"
@@ -11684,8 +11689,12 @@ msgstr "Recently finished"
 #~ msgstr "Recently Imported"
 
 #: src/components/ReadingImport.tsx
-msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
-msgstr "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
+msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} rows skipped (not read or currently reading)."
+msgstr "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} rows skipped (not read or currently reading)."
+
+#: src/components/ReadingImport.tsx
+#~ msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
+#~ msgstr "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
 
 #: src/components/stats/overview/Overview.tsx
 msgid "Records"

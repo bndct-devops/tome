@@ -5,7 +5,7 @@ so writing from a second process while uvicorn is up is fine). Every scenario
 starts from a clean slate: all book data, libraries and shelves wiped, library
 dir recreated, the `e2e` admin and one member and one guest ensured.
 
-Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reset> [count]
+Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reading-import|reset> [count]
 """
 import sys
 from pathlib import Path
@@ -421,6 +421,16 @@ def scenario_lengths(db, admin_id):
         _add_book(db, admin_id, title, path=f"Lengths/{title}.epub", fmt="epub").word_count = words
 
 
+def scenario_reading_import(db, admin_id):
+    """#365: a library for the Goodreads / StoryGraph import. One standalone
+    the export lists in two editions, and volume 1 of a series whose volume 2
+    the library does not have."""
+    _add_book(db, admin_id, "The Hollow Lantern", author="Ada Quill",
+              path="Ada Quill/The Hollow Lantern.epub", fmt="epub")
+    _add_book(db, admin_id, "Ember Road 1", author="Ada Quill", series="Ember Road",
+              series_index=1, path="Ember Road/Ember Road 1.epub", fmt="epub")
+
+
 def scenario_calibre(db, admin_id):
     """A Calibre library (built without Calibre, tests/calibre_lib.py) in
     e2e/.data/calibre for the Calibre import page: five importable books, one
@@ -469,6 +479,8 @@ def main():
             scenario_lengths(db, admin_id)
         elif scenario == "calibre":
             scenario_calibre(db, admin_id)
+        elif scenario == "reading-import":
+            scenario_reading_import(db, admin_id)
         elif scenario == "reset":
             pass
         else:

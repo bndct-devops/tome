@@ -365,6 +365,11 @@ msgstr "{0, plural, one {# día} other {# días}}"
 msgid "{0, plural, one {# duplicate group found.} other {# duplicate groups found.}}"
 msgstr "{0, plural, one {Se ha encontrado # grupo de duplicados.} other {Se han encontrado # grupos de duplicados.}}"
 
+#. placeholder {0}: m.entries ?? 1
+#: src/components/ReadingImport.tsx
+msgid "{0, plural, one {# entry in the export} other {# entries in the export}}"
+msgstr ""
+
 #. placeholder {0}: healthData.missing_count
 #: src/components/LibraryHealth.tsx
 msgid "{0, plural, one {# entry is missing from disk} other {# entries are missing from disk}}"
@@ -10326,8 +10331,12 @@ msgid "Recently finished"
 msgstr "Terminados recientemente"
 
 #: src/components/ReadingImport.tsx
-msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
-msgstr "Se ha reconocido una exportación de <0>{dialect}</0>: {matched} con coincidencia, {unmatched} no están en tu biblioteca y se han omitido {skipped} filas de libros por leer."
+msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} rows skipped (not read or currently reading)."
+msgstr ""
+
+#: src/components/ReadingImport.tsx
+#~ msgid "Recognized a <0>{dialect}</0> export: {matched} matched, {unmatched} not in your library, {skipped} to-read rows skipped."
+#~ msgstr "Se ha reconocido una exportación de <0>{dialect}</0>: {matched} con coincidencia, {unmatched} no están en tu biblioteca y se han omitido {skipped} filas de libros por leer."
 
 #: src/components/stats/overview/Overview.tsx
 msgid "Records"
