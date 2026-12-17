@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import settings
 from backend.core.database import get_db
-from backend.core.permissions import require_role
+from backend.core.permissions import book_visibility_filter, require_role
 from backend.core.security import get_current_user
 from backend.models.book import Book
 from backend.models.notification import Notification
@@ -39,6 +39,22 @@ router = APIRouter(tags=["wishlist"])
 
 # ── Member endpoints ──────────────────────────────────────────────────────────
 
+def _member_out(db: Session, user: User, w: Wish) -> WishOut:
+    """A wish as its owner may see it. The stored suggestions are the admin's
+    working list and can name books the owner is not allowed to see, so they
+    are cut down to the visible ones here."""
+    out = WishOut.model_validate(w)
+    if out.suggested_book_ids:
+        visible = {
+            bid for (bid,) in db.query(Book.id).filter(
+                Book.id.in_(out.suggested_book_ids),
+                book_visibility_filter(db, user),
+            )
+        }
+        out.suggested_book_ids = [i for i in out.suggested_book_ids if i in visible] or None
+    return out
+
+
 @router.get("/wishlist", response_model=list[WishOut])
 def list_wishes(
     status: Optional[str] = Query(None, description="Filter by status: open|fulfilled|dismissed"),
@@ -55,11 +71,12 @@ def list_wishes(
 
     result: list[WishOut] = []
     for w in wishes:
-        out = WishOut.model_validate(w)
+        out = _member_out(db, current_user, w)
         # Whole-series wishes: show which volumes are already in the library.
         if w.status == "open" and w.series and w.series_index is None:
             out.series_coverage = [
-                WishCoverageVolume.model_validate(b) for b in series_coverage(db, w)
+                WishCoverageVolume.model_validate(b)
+                for b in series_coverage(db, w, current_user)
             ]
             out.series_total = int(w.latest_known_index) if w.latest_known_index else None
         result.append(out)
@@ -78,7 +95,7 @@ def add_wish(
     wish = create_wish(db, current_user, payload)
     db.commit()
     db.refresh(wish)
-    return wish
+    return _member_out(db, current_user, wish)
 
 
 @router.delete("/wishlist/{wish_id}", status_code=204)
@@ -337,7 +354,7 @@ def admin_list_wishes(
         # computed at read time only.
         if w.status == "open":
             stored_ids: list[int] = out.suggested_book_ids or []
-            live_books = find_matching_books(db, w)
+            live_books = find_matching_books(db, w, current_user)
             live_ids = [b.id for b in live_books]
             # Union: stored first (preserves order), then new live hits, de-duped
             seen: set[int] = set(stored_ids)
@@ -353,7 +370,8 @@ def admin_list_wishes(
             # (coverage uses its own uncapped query, not the 10-item suggestion).
             if w.series and w.series_index is None:
                 out.series_coverage = [
-                    WishCoverageVolume.model_validate(b) for b in series_coverage(db, w)
+                    WishCoverageVolume.model_validate(b)
+                    for b in series_coverage(db, w, current_user)
                 ]
                 out.series_total = int(w.latest_known_index) if w.latest_known_index else None
 

@@ -1218,7 +1218,7 @@ async def _wishes_from_shelf(db: Session, client: httpx.AsyncClient, token: str,
         # instead of dead-ending. Multiple candidates are too ambiguous to
         # write a book-level match.
         probe = Wish(user_id=user.id, title=title, author=author, kind="wish")
-        candidates = find_matching_books(db, probe)
+        candidates = find_matching_books(db, probe, user)
         if candidates:
             cand = candidates[0]
             if (len(candidates) == 1 and cand.hardcover_book_id is None

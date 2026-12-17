@@ -30,6 +30,7 @@ from backend.models.wish import Wish
 
 if TYPE_CHECKING:
     from backend.models.book import Book
+    from backend.models.user import User
 
 log = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ def _fuzzy_match(book: "Book", wish: Wish) -> bool:
     return True
 
 
-def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
+def find_matching_books(db: Session, wish: Wish, viewer: "User") -> list["Book"]:
     """Return existing books in the library that satisfy the given wish.
 
     Mirror of find_matching_wishes but in the reverse direction: given a wish,
@@ -143,10 +144,14 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
        title+author; only attempted when strategies 1-3 found nothing to avoid
        unnecessary full-library scans.
 
+    Only books ``viewer`` may see are returned (an admin sees all of them).
+
     Never mutates the wish or any book. Result is de-duplicated and capped at
     _MAX_BOOK_SUGGESTIONS.
     """
+    from backend.core.permissions import book_visibility_filter
     from backend.models.book import Book
+    visible = book_visibility_filter(db, viewer)
     from backend.services.wishlist import _normalise_series
 
     matched: list["Book"] = []
@@ -166,6 +171,7 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
             db.query(Book)
             .filter(
                 Book.status == "active",
+                visible,
                 Book.isbn == wish.isbn.strip(),
             )
             .limit(_MAX_BOOK_SUGGESTIONS)
@@ -203,6 +209,7 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
                 db.query(Book)
                 .filter(
                     Book.status == "active",
+                    visible,
                     or_(*series_clauses),
                 )
                 .limit(_MAX_BOOK_SUGGESTIONS)
@@ -219,6 +226,7 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
                 db.query(Book)
                 .filter(
                     Book.status == "active",
+                    visible,
                     or_(*series_clauses),
                     Book.series_index == wish.series_index,
                 )
@@ -238,7 +246,7 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
     if not wish.series and not matched:
         all_books = (
             db.query(Book)
-            .filter(Book.status == "active")
+            .filter(Book.status == "active", visible)
             .all()
         )
         wish_title = (wish.title or "").lower().strip()
@@ -263,6 +271,15 @@ def find_matching_books(db: Session, wish: Wish) -> list["Book"]:
             _add(b)
 
     return matched
+
+
+def _owner_can_see(db: Session, wish: Wish, book: "Book") -> bool:
+    """Whether the user who made the wish is allowed to see the book."""
+    from backend.core.permissions import user_can_see_book
+    from backend.models.user import User
+
+    owner = db.get(User, wish.user_id)
+    return owner is not None and user_can_see_book(db, owner, book)
 
 
 def _notify_volume_available(db: Session, wish: Wish, book: "Book") -> None:
@@ -310,6 +327,10 @@ def match_on_book_created(db: Session, book: "Book") -> list[Wish]:
     Finds matching open wishes and populates their suggested_book_ids.
     Never auto-fulfils — leaves the wishes open for admin confirmation.
 
+    suggested_book_ids is the admin's working list: it is written for every
+    match, also when the requester may not see the book, and the member routes
+    cut it down to the visible books when they return a wish.
+
     For standing whole-series wishes, also notifies the requester in-app that a
     volume arrived (the wish stays open). Single-book wishes notify on fulfil
     instead, so they're not notified here.
@@ -340,7 +361,10 @@ def match_on_book_created(db: Session, book: "Book") -> list[Wish]:
             # Standing whole-series wish (series set, no series_index): notify the
             # requester that a volume arrived and queue it on their Want to Read
             # (guarded upsert, never downgrades). Keeps the wish open.
-            if wish.series and wish.series_index is None and wish.status == "open":
+            # Only when the requester may see the book: the notice carries its
+            # title, and a Want to Read row would put a hidden book on their list.
+            if (wish.series and wish.series_index is None and wish.status == "open"
+                    and _owner_can_see(db, wish, book)):
                 _notify_volume_available(db, wish, book)
                 from backend.services.wishlist import queue_book_for_requester
                 queue_book_for_requester(db, wish.user_id, book.id)

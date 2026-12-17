@@ -345,7 +345,7 @@ def test_reverse_isbn_exact_match(db: Session):
     book = _make_book(db, user, title="Something Else Entirely", isbn="9781111111111")
     _make_book(db, user, title="Unrelated", isbn="9789999999999")
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert book in results
     assert len(results) == 1
 
@@ -356,7 +356,7 @@ def test_reverse_whole_series_wish_matches_series_column(db: Session):
     wish = _make_wish(db, user, title="Mistborn", series="Mistborn")
     book = _make_book(db, user, title="Mistborn Vol 1", series="Mistborn", series_index=1.0)
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert book in results
 
 
@@ -367,7 +367,7 @@ def test_reverse_whole_series_wish_matches_title_prefix(db: Session):
     # series column is NULL but title leads with series name
     book = _make_book(db, user, title="Mistborn: The Final Empire", series=None)
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert book in results
 
 
@@ -377,7 +377,7 @@ def test_reverse_whole_series_wish_no_match_unrelated(db: Session):
     wish = _make_wish(db, user, title="Mistborn", series="Mistborn")
     _make_book(db, user, title="Dune", series="Dune", series_index=1.0)
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert results == []
 
 
@@ -388,7 +388,7 @@ def test_reverse_single_volume_wish_matches_exact_volume(db: Session):
     book_v3 = _make_book(db, user, title="Re:Zero Vol 3", series="Re:Zero", series_index=3.0)
     book_v5 = _make_book(db, user, title="Re:Zero Vol 5", series="Re:Zero", series_index=5.0)
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert book_v3 in results
     assert book_v5 not in results
 
@@ -399,7 +399,7 @@ def test_reverse_standalone_fuzzy_match(db: Session):
     wish = _make_wish(db, user, title="The Great Adventure", author="John Smith")
     book = _make_book(db, user, title="The Great Adventure", author="John Smith")
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert book in results
 
 
@@ -409,7 +409,7 @@ def test_reverse_standalone_fuzzy_no_match(db: Session):
     wish = _make_wish(db, user, title="A Completely Different Book", author="Nobody")
     _make_book(db, user, title="Dune", author="Frank Herbert")
 
-    results = find_matching_books(db, wish)
+    results = find_matching_books(db, wish, user)
     assert results == []
 
 

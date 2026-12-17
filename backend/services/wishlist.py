@@ -168,13 +168,16 @@ def fulfill_wish(db: Session, wish: Wish, book: Optional["Book"], admin: User) -
 _COVERAGE_CAP = 100
 
 
-def series_coverage(db: Session, wish: Wish) -> list:
+def series_coverage(db: Session, wish: Wish, viewer: User) -> list:
     """For a whole-series wish, return the volumes currently in the library that
     match it, sorted by series_index. Empty for single-book or single-volume
     wishes (coverage only makes sense for a standing whole-series want).
 
     Uses its own query (not the matcher's capped suggestion list) so all present
     volumes are surfaced — e.g. a 16-volume series shows all 16.
+
+    Only volumes ``viewer`` may see are returned: the match is by series name
+    or title prefix, so without the gate a wish would list hidden books.
     """
     if not (wish.series and wish.series_index is None):
         return []
@@ -187,7 +190,10 @@ def series_coverage(db: Session, wish: Wish) -> list:
     clauses = [func.lower(Book.series) == s for s in candidates] + [
         func.lower(Book.title).like(s + "%") for s in candidates
     ]
-    q = db.query(Book).filter(Book.status == "active", or_(*clauses))
+    from backend.core.permissions import book_visibility_filter
+    q = db.query(Book).filter(
+        Book.status == "active", or_(*clauses), book_visibility_filter(db, viewer),
+    )
     # Disambiguate same-named series (e.g. "The Good Guys" by Eric Ugland vs by
     # Bill Bonanno): when the wish carries an author, only count that author's books.
     if wish.author:
