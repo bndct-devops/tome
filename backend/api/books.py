@@ -23,7 +23,7 @@ from backend.core.config import settings
 from backend.core.database import get_db
 from backend.core.security import get_current_user
 from backend.core.permissions import (
-    require_role, user_can_see_book, book_visibility_filter,
+    is_admin, require_role, user_can_see_book, book_visibility_filter,
     visible_book_or_404, editable_book_or_403, editable_books,
 )
 from backend.models.book import BOOK_ACTIVE, BOOK_NO_FILE, READING_STATUSES, Book, BookFile, BookTag
@@ -2747,6 +2747,11 @@ def upload_book(
     content_hash = sha256_file(tmp_path)
     existing = db.query(Book).filter(Book.content_hash == content_hash).first()
     if existing:
+        if not user_can_see_book(db, current_user, existing):
+            # Someone else's hidden book has this exact file. Say only that
+            # the file is here: no record, and no file attached to their book.
+            _discard_upload(tmp_path)
+            raise HTTPException(status_code=409, detail="This file is already in the library")
         already_file = db.query(BookFile).filter(BookFile.content_hash == content_hash).first()
         if not already_file:
             meta = extract_metadata(tmp_path, settings.covers_dir)
@@ -2857,7 +2862,7 @@ def upload_book(
 
     # Surface matched wish IDs in the response for the admin post-upload prompt
     out = BookDetailOut.model_validate(book)
-    if matched_wishes:
+    if matched_wishes and is_admin(current_user):
         out.matched_wish_ids = [w.id for w in matched_wishes]
     return out
 
@@ -3089,7 +3094,7 @@ def ingest_book(
 
     # Surface matched wish IDs in the response for the admin post-upload prompt
     out = BookDetailOut.model_validate(book)
-    if matched_wishes:
+    if matched_wishes and is_admin(current_user):
         out.matched_wish_ids = [w.id for w in matched_wishes]
     return out
 

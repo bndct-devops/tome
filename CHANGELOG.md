@@ -7,6 +7,9 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Fixed
+- **A wish for a whole series only counts the volumes you can see.** Its
+  volume list and the "a volume is available" notice now follow the same
+  library visibility rule as the rest of Tome. (#367)
 - **Importing a StoryGraph or Goodreads export no longer fails when the export
   lists a book twice.** StoryGraph keeps one row per edition, so a book logged
   as hardcover and again as ebook is two rows in the export and one book in
