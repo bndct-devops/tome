@@ -6,6 +6,9 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+---
+## [3.5.1] - 2026-12-17
+
 ### Fixed
 - **A wish for a whole series only counts the volumes you can see.** Its
   volume list and the "a volume is available" notice now follow the same
