@@ -6,6 +6,20 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **See a book's cover large, and turn it over.** A click on the cover on a
+  book page (or Enter on it) now opens the cover as large as the window
+  allows, for everyone. It tilts a little with the pointer and can be turned
+  over with "Turn over", a click on it or the F key. The back shows your own
+  reading of the book: the total time, the days and sittings, a chart of your
+  reading per day (per week or month for a long read) that names the day under
+  the pointer, the hours of the day you read it, pages an hour, your longest
+  sitting, highlights, your rating and your first highlight. A book you have
+  nothing of your own on shows its description instead, like the back of a
+  printed book: in the cover's own colour, with the first sentence set large
+  and the book's first tags as a shelf line; a book with neither has no back. "Save as picture" saves the
+  side that shows as a PNG. Changing the cover moved into the large view.
+
 ---
 ## [3.5.1] - 2026-12-17
 

@@ -305,6 +305,29 @@ def compute_book_reading_stats(
         if paced_minutes > 0 and pages_turned > 0:
             pace_pages_per_min = round(pages_turned / paced_minutes, 2)
 
+    # ── Hour of day and the longest sitting (the cover card's back) ──────────
+    # The same time the totals count: every session when the book has no
+    # page-stats, else the page-stat rows plus the additive sessions. Hours are
+    # the plain local clock (no rollover: a 01:00 read is hour 1), and a
+    # sitting that crosses an hour boundary is split across the hours, so the
+    # 24 values add up to total_seconds.
+    if ps_seconds > 0:
+        spans = [
+            (int(s), int(d or 0))
+            for s, d in db.query(PageStat.start_time, PageStat.duration_seconds)
+            .filter(PageStat.user_id == user_id, PageStat.book_id == book_id)
+            .all()
+        ]
+        add_spans = _session_spans(base.filter(counted_clause()))
+        clusters = _cluster_rows(db, user_id, day_ctx, None, None, book_id=book_id)
+        longest = max([int(c.secs or 0) for c in clusters] + [d for _s, d in add_spans], default=0)
+        spans += add_spans
+    else:
+        spans = _session_spans(base)
+        longest = max((d for _s, d in spans), default=0)
+    hour_seconds = _hour_seconds(spans, day_ctx)
+    longest_session_seconds: Optional[int] = longest or None
+
     # ── Pages a KOSync reader counted itself (CrossInk per-book snapshots) ───
     # Its uploaded sessions carry time but no pages, so nothing above holds
     # these pages: they are added, never merged. Lifetime totals only, so they
@@ -557,7 +580,38 @@ def compute_book_reading_stats(
         "momentum": momentum,
         "estimated_finish_seconds": estimated_finish_seconds,
         "estimated_finish_date": estimated_finish_date,
+        "hour_seconds": hour_seconds,
+        "longest_session_seconds": longest_session_seconds,
     }
+
+
+def _session_spans(query) -> list[tuple[int, int]]:
+    """(start epoch seconds, duration seconds) of each ReadingSession in ``query``."""
+    out: list[tuple[int, int]] = []
+    for started, dur in query.with_entities(ReadingSession.started_at, ReadingSession.duration_seconds).all():
+        if started is None:
+            continue
+        out.append((int(started.replace(tzinfo=timezone.utc).timestamp()), int(dur or 0)))
+    return out
+
+
+def _hour_seconds(spans: list[tuple[int, int]], day_ctx: DayCtx) -> list[int]:
+    """Seconds per local hour of day (0-23) over the given sittings; one that
+    crosses an hour boundary is split across the hours it covers."""
+    hours = [0] * 24
+    spans = sorted(s for s in spans if s[1] > 0)
+    if not spans:
+        return hours
+    local = day_ctx.shifted_epochs([s for s, _d in spans], rollover=False)
+    for start, (_s, dur) in zip(local, spans):
+        t, left = start, dur
+        while left > 0:
+            into = t % 3600
+            take = min(left, 3600 - into)
+            hours[(t // 3600) % 24] += take
+            t += take
+            left -= take
+    return hours
 
 
 # ── Per-book reading intensity (imported KOReader page-stats) ─────────────────

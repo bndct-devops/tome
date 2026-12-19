@@ -17,7 +17,7 @@ export const BINDERY_DIR = path.join(E2E_DIR, '.data', 'bindery')
 export const CALIBRE_DIR = path.join(E2E_DIR, '.data', 'calibre')
 
 /** Reset the sandbox DB + library and load a scenario (see e2e/seed.py). */
-export function seed(scenario: 'orphans' | 'duplicates' | 'many' | 'race' | 'shelves' | 'sessions' | 'stats' | 'goals' | 'goals-history' | 'goal-entry' | 'lengths' | 'calibre' | 'reading-import' | 'reset', count?: number) {
+export function seed(scenario: 'orphans' | 'duplicates' | 'many' | 'race' | 'shelves' | 'sessions' | 'stats' | 'goals' | 'goals-history' | 'goal-entry' | 'lengths' | 'calibre' | 'reading-import' | 'cover-card' | 'reset', count?: number) {
   const args = [path.join(E2E_DIR, 'seed.py'), scenario]
   if (count !== undefined) args.push(String(count))
   execFileSync(PYTHON, args, { stdio: 'pipe' })

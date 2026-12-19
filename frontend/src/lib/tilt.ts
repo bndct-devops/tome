@@ -72,7 +72,22 @@ export function useTilt(enabled = true, degrees: number = COVER_TILT.degrees, { 
       node.style.setProperty('--glare-y', '50%')
     }
   }, [glare])
+  /** Drops the tilt at once, with no transform left on the element (not even
+   *  the resting one), e.g. before the element turns or must lie flat. */
+  const reset = useCallback(() => {
+    const node = el.current
+    tilted.current = false
+    clearTimeout(settle.current)
+    if (!node) return
+    node.style.transform = ''
+    node.style.willChange = ''
+    if (glare) {
+      node.style.setProperty('--glare-x', '50%')
+      node.style.setProperty('--glare-y', '50%')
+    }
+  }, [glare])
   return {
+    reset,
     /** Spread on the wrapper: it gives the perspective and listens to the pointer. */
     wrapperProps: { style: { perspective: '600px' } as const, onMouseMove, onMouseLeave },
     /** Spread on the element that tilts. */
