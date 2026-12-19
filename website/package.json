@@ -29,6 +29,7 @@
     "roughjs": "^4.6.6"
   },
   "overrides": {
-    "esbuild": "^0.28.1"
+    "esbuild": "^0.28.1",
+    "css-what": "^8.1.0"
   }
 }
