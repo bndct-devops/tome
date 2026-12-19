@@ -5,7 +5,7 @@ so writing from a second process while uvicorn is up is fine). Every scenario
 starts from a clean slate: all book data, libraries and shelves wiped, library
 dir recreated, the `e2e` admin and one member and one guest ensured.
 
-Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reading-import|reset> [count]
+Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reading-import|cover-card|reset> [count]
 """
 import sys
 from pathlib import Path
@@ -58,6 +58,7 @@ def reset(db) -> int:
         "duplicate_dismissals",
         "books_fts",
         "reading_sessions",
+        "annotations",
         "reading_goal_targets",
         "reading_goals",
         "notifications",
@@ -421,6 +422,37 @@ def scenario_lengths(db, admin_id):
         _add_book(db, admin_id, title, path=f"Lengths/{title}.epub", fmt="epub").word_count = words
 
 
+def scenario_cover_card(db, admin_id):
+    """The large cover on the book page (components/CoverCard.tsx), one book per back:
+
+    - "Lanterns Under Harrow": two weeks of sittings, a rating and two
+      highlights, so the card has the "Your reading" back.
+    - "The Salt Orchard": nothing of the reader's own, a description: the blurb back.
+    - "Notes on Small Rooms": neither: no back at all.
+    """
+    from datetime import datetime, timedelta
+    from backend.models.tome_sync import Annotation
+    lanterns = _add_book(db, admin_id, "Lanterns Under Harrow", author="Ines Calder",
+                         path="Cover Card/Lanterns Under Harrow.epub", content=b"lanterns", fmt="epub")
+    lanterns.description = "On the Harrow road nobody carries a light for themselves."
+    _sessions(db, admin_id, lanterns, [14, 12, 11, 9, 6, 4, 2], minutes=45, pages=30)
+    _status(db, admin_id, lanterns, "read", progress=1.0, finished_at=datetime.utcnow() - timedelta(days=2))
+    db.flush()
+    db.query(UserBookStatus).filter_by(user_id=admin_id, book_id=lanterns.id).update({"rating": 4.5})
+    for k, text_ in enumerate(("Nobody on the Harrow road carried a light for themselves.",
+                               "A road remembers every foot that ever walked it.")):
+        db.add(Annotation(user_id=admin_id, book_id=lanterns.id, anchor=f"seed:{k}", chapter="Chapter 2",
+                          highlighted_text=text_,
+                          koreader_datetime=(datetime.utcnow() - timedelta(days=12 - k)).strftime("%Y-%m-%d %H:%M:%S")))
+    orchard = _add_book(db, admin_id, "The Salt Orchard", author="Mara Vell",
+                        path="Cover Card/The Salt Orchard.epub", content=b"orchard", fmt="epub")
+    orchard.description = "Every spring the sea comes a little further into the orchard, and every spring Ada plants again."
+    orchard.publisher = "Lowtide Press"
+    orchard.year = 2022
+    _add_book(db, admin_id, "Notes on Small Rooms", author="O. Brandt",
+              path="Cover Card/Notes on Small Rooms.epub", content=b"rooms", fmt="epub")
+
+
 def scenario_reading_import(db, admin_id):
     """#365: a library for the Goodreads / StoryGraph import. One standalone
     the export lists in two editions, and volume 1 of a series whose volume 2
@@ -481,6 +513,8 @@ def main():
             scenario_calibre(db, admin_id)
         elif scenario == "reading-import":
             scenario_reading_import(db, admin_id)
+        elif scenario == "cover-card":
+            scenario_cover_card(db, admin_id)
         elif scenario == "reset":
             pass
         else:

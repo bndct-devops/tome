@@ -853,7 +853,9 @@ msgstr "{0, plural, one {Edit metadata for # book} other {Edit metadata for # bo
 msgid "{0, plural, one {Finished # book} other {Finished # books}}"
 msgstr "{0, plural, one {Finished # book} other {Finished # books}}"
 
+#. placeholder {0}: data.highlights
 #. placeholder {0}: h.count
+#: src/components/coverCard/Backs.tsx
 #: src/components/stats/taste/TastePage.tsx
 msgid "{0, plural, one {highlight} other {highlights}}"
 msgstr "{0, plural, one {highlight} other {highlights}}"
@@ -1194,6 +1196,10 @@ msgstr "{dayCount, plural, one {day} other {days}}"
 msgid "{dayCount, plural, one {in # day} other {in # days}}"
 msgstr "{dayCount, plural, one {in # day} other {in # days}}"
 
+#: src/components/coverCard/Backs.tsx
+msgid "{days, plural, one {# day} other {# days}}"
+msgstr "{days, plural, one {# day} other {# days}}"
+
 #: src/pages/ReadingCalendarPage.tsx
 msgid "{days, plural, one {across # reading day in {monthName}} other {across # reading days in {monthName}}}"
 msgstr "{days, plural, one {across # reading day in {monthName}} other {across # reading days in {monthName}}}"
@@ -1457,6 +1463,10 @@ msgstr "{hours, plural, one {hour} other {hours}}"
 msgid "{hours} h"
 msgstr "{hours} h"
 
+#: src/components/coverCard/Backs.tsx
+msgid "{hours} h {mins} min"
+msgstr "{hours} h {mins} min"
+
 #: src/components/ScanSyncCodeModal.tsx
 msgid "{hours} h {rest} min"
 msgstr "{hours} h {rest} min"
@@ -1586,6 +1596,10 @@ msgstr "{mergeCount, plural, one {merge # group} other {merge # groups}}"
 #: src/components/CrossPointImport.tsx
 msgid "{merged} merged file"
 msgstr "{merged} merged file"
+
+#: src/components/coverCard/Backs.tsx
+msgid "{mins} min"
+msgstr "{mins} min"
 
 #: src/components/home/HomeTab.tsx
 msgid "{mins}m"
@@ -2159,6 +2173,10 @@ msgstr "{pages, plural, one {# page} other {# pages}}"
 msgid "{pages} in {dur} · {sessions}"
 msgstr "{pages} in {dur} · {sessions}"
 
+#: src/components/CoverCard.tsx
+msgid "{pages} pages"
+msgstr "{pages} pages"
+
 #: src/components/stats/widgets/habits.tsx
 msgid "{pages} pages in {dur}"
 msgstr "{pages} pages in {dur}"
@@ -2399,6 +2417,10 @@ msgstr "{sa}-star books took a median of {da}."
 msgid "{series} {fromVolume} to {toVolume}"
 msgstr "{series} {fromVolume} to {toVolume}"
 
+#: src/components/CoverCard.tsx
+msgid "{series}, volume {v}"
+msgstr "{series}, volume {v}"
+
 #. Hover label on a cover: series and volume number
 #: src/components/yearbook/format.ts
 msgid "{series}, volume {volume}"
@@ -2469,6 +2491,14 @@ msgstr "{shortOf, plural, one {# more is marked read with too little reading thi
 #: src/components/MetadataManager.tsx
 msgid "{shown} of {all} books"
 msgstr "{shown} of {all} books"
+
+#: src/components/coverCard/Backs.tsx
+msgid "{sittings, plural, one {# sitting} other {# sittings}}"
+msgstr "{sittings, plural, one {# sitting} other {# sittings}}"
+
+#: src/components/coverCard/Backs.tsx
+msgid "{sittingsText} on {daysText}"
+msgstr "{sittingsText} on {daysText}"
 
 #: src/components/WordCount.tsx
 msgid "{size} to read"
@@ -2590,6 +2620,11 @@ msgstr "{unstarted, plural, one {# more volume} other {# more volumes}}"
 #: src/pages/DashboardPage.tsx
 msgid "{updatedText}. {skippedText}."
 msgstr "{updatedText}. {skippedText}."
+
+#. The mark at the foot of the cover card: the reader, then the app name
+#: src/components/coverCard/Backs.tsx
+msgid "{username} · Tome"
+msgstr "{username} · Tome"
 
 #: src/components/goals/GoalDialog.tsx
 msgid "{v} books a month take about <0>{mm} a day</0> at your usual time per book."
@@ -2755,6 +2790,18 @@ msgstr "<0>{dur}</0> left in this series"
 #: src/components/yearbook/StoryPagesB.tsx
 msgid "<0>{n, plural, one {# series} other {# series}}</0>, one at a time"
 msgstr "<0>{n, plural, one {# series} other {# series}}</0>, one at a time"
+
+#: src/components/coverCard/Backs.tsx
+msgid "<0>{name}</0> · {time}"
+msgstr "<0>{name}</0> · {time}"
+
+#: src/components/coverCard/Backs.tsx
+msgid "<0>{name}</0> · {time} · {pages} pages"
+msgstr "<0>{name}</0> · {time} · {pages} pages"
+
+#: src/components/coverCard/Backs.tsx
+msgid "<0>{name}</0> · no reading"
+msgstr "<0>{name}</0> · no reading"
 
 #: src/components/yearbook/StoryPagesB.tsx
 msgid "<0>{pastMidnight}</0> of your {sittings, plural, one {# sitting} other {# sittings}} ran past midnight."
@@ -4120,6 +4167,10 @@ msgstr "Back to table"
 #~ msgid "Back to Table"
 #~ msgstr "Back to Table"
 
+#: src/components/coverCard/Backs.tsx
+msgid "Back to the cover"
+msgstr "Back to the cover"
+
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/library/Sections.tsx
 msgid "Backlog"
@@ -4219,6 +4270,10 @@ msgstr "Best day"
 #~ msgid "Best Day"
 #~ msgstr "Best Day"
 
+#: src/components/coverCard/Backs.tsx
+msgid "Best day: <0>{name}</0>, {time}"
+msgstr "Best day: <0>{name}</0>, {time}"
+
 #: src/components/MetadataFetchModal.tsx
 msgid "Best match"
 msgstr "Best match"
@@ -4239,9 +4294,17 @@ msgstr "Best match applied to all {matched} files"
 msgid "Best month"
 msgstr "Best month"
 
+#: src/components/coverCard/Backs.tsx
+msgid "Best month: <0>{name}</0>, {time}"
+msgstr "Best month: <0>{name}</0>, {time}"
+
 #: src/components/goals/figures.ts
 msgid "Best run"
 msgstr "Best run"
+
+#: src/components/coverCard/Backs.tsx
+msgid "Best week: <0>{name}</0>, {time}"
+msgstr "Best week: <0>{name}</0>, {time}"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Best-rated series"
@@ -4720,8 +4783,8 @@ msgstr "Ch. {num}"
 msgid "ch. 1"
 msgstr "ch. 1"
 
+#: src/components/CoverCard.tsx
 #: src/components/CoverPickerModal.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Change cover"
 msgstr "Change cover"
 
@@ -4905,6 +4968,7 @@ msgid "Clippings are changed on the reader that made them"
 msgstr "Clippings are changed on the reader that made them"
 
 #: src/components/BulkMetadataReviewModal.tsx
+#: src/components/CoverCard.tsx
 #: src/components/ModalShell.tsx
 #: src/components/PositionHistoryModal.tsx
 #: src/components/QuickLook.tsx
@@ -5363,6 +5427,10 @@ msgstr "cover"
 #: src/pages/DashboardPage.tsx
 msgid "Cover"
 msgstr "Cover"
+
+#: src/components/CoverCard.tsx
+msgid "Cover of {title}"
+msgstr "Cover of {title}"
 
 #: src/pages/BinderyPage.tsx
 msgid "Cover preview"
@@ -7197,6 +7265,11 @@ msgstr "Group volumes by series"
 msgid "Guest"
 msgstr "Guest"
 
+#. Hours, the short unit after a number (9 h 42 min)
+#: src/components/coverCard/Backs.tsx
+msgid "h"
+msgstr "h"
+
 #: src/components/stats/boards/BoardsView.tsx
 #: src/pages/StatsPage.tsx
 msgid "Habits"
@@ -8279,6 +8352,10 @@ msgstr "Longest session"
 msgid "Longest session, biggest day, most pages"
 msgstr "Longest session, biggest day, most pages"
 
+#: src/components/coverCard/Backs.tsx
+msgid "longest sitting"
+msgstr "longest sitting"
+
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/overview/Overview.tsx
 #: src/components/stats/widgets/insights.tsx
@@ -8516,6 +8593,8 @@ msgstr "Metadata suggestions"
 msgid "Metric"
 msgstr "Metric"
 
+#. Minutes, the short unit after a number (9 h 42 min)
+#: src/components/coverCard/Backs.tsx
 #: src/components/goals/CompactRow.tsx
 #: src/components/goals/figures.ts
 #: src/components/goals/text.ts
@@ -8689,6 +8768,10 @@ msgstr "Most-read authors"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Most-read books by time"
 msgstr "Most-read books by time"
+
+#: src/components/coverCard/Backs.tsx
+msgid "mostly around {hr}"
+msgstr "mostly around {hr}"
 
 #: src/components/stats/habits/HabitsPage.tsx
 #: src/components/stats/overview/Overview.tsx
@@ -9844,6 +9927,10 @@ msgstr "Note saved. It syncs to your devices."
 msgid "Note: {note}"
 msgstr "Note: {note}"
 
+#: src/components/coverCard/Backs.tsx
+msgid "nothing"
+msgstr "nothing"
+
 #: src/components/stats/overview/Overview.tsx
 msgid "Nothing finished in {rangePhrase}."
 msgstr "Nothing finished in {rangePhrase}."
@@ -10516,6 +10603,10 @@ msgstr "pages a minute · share of the time"
 #: src/components/goals/text.ts
 msgid "Pages a week"
 msgstr "Pages a week"
+
+#: src/components/coverCard/Backs.tsx
+msgid "pages an hour"
+msgstr "pages an hour"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Pages per day"
@@ -12138,6 +12229,10 @@ msgstr "Save and share options"
 msgid "Save as one image"
 msgstr "Save as one image"
 
+#: src/components/CoverCard.tsx
+msgid "Save as picture"
+msgstr "Save as picture"
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Save as zip"
 msgstr "Save as zip"
@@ -13041,6 +13136,10 @@ msgstr "Show password"
 msgid "Show sessions"
 msgstr "Show sessions"
 
+#: src/pages/BookDetailPage.tsx
+msgid "Show the cover large"
+msgstr "Show the cover large"
+
 #: src/components/TelemetryConsentCard.tsx
 msgid "Show the new report"
 msgstr "Show the new report"
@@ -13941,6 +14040,11 @@ msgstr "The link only works for people who can reach this server."
 msgid "The password KOReader's progress sync (KOSync) signs in with. It is separate from your Tome password."
 msgstr "The password KOReader's progress sync (KOSync) signs in with. It is separate from your Tome password."
 
+#: src/components/CoverCard.tsx
+#: src/components/coverCard/save.tsx
+msgid "The picture could not be drawn."
+msgstr "The picture could not be drawn."
+
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "The preview only appears in apps whose servers can reach this server."
 msgstr "The preview only appears in apps whose servers can reach this server."
@@ -14122,6 +14226,7 @@ msgid "This browser cannot copy images."
 msgstr "This browser cannot copy images."
 
 #: src/components/yearbook/save/render.tsx
+#: src/lib/drawStable.ts
 msgid "This browser cannot draw images."
 msgstr "This browser cannot draw images."
 
@@ -14701,9 +14806,17 @@ msgstr "Turn on Reading Stats under What to Sync, then sync from inside a book."
 msgid "Turn on when the background is dark, so the parts made for dark mode use their dark look."
 msgstr "Turn on when the background is dark, so the parts made for dark mode use their dark look."
 
+#: src/components/CoverCard.tsx
+msgid "Turn over"
+msgstr "Turn over"
+
 #: src/pages/ReaderPage.tsx
 msgid "Turn pages by swipe only"
 msgstr "Turn pages by swipe only"
+
+#: src/components/KeyboardShortcutsModal.tsx
+msgid "Turn the large cover over (click the cover to open it)"
+msgstr "Turn the large cover over (click the cover to open it)"
 
 #: src/components/CalibreCheck.tsx
 msgid "Two volumes of one series have the same number. Correct the numbers in Calibre, or in Tome after the import."
@@ -15216,6 +15329,7 @@ msgstr "Wed"
 msgid "Wednesdays"
 msgstr "Wednesdays"
 
+#: src/components/coverCard/Backs.tsx
 #: src/components/goals/charts.tsx
 msgid "Week of {d}"
 msgstr "Week of {d}"
@@ -15308,6 +15422,10 @@ msgstr "When you read"
 #: src/pages/StatsPage.tsx
 #~ msgid "When you read — hour × weekday"
 #~ msgstr "When you read — hour × weekday"
+
+#: src/components/coverCard/Backs.tsx
+msgid "When you read it"
+msgstr "When you read it"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "When you read, by hour and weekday"
@@ -15695,6 +15813,14 @@ msgstr "Your biggest reading day this month: {dur} with {mainTitle}."
 msgid "Your fastest book took {fastestDays, plural, one {a day} other {# days}}. Your longest took {longestDays, plural, one {a day} other {# days}}."
 msgstr "Your fastest book took {fastestDays, plural, one {a day} other {# days}}. Your longest took {longestDays, plural, one {a day} other {# days}}."
 
+#: src/components/coverCard/Backs.tsx
+msgid "Your first highlight"
+msgstr "Your first highlight"
+
+#: src/components/coverCard/Backs.tsx
+msgid "Your first highlight, {chapter}"
+msgstr "Your first highlight, {chapter}"
+
 #: src/components/goals/FinishByPill.tsx
 msgid "Your goal for this. Change its day"
 msgstr "Your goal for this. Change its day"
@@ -15753,6 +15879,10 @@ msgstr "your pace on {r} of {o} days"
 msgid "Your page turns at your usual reading pace"
 msgstr "Your page turns at your usual reading pace"
 
+#: src/components/coverCard/Backs.tsx
+msgid "your rating"
+msgstr "your rating"
+
 #: src/components/stats/taste/TastePage.tsx
 msgid "Your ratings appear here in the order you gave them."
 msgstr "Your ratings appear here in the order you gave them."
@@ -15760,6 +15890,10 @@ msgstr "Your ratings appear here in the order you gave them."
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your ratings over time"
 msgstr "Your ratings over time"
+
+#: src/components/coverCard/Backs.tsx
+msgid "Your reading"
+msgstr "Your reading"
 
 #: src/components/goals/GoalsTab.tsx
 msgid "Your reading goals"
