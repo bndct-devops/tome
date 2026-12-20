@@ -88,8 +88,15 @@ export default defineConfig({
         // and the IdP's redirect to /callback both got the SPA shell), and would
         // do the same to any /api or /opds navigation (downloads, plugin, feeds).
         navigateFallbackDenylist: [/^\/api\//, /^\/opds\//],
-        // Cache static assets; skip large book files
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // No build output is stored ahead of time: the app's files come from the
+        // network (and the HTTP cache), so a new version shows on the next load.
+        // What is stored are the icons and the manifest the plugin adds itself.
+        // This used to ask for every js/css/html/svg/png/woff2 file, but with
+        // the glob the build had, the pattern matched nothing (workbox printed
+        // "doesn't match any files"), so Tome has shipped without that for
+        // several releases. Kept that way on purpose; a wider list is 5 MB per
+        // browser and brings back "the old version until a hard refresh".
+        globPatterns: [],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
         runtimeCaching: [
           {
