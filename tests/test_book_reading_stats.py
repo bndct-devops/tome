@@ -1,5 +1,5 @@
 """Tests for GET /api/books/{book_id}/reading-stats."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.orm import Session
@@ -437,3 +437,75 @@ def test_reader_pacing_wpm_from_history(client: TestClient, make_book, admin_use
     target = make_book(title="Now Reading")
     data = client.get(f"/api/books/{target.id}/reader-pacing").json()
     assert data["wpm"] == 300.0
+
+
+# ── hour of day + longest sitting (cover card back) ──────────────────────────
+
+def test_hour_seconds_splits_across_hours(client: TestClient, make_book, admin_user, db: Session):
+    """A sitting that crosses an hour boundary is split across both hours, in
+    the client's local time, and the 24 values add up to total_seconds."""
+    user, _ = admin_user
+    book = make_book(title="Hour Split Book")
+    # 20:40 UTC for 50 min = 21:40-22:30 at UTC+1 (getTimezoneOffset -60).
+    _make_session(db, user.id, book.id, datetime(2026, 11, 2, 20, 40), duration_seconds=3000)
+    _make_session(db, user.id, book.id, datetime(2026, 11, 3, 7, 0), duration_seconds=600)
+    db.flush()
+
+    resp = client.get(f"/api/books/{book.id}/reading-stats?tz_offset=-60")
+    own = resp.json()["own"]
+    hours = own["hour_seconds"]
+    assert len(hours) == 24
+    assert hours[21] == 20 * 60
+    assert hours[22] == 30 * 60
+    assert hours[8] == 600
+    assert sum(hours) == own["total_seconds"] == 3600
+    assert own["longest_session_seconds"] == 3000
+
+
+def test_hour_seconds_utc_default_and_empty(client: TestClient, make_book, admin_user, db: Session):
+    user, _ = admin_user
+    empty = make_book(title="No Hours Book")
+    own = _get_stats(client, empty.id)["own"]
+    assert own["hour_seconds"] == [0] * 24
+    assert own["longest_session_seconds"] is None
+
+    book = make_book(title="Midnight Book")
+    # 23:30 UTC for 1 h crosses midnight: 30 min in hour 23, 30 min in hour 0.
+    _make_session(db, user.id, book.id, datetime(2026, 11, 2, 23, 30), duration_seconds=3600)
+    db.flush()
+    hours = _get_stats(client, book.id)["own"]["hour_seconds"]
+    assert hours[23] == 1800 and hours[0] == 1800
+
+
+def test_hour_seconds_with_page_stats(client: TestClient, make_book, admin_user, db: Session):
+    """With imported page-stats the hours come from the page rows plus the
+    additive sessions, the same time total_seconds counts; the longest
+    sitting is the longest gap-cluster."""
+    from backend.models.ko_stats import PageStat
+    user, _ = admin_user
+    book = make_book(title="Page Stats Hours Book")
+    base = int(datetime(2026, 11, 2, 9, 50).replace(tzinfo=timezone.utc).timestamp())
+    # One sitting of 4 pages x 5 min from 09:50 UTC, crossing 10:00.
+    for k in range(4):
+        db.add(PageStat(user_id=user.id, book_id=book.id, page=k + 1, total_pages=100,
+                        start_time=base + k * 300, duration_seconds=300, device="Kindle"))
+    _make_session(db, user.id, book.id, datetime(2026, 11, 5, 18, 0), duration_seconds=900, device="manual")
+    db.flush()
+
+    resp = client.get(f"/api/books/{book.id}/reading-stats?tz_offset=-120")
+    own = resp.json()["own"]
+    hours = own["hour_seconds"]
+    assert hours[11] == 600     # 09:50-10:00 UTC = 11:50-12:00 local
+    assert hours[12] == 600
+    assert hours[20] == 900
+    assert sum(hours) == own["total_seconds"] == 2100
+    assert own["longest_session_seconds"] == 1200
+
+
+def test_manual_session_post_carries_hours(client: TestClient, make_book):
+    book = make_book(title="Manual Hours Book")
+    resp = client.post(f"/api/books/{book.id}/sessions", json={"duration_minutes": 30})
+    assert resp.status_code in (200, 201), resp.text
+    own = resp.json()["own"]
+    assert sum(own["hour_seconds"]) == 1800
+    assert own["longest_session_seconds"] == 1800

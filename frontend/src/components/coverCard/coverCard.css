@@ -1,0 +1,155 @@
+/* The cover card (components/CoverCard.tsx). Plain CSS: the turn, the faces
+   and the back's layout are easier to read here than as utility strings. */
+
+.cc-scrim {
+  position: fixed; inset: 0;
+  background: color-mix(in oklch, var(--frame) 74%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+
+.cc-stage {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: 56px 16px 20px;
+  pointer-events: none;
+}
+.cc-stage > * { pointer-events: auto; }
+
+/* Nothing on the card is text to select: it is a picture you turn. */
+.cc-card, .cc-card * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.cc-travel { position: relative; transform-origin: 0 0; }
+.cc-tiltwrap { position: relative; width: 100%; height: 100%; perspective: 1400px; }
+.cc-tilt { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.cc-lift { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.cc-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.cc-card[data-side="back"] .cc-flip { transform: rotateY(180deg); }
+
+.cc-face {
+  position: absolute; inset: 0; overflow: hidden;
+  border-radius: var(--cc-radius, 16px);
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  box-shadow: var(--cover-bloom-hero);
+  background: var(--card);
+}
+/* The side facing away is also switched off, so it can never be seen or hovered through. */
+.cc-face.cc-back { transform: rotateY(180deg); visibility: hidden; pointer-events: none; }
+.cc-card[data-side="back"] .cc-face.cc-front { visibility: hidden; pointer-events: none; }
+.cc-card[data-side="back"] .cc-face.cc-back { visibility: visible; pointer-events: auto; }
+.cc-card[data-back] .cc-face { cursor: pointer; }
+.cc-chart, .cc-hours { cursor: default; }
+
+/* Once the turn has finished the back lies flat: nothing of the turn's 3D is
+   left on it (no half-turn, no backface), so hovering it is ordinary hovering
+   (Safari). Only the pointer tilt on .cc-tilt remains, a few degrees. */
+.cc-card[data-settled][data-side="back"] .cc-tilt { transform-style: flat; }
+.cc-card[data-settled][data-side="back"] .cc-lift,
+.cc-card[data-settled][data-side="back"] .cc-flip { transform: none !important; transform-style: flat; }
+.cc-card[data-settled][data-side="back"] .cc-face.cc-back { transform: none; }
+.cc-card[data-settled][data-side="back"] .cc-face.cc-front { display: none; }
+
+/* A face drawn on its own for a saved picture: flat, no shadow. */
+.cc-face.cc-export { transform: none; visibility: visible; pointer-events: none; box-shadow: none; }
+
+/* A thin light on the edge and a soft light on the picture, both following the pointer. */
+.cc-face::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3;
+  background: radial-gradient(120% 90% at var(--glare-x, 30%) var(--glare-y, 10%), rgba(255,255,255,.55), rgba(255,255,255,.08) 55%, rgba(255,255,255,.18));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* No mix-blend-mode here: inside the turning card it makes Firefox drop both
+   faces for the length of the turn. */
+.cc-glare {
+  position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 260ms ease-out;
+  background: radial-gradient(70% 50% at var(--glare-x, 50%) var(--glare-y, 30%), rgba(255,255,255,.13), rgba(255,255,255,0) 70%);
+}
+.cc-tiltwrap:hover .cc-glare { opacity: 1; }
+@media (hover: none), (prefers-reduced-motion: reduce) { .cc-glare { display: none; } }
+
+.cc-front img.cc-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
+
+/* The cover, enlarged and blurred, behind a veil in the card colour. */
+.cc-wash { position: absolute; inset: -12%; z-index: 0; overflow: hidden; }
+.cc-wash img { width: 100%; height: 100%; object-fit: cover; filter: blur(46px) saturate(1.5); transform: scaleX(-1); }
+.cc-wash img.cc-sharp { filter: none; }
+.cc-veil { position: absolute; inset: 0; z-index: 0;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--card) 62%, transparent), color-mix(in oklch, var(--card) 86%, transparent)); }
+.cc-front .cc-wash img { transform: none; }
+
+/* ── The backs ── sized from the card's width, so a saved picture and a phone
+   show the same layout as the desktop card. */
+.cc-back { container-type: inline-size; }
+.cc-body {
+  position: relative; z-index: 1; height: 100%;
+  display: flex; flex-direction: column;
+  font-size: clamp(11px, 2.52cqw, 16px);
+  padding: 2.5em 2.55em 2.1em;
+  color: var(--foreground);
+  font-variant-numeric: proportional-nums;
+}
+.cc-top { display: flex; justify-content: space-between; align-items: center; min-height: 2.3em;
+  font-size: .86em; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 500; }
+.cc-turnback { width: 2.65em; height: 2.65em; border-radius: 999px; display: grid; place-items: center; flex: none;
+  background: color-mix(in oklch, var(--foreground) 10%, transparent); color: var(--foreground); cursor: pointer;
+  transition: background-color 150ms ease-out; }
+.cc-turnback:hover { background: color-mix(in oklch, var(--foreground) 18%, transparent); }
+.cc-turnback svg { width: 1.25em; height: 1.25em; }
+.cc-turnback.cc-alone { margin-left: auto; }
+
+.cc-hero { font-weight: 600; letter-spacing: -0.02em;
+  font-size: 5.4em; line-height: .95; margin-top: .3em; white-space: nowrap; }
+.cc-hero small { font-size: .42em; font-weight: 600; margin: 0 .28em 0 .08em; letter-spacing: 0; }
+.cc-sub { color: var(--muted-foreground); margin-top: .7em; }
+
+.cc-chart { display: flex; align-items: flex-end; gap: .43em; flex: 1 1 auto; min-height: 4.5em; max-height: 13.6em; margin-top: 2.2em; }
+.cc-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: .43em; cursor: default; }
+.cc-col i { display: block; border-radius: .36em; min-height: 3px; transform-origin: bottom;
+  background: color-mix(in oklch, var(--foreground) 34%, transparent); transition: background-color 140ms, transform 140ms; }
+.cc-col.cc-zero i { background: color-mix(in oklch, var(--foreground) 12%, transparent); }
+.cc-col span { font-size: .75em; height: 1.2em; text-align: center; color: var(--muted-foreground); white-space: nowrap; transition: color 140ms; }
+.cc-chart[data-hover] .cc-col i { background: color-mix(in oklch, var(--foreground) 18%, transparent); }
+.cc-chart[data-hover] .cc-col.cc-on i { background: var(--cc-accent); transform: scaleY(1.04); }
+.cc-chart[data-hover] .cc-col.cc-on span { color: var(--foreground); }
+.cc-readout { min-height: 1.6em; margin-top: .85em; font-size: .965em; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-readout b { color: var(--foreground); font-weight: 600; }
+
+.cc-sect { font-size: .79em; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 500;
+  margin: 1.9em 0 .7em; display: flex; justify-content: space-between; gap: 1em; }
+.cc-sect em { font-style: normal; text-transform: none; letter-spacing: 0; font-size: 1.08em; white-space: nowrap; }
+.cc-hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: .21em; }
+.cc-hours i { height: 1.15em; border-radius: .28em; background: var(--cc-accent); }
+.cc-hours i[data-on] { outline: 1.5px solid var(--foreground); outline-offset: 1px; }
+.cc-ticks { display: grid; grid-template-columns: repeat(4, 1fr); font-size: .75em; color: var(--muted-foreground); margin-top: .4em; }
+
+.cc-tiles { display: grid; grid-template-columns: repeat(var(--cc-tiles, 4), 1fr); gap: .57em; margin: 1.6em 0 1.1em; }
+.cc-tile { border-radius: .86em; padding: .8em .86em; background: color-mix(in oklch, var(--foreground) 7%, transparent); min-width: 0; }
+.cc-tile .v { font-weight: 600; letter-spacing: -0.02em; font-size: 1.57em; line-height: 1.1; white-space: nowrap; display: flex; align-items: center; gap: .15em; }
+.cc-tile .v small { font-size: .62em; font-weight: 600; margin: 0 .2em 0 .05em; }
+.cc-tile .v svg { width: .72em; height: .72em; color: var(--rating); fill: var(--rating); }
+.cc-tile .k { font-size: .79em; color: var(--muted-foreground); margin-top: .25em; }
+
+.cc-quote { margin: .5em 0 1.1em; padding-left: 1em; border-left: 2px solid var(--cc-accent); font-size: 1.07em; line-height: 1.45; }
+.cc-quote div { color: var(--muted-foreground); font-size: .8em; margin-top: .3em; }
+
+.cc-foot { display: flex; justify-content: space-between; gap: 1em; margin-top: auto; padding-top: .85em;
+  border-top: 1px solid color-mix(in oklch, var(--foreground) 14%, transparent); font-size: .86em; color: var(--muted-foreground); }
+.cc-foot > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-foot .cc-mark { color: var(--foreground); font-weight: 600; white-space: nowrap; font-size: 1.08em; }
+.cc-gap { flex: 0 0 1.4em; }
+
+/* The blurb back: the back of a real book. Its paper is the cover's colour
+   (the picture only tints it), its ink is chosen for that paper. */
+.cc-wash.cc-paper img { opacity: .2; }
+.cc-shade { position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.13)); }
+.cc-blurbbody { padding-left: 3.1em; padding-right: 3.1em; }
+.cc-hook { flex: none; margin: .55em 0 0; font-size: 2.2em; line-height: 1.13; letter-spacing: -0.02em; font-weight: 600; text-wrap: balance; }
+.cc-blurb { flex: 0 1 auto; min-height: 0; margin-top: 1.15em; font-size: 1.14em; line-height: 1.58; white-space: pre-line;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.cc-blurb-room { flex: 1 1 auto; min-height: 0; max-height: 68%; overflow: hidden; display: flex; flex-direction: column; }
+.cc-colophon { margin-top: 1.6em; }
+.cc-colophon .t { font-weight: 600; letter-spacing: -0.01em; font-size: 1.35em; line-height: 1.2; }
+.cc-colophon .a { margin-top: .2em; }
+.cc-colophon .f { color: var(--muted-foreground); margin-top: .5em; font-size: .93em; }
+.cc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

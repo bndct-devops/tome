@@ -42,6 +42,7 @@ const SECTIONS: ShortcutSection[] = [
       { keys: ['Escape'], description: msg`Go back` },
       { keys: ['r'], description: msg`Open reader` },
       { keys: ['e'], description: msg`Toggle metadata edit` },
+      { keys: ['f'], description: msg`Turn the large cover over (click the cover to open it)` },
     ],
   },
   {

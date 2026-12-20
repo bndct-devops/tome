@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { AnimatePresence, m } from 'motion/react'
 import {
-  Camera, Download, Edit2, X, Trash2, Loader2, Sparkles, Library as LibraryIcon, Check,
+  Maximize2, Download, Edit2, X, Trash2, Loader2, Sparkles, Library as LibraryIcon, Check,
   ChevronLeft, ChevronRight, StickyNote, ChevronDown, Play, Link2, RefreshCw,
   Plus, TrendingUp, TrendingDown, Minus, History as HistoryIcon, Share2, Eye,
   ExternalLink, CalendarCheck,
@@ -41,6 +41,11 @@ import { formatBytes } from '@/lib/books'
 import { useBookTypes } from '@/lib/bookTypes'
 import { progressPercent, cn, formatDuration, formatDate } from '@/lib/utils'
 import { describePace, formatEstimateDays, formatEstimateHours, type BookEstimate, type EstimatePace } from '@/lib/backlog'
+
+// The large cover (a click on the page cover): its own chunk, asked for ahead
+// when the pointer or focus reaches the cover so it opens at once.
+const loadCoverCard = () => import('@/components/CoverCard')
+const CoverCard = lazy(loadCoverCard)
 
 interface Facets {
   authors: string[]
@@ -81,6 +86,9 @@ export interface BookReadingStats {
   momentum: { recent_seconds: number; prior_seconds: number; delta_pct: number | null; direction: string } | null
   estimated_finish_seconds: number | null
   estimated_finish_date: string | null
+  // Reading seconds per local hour of day (24 values) and the longest sitting: the cover card's back.
+  hour_seconds: number[]
+  longest_session_seconds: number | null
 }
 
 export interface BookIntensity {
@@ -502,6 +510,7 @@ function BookDetailView({ id, seed, next }: {
   const [error, setError] = useState<string | null>(null)
   const [fetchModalOpen, setFetchModalOpen] = useState(false)
   const [coverPickerOpen, setCoverPickerOpen] = useState(false)
+  const [coverCardOpen, setCoverCardOpen] = useState(false)
   // The sidebar's copy of the libraries (same answer) draws the Libraries pill at
   // once when this page has none yet; it is refreshed below either way.
   const sidebarLibraries = useSidebarLists(user?.id).libraries
@@ -1335,12 +1344,20 @@ function BookDetailView({ id, seed, next }: {
 
   // Moving to another book: its cover takes the hero now (keyed, so the old
   // picture is gone at once instead of lingering under a loading one).
+  const openCoverCard = () => { if (!next) setCoverCardOpen(true) }
   const cover = (
     <div
-      className={cn(COVER_CLS, canEdit && !next && 'group cursor-pointer')}
+      className={cn(COVER_CLS, !next && 'group cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background')}
       style={{ boxShadow: 'var(--cover-bloom-hero)' }}
-      onClick={() => canEdit && !next && setCoverPickerOpen(true)}
-      title={canEdit && !next ? t`Change cover` : undefined}
+      onClick={openCoverCard}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCoverCard() }
+      }}
+      onPointerEnter={() => { void loadCoverCard() }}
+      onFocus={() => { void loadCoverCard() }}
+      role={next ? undefined : 'button'}
+      tabIndex={next ? undefined : 0}
+      aria-label={next ? undefined : t`Show the cover large`}
       data-hero-cover={next?.id ?? book.id}
       ref={coverRef}
     >
@@ -1356,9 +1373,9 @@ function BookDetailView({ id, seed, next }: {
         color={book.cover_color ?? preview?.coverColor}
       />
       )}
-      {canEdit && !next && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-          <Camera className="h-8 w-8 text-white drop-shadow" />
+      {!next && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Maximize2 className="h-7 w-7 text-white drop-shadow" />
         </div>
       )}
     </div>
@@ -2054,6 +2071,21 @@ function BookDetailView({ id, seed, next }: {
         onClose={() => setFetchModalOpen(false)}
         onApplied={updated => { setBook(updated); setDraft(updated) }}
       />
+      <Suspense fallback={null}>
+        {coverCardOpen && (
+          <CoverCard
+            book={book}
+            own={readingStats?.own ?? null}
+            rating={rating}
+            annotations={annotations}
+            username={user?.username ?? ''}
+            canEdit={canEdit}
+            origin={coverRef.current}
+            onClose={() => setCoverCardOpen(false)}
+            onChangeCover={() => { setCoverCardOpen(false); setCoverPickerOpen(true) }}
+          />
+        )}
+      </Suspense>
       <CoverPickerModal
         book={book}
         open={coverPickerOpen}
