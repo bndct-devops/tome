@@ -1,7 +1,7 @@
 """A book that is on a plugin device but not in Tome gets a book record.
 
-Reported by a reader with a Kindle and an Xteink: a sideloaded EPUB synced
-from the Kindle only after the Xteink had pushed it once, because only a
+A sideloaded EPUB synced from a plugin device only after a KOSync reader
+had pushed the same file once, because only a
 KOSync reader's push made the book record without a file; the plugin could
 find that record and never make it. ``POST /tome-sync/resolve`` (plugin build
 58) is the lookup of ``GET /tome-sync/resolve`` followed by what a KOSync
