@@ -442,6 +442,9 @@ local now = 1000
 os.time = function() return now end
 local calls, answer = 0, 404
 local logger = { info = function() end, dbg = function() end }
+-- "Add books Tome does not have" off: this is the rule for the plain lookup.
+-- The one extra request with it on is in test_tomesync_add_unknown_books.py.
+G_reader_settings = { nilOrTrue = function() return false end }
 package.loaded["util"] = { partialMD5 = function() return "abc" end }
 local function urlEncode(s) return s end
 local function apiRequest(method, path)

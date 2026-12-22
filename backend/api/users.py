@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
@@ -322,10 +322,13 @@ def get_book_kosync_progress(
 ):
     from backend.models.kosync import KOSyncUser, KOSyncProgress, KOSyncDocumentMap
 
-    visible_book_or_404(db, current_user, book_id)
+    shown = visible_book_or_404(db, current_user, book_id)
     kosync_user = db.query(KOSyncUser).filter(KOSyncUser.username == current_user.username).first()
     if not kosync_user:
-        return KOSyncStatusOut(linked=False)
+        # No KOSync account, but the KOReader plugin may have made records
+        # without a file for this user: those can be linked here too.
+        return KOSyncStatusOut(
+            linked=False, unlinked_documents=_plugin_made_documents(db, current_user, shown, set()))
 
     # Check if this book is already linked to a document
     doc_map = db.query(KOSyncDocumentMap).filter(
@@ -381,7 +384,55 @@ def get_book_kosync_progress(
         for p in open_progress
     ]
 
+    unlinked += _plugin_made_documents(db, current_user, shown, {p.document for p in all_progress})
     return KOSyncStatusOut(linked=False, unlinked_documents=unlinked)
+
+
+def _plugin_made_documents(db: Session, user: User, shown, known: set[str]) -> list[KOSyncProgressOut]:
+    """Files the KOReader plugin synced before Tome had the book: documents of
+    this user that point at a record without a file and that no KOSync push
+    stands for (those are in ``known`` and listed from their progress). Only
+    offered on a library book: that is the one that can take a record over."""
+    from backend.models.book import BOOK_ACTIVE, BOOK_NO_FILE, Book
+    from backend.models.kosync import KOSyncDocumentMap
+    from backend.models.tome_sync import TomeSyncPosition
+    from backend.services.kosync_books import titles_for
+
+    if shown.status != BOOK_ACTIVE:
+        return []
+    rows = (
+        db.query(KOSyncDocumentMap, Book)
+        .join(Book, Book.id == KOSyncDocumentMap.book_id)
+        .filter(
+            KOSyncDocumentMap.tome_user_id == user.id,
+            Book.status == BOOK_NO_FILE,
+            Book.added_by == user.id,
+        )
+        .order_by(KOSyncDocumentMap.id.desc())
+        .all()
+    )
+    rows = [(m, b) for m, b in rows if m.document not in known]
+    if not rows:
+        return []
+    positions = {
+        p.book_id: p for p in db.query(TomeSyncPosition).filter(
+            TomeSyncPosition.user_id == user.id,
+            TomeSyncPosition.book_id.in_({b.id for _m, b in rows}),
+        )
+    }
+    titles = titles_for(db, user.id, [m.document for m, _b in rows])
+    out = []
+    for doc_map, old in rows:
+        pos = positions.get(old.id)
+        when = (pos.updated_at if pos else None) or old.added_at
+        out.append(KOSyncProgressOut(
+            document=doc_map.document,
+            percentage=pos.percentage if pos else 0.0,
+            device=pos.device if pos else None,
+            timestamp=int(when.replace(tzinfo=timezone.utc).timestamp()) if when else 0,
+            title=titles.get(doc_map.document) or old.title,
+        ))
+    return out
 
 
 class LinkKOSyncBody(BaseModel):
@@ -403,22 +454,8 @@ def link_kosync_document(
     # one they can see (same answer as a missing book).
     book = visible_book_or_404(db, current_user, book_id)
 
-    kosync_user = db.query(KOSyncUser).filter(KOSyncUser.username == current_user.username).first()
-    if not kosync_user:
-        raise HTTPException(400, "No KOSync account linked")
-
-    progress = db.query(KOSyncProgress).filter(
-        KOSyncProgress.user_id == kosync_user.id,
-        KOSyncProgress.document == body.document,
-    ).first()
-    # A reader can upload sessions, clippings or book stats for a file it
-    # never synced a position for.
-    from backend.services.kosync_clippings import has_clippings_for
-    from backend.services.kosync_stats import has_snapshot_for
-    if (not progress and not has_sessions_for(db, current_user.id, body.document)
-            and not has_clippings_for(db, current_user.id, body.document)
-            and not has_snapshot_for(db, current_user.id, body.document)):
-        raise HTTPException(404, "Document not found in sync history")
+    from backend.models.book import BOOK_ACTIVE, BOOK_NO_FILE, Book
+    from backend.services.kosync_books import take_over
 
     # Upsert document map
     existing = db.query(KOSyncDocumentMap).filter(
@@ -426,6 +463,36 @@ def link_kosync_document(
         KOSyncDocumentMap.document == body.document,
     ).first()
     previous_book_id = existing.book_id if existing else None
+    # The record without a file this document has had until now, made from
+    # the reader's metadata by a KOSync push or by the KOReader plugin.
+    previous = db.get(Book, previous_book_id) if previous_book_id else None
+    fileless = (
+        previous if previous is not None and previous.id != book_id
+        and previous.status == BOOK_NO_FILE and previous.added_by == current_user.id
+        and book.status == BOOK_ACTIVE else None
+    )
+
+    kosync_user = db.query(KOSyncUser).filter(KOSyncUser.username == current_user.username).first()
+    if not kosync_user and fileless is None:
+        raise HTTPException(400, "No KOSync account linked")
+
+    progress = db.query(KOSyncProgress).filter(
+        KOSyncProgress.user_id == kosync_user.id,
+        KOSyncProgress.document == body.document,
+    ).first() if kosync_user else None
+    # A reader can upload sessions, clippings or book stats for a file it
+    # never synced a position for.
+    from backend.services.kosync_clippings import has_clippings_for
+    from backend.services.kosync_stats import has_snapshot_for
+    if (not progress and fileless is None and not has_sessions_for(db, current_user.id, body.document)
+            and not has_clippings_for(db, current_user.id, body.document)
+            and not has_snapshot_for(db, current_user.id, body.document)):
+        raise HTTPException(404, "Document not found in sync history")
+
+    # The real book takes the document over from that record, and with its
+    # last document the reading recorded on it by any path (KOSync pushes
+    # and the KOReader plugin alike).
+    taken = fileless is not None and take_over(db, current_user, fileless, book, body.document)
     if existing:
         existing.book_id = book_id
     else:
@@ -445,7 +512,7 @@ def link_kosync_document(
     # reader's metadata). With nothing left on it, this book takes over its
     # status row and the empty record goes.
     from backend.services.kosync_books import hand_over, remember_document
-    leftover = hand_over(db, current_user, previous_book_id, book_id)
+    leftover = None if taken else hand_over(db, current_user, previous_book_id, book_id)
     remember_document(db, current_user.id, body.document)
     from backend.api.kosync import clear_pending_links
     clear_pending_links(db, current_user.id, book_id)

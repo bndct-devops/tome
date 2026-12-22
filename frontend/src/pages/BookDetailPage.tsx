@@ -883,6 +883,10 @@ function BookDetailView({ id, seed, next }: {
       setKosyncLinked(ks.linked ? { percentage: ks.percentage ?? null, timestamp: ks.timestamp ?? null } : null)
       setKosyncUnlinked(!ks.linked && ks.unlinked_documents ? ks.unlinked_documents : [])
       applyStatus(s)
+      // The reading recorded for that document (sessions, highlights) is on
+      // this book now: show it without a reload.
+      refreshStats()
+      api.get<Annotation[]>(`/books/${id}/annotations?include_clippings=1&tz_offset=${new Date().getTimezoneOffset()}`).then(setAnnotations).catch(() => {})
       setKosyncPickerOpen(false)
       toast.info(t`KOReader sync linked`)
     } catch {

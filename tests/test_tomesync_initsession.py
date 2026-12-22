@@ -114,6 +114,6 @@ def test_page_update_does_not_resolve_before_reader_ready():
     lua = _impl()
     page = re.search(r"function TomeSync:onPageUpdate\(pageno\).*?\nend\n", lua, re.S).group(0)
     gate = page.find("if not self._reader_ready then return end")
-    assert gate != -1 and gate < page.find("self:_tryResolve()")
+    assert gate != -1 and gate < page.find("self:_tryResolve(")
     ready = re.search(r"function TomeSync:onReaderReady\(\).*?\nend\n", lua, re.S).group(0)
     assert ready.find("self._reader_ready = true") < ready.find("self.book_map[doc.file]")

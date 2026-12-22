@@ -46,6 +46,19 @@ When you open a book, the plugin tries to match the file to a book in your Tome 
 
 Books downloaded via OPDS are matched automatically. Books sideloaded from other sources will also match as long as the filename contains the book title.
 
+### Books Tome does not have
+
+A book you copied to the device yourself and never uploaded to Tome has nothing to match. Since build 58 the plugin has Tome add it **without a file**, so its position, reading time, highlights and rating sync like any other book:
+
+- It happens after three page turns in the book, or at once with **Sync now**. A file you only open and close adds nothing.
+- The entry is made from the file's own title, author, series and ISBN (the file name when the file names nothing).
+- If exactly one book in your library has the same title and the same authors, the file is linked to that book and no second entry is made. If several match, Tome does not choose and the book stays unsynced; link it by hand on the book page, or rename the file so it holds the title.
+- The entry shows in your own Library with a **No file** badge. Only you see it. It is the same kind of entry an Xteink or other KOSync reader makes for a sideloaded book, and the same file on both devices lands on the same entry.
+- Delete the entry in Tome and it is not made again from that file.
+- If you upload the book to Tome later, the reading moves to the uploaded book and the entry without a file goes. With the very same file this happens by itself: at once when you upload it yourself, at the device's next sync when someone else added it. With another edition of the file (Tome cannot tell it is the same book), open the uploaded book in Tome and use **Link KOReader sync**; the entry is offered there. Either way the device follows to the uploaded book on its next sync, nothing to do on it.
+
+Switch it off under **Settings → Add books Tome does not have**. It needs a Tome server from the same release or newer; on an older server the plugin behaves as before.
+
 If no match is found, the plugin silently skips sync for that book.
 
 ### When It Syncs
@@ -271,6 +284,7 @@ The plugin menu is context-aware. It self-registers in the **wrench menu** (afte
 | **Download location & naming** | Where downloads (series, inbox) are filed: the default type/series layout, flat in the home folder, or a custom token template. Per-device. See [Download location & naming](#download-location--naming). |
 | **Test connection** | Verifies the server is reachable. Also resets the backoff counter if the server was previously unreachable. |
 | **Re-resolve all books** | Wipes the local filename-to-book-ID cache. Use if a book matched incorrectly. |
+| **Add books Tome does not have** | On by default (build 58+). A book on the device that is not in your Tome library gets an entry in Tome without the file, so its reading syncs. See [Books Tome does not have](#books-tome-does-not-have). |
 | **Check for updates** | Fetches the latest plugin build from your server and installs it if newer (then prompts to restart). |
 | **Auto-check for updates on launch** | Opt-in toggle. When on, TomeSync checks for updates shortly after startup and prompts only when one is available. |
 | **Auto-sync reading history on launch** | Opt-in toggle, off by default. When on, TomeSync pushes new KOReader reading history to Tome shortly after startup (the first run backfills your whole history; chunked and resumable). Reading time and pages only — never your read/unread status. See [Reading-History Import](#reading-history-import). |
@@ -571,6 +585,10 @@ The downloaded plugin has your server URL and API key baked in, so there is noth
 **Progress shows 0% on the web after syncing:**
 - The plugin only syncs when the book is matched to a Tome book ID
 - Check the plugin menu: if "Sync now" is greyed out, the book is not matched
+
+**"Book not resolved (position not synced)" after Sync now:**
+- Tome has no book for this file and could not add one. Either several library books have the same title and author (link the file by hand on the book page), or you deleted the entry Tome made for this file before.
+- "This book is not in Tome" instead means **Add books Tome does not have** is off, or the server is older than plugin build 58.
 
 **Stats page is empty:**
 - Sessions are recorded when you close the lid or close a book. If you just started using the plugin, read for a while and close the lid to generate your first session.

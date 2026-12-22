@@ -314,3 +314,27 @@ class KOSyncClipping(Base):
     start_offset: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     end_offset: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[int] = mapped_column(Integer, nullable=False)  # epoch seconds, server clock
+
+
+class BookMove(Base):
+    """A file-less book of one user was replaced by a library book.
+
+    A plugin device keeps the id of the book it synced a file to. When the
+    book record without a file gives way to the real book (the file reached
+    the library, or the user linked the two), the old id is gone; this row
+    lets the sync routes answer the device on the real book until it has
+    taken the new id over. ``old_book_id`` carries no foreign key: that book
+    no longer exists.
+    """
+    __tablename__ = "book_moves"
+    __table_args__ = (UniqueConstraint("user_id", "old_book_id", name="uq_book_move_user_old"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    old_book_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    new_book_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("books.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)

@@ -79,6 +79,11 @@ def record_ko_hash(db: Session, book_id: int, md5: str | None, kind: str = "raw"
         ):
             return
     db.add(KoHash(book_id=book_id, ko_partial_md5=md5, kind=kind))
+    if kind == "raw":
+        # A reader may have synced this very file before Tome had it: the
+        # record made for it then gives way to this book.
+        from backend.services.kosync_books import on_file_recorded
+        on_file_recorded(db, book_id, md5)
     if kind == "baked":
         # The server session is autoflush=False: flush explicitly so the prune
         # query below counts the row just added as the newest one, or the cap

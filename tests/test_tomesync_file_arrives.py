@@ -1,0 +1,418 @@
+"""The file of a book the plugin added reaches the library afterwards.
+
+A plugin device that synced a file Tome did not have got a book record
+without a file (``tests/test_tomesync_add_unknown_books.py``). Once the real
+book is in the library, the reading must not stay behind on that record:
+
+- the very same file (same content id) uploaded by the same user: the library
+  book takes the record over when the file is recorded;
+- the same file added by someone else: on the device's next sync, where what
+  the user may see is settled;
+- another edition of the file: by hand, with the link on the book page, which
+  has to offer records the plugin made (no KOSync account involved);
+- either way the device, which keeps the old book id, is answered on the
+  library book and told its id.
+"""
+import time
+
+import pytest
+
+from backend.api.tome_sync import _main_impl_lua
+from backend.core.security import create_access_token, hash_password
+from backend.models.audit_log import AuditLog
+from backend.models.book import BOOK_NO_FILE, Book, BookFile
+from backend.models.kosync import BookMove, KOSyncDocumentMap
+from backend.models.library import Library
+from backend.models.tome_sync import Annotation, ApiKey, PositionHistory, ReadingSession, TomeSyncPosition
+from backend.models.user import User
+from backend.models.user_book_status import UserBookStatus
+from backend.services.ko_hash import ko_partial_md5, record_ko_hash
+
+MD5 = "cd" * 16
+OTHER_MD5 = "ef" * 16
+FILE = "Marrow Tide - Ines Calder.epub"
+META = {"title": "Marrow Tide", "authors": "Ines Calder"}
+XP = "/body/DocFragment[3]/body/p[4]/text().0"
+
+
+def _key(db, user) -> dict:
+    plaintext = ApiKey.generate()
+    db.add(ApiKey(user_id=user.id, key_hash=ApiKey.hash_key(plaintext),
+                  key_prefix=plaintext[:11], label="kindle"))
+    db.flush()
+    return {"Authorization": f"Bearer {plaintext}"}
+
+
+def _member(db, name="reader") -> User:
+    user = User(username=name, email=f"{name}@example.com", hashed_password=hash_password("pw"),
+                is_active=True, is_admin=False, role="member", must_change_password=False)
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _web(user) -> dict:
+    return {"Authorization": f"Bearer {create_access_token(subject=user.id)}"}
+
+
+@pytest.fixture()
+def kindle(db, client):
+    """A member with a plugin key: ``(user, plugin headers)``."""
+    user = _member(db)
+    return user, _key(db, user)
+
+
+def _stamp(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def _read(client, headers, ko_md5=MD5, filename=FILE, pct=0.31) -> int:
+    """The device adds the unknown file and reads in it: a position, a
+    session and a highlight land on the record. Returns the record's id."""
+    r = client.post("/api/tome-sync/resolve", headers=headers,
+                    json={"filename": filename, "ko_md5": ko_md5, "metadata": META})
+    assert r.status_code == 200, r.text
+    book_id = r.json()["book_id"]
+    r = client.put(f"/api/tome-sync/position/{book_id}", headers=headers,
+                   json={"progress": XP, "percentage": pct, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == book_id, r.text
+    now = int(time.time())
+    r = client.post("/api/tome-sync/session", headers=headers, json={
+        "book_id": book_id, "started_at": _stamp(now - 1200), "ended_at": _stamp(now - 300),
+        "duration_seconds": 900, "progress_start": 0.2, "progress_end": pct, "pages_turned": 30,
+        "device": "Kindle", "session_uuid": f"{book_id}-{now - 1200}-{ko_md5[:4]}"})
+    assert r.status_code in (200, 201), r.text
+    r = client.post(f"/api/tome-sync/annotations/{book_id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "the tide keeps its own ledger",
+                     "datetime": "2026-12-01 10:00:00"}], "deletes": []})
+    assert r.status_code == 200, r.text
+    return book_id
+
+
+def _library_book(db, owner, title="Marrow Tide", author="Ines Calder", ko_md5=MD5) -> Book:
+    """A book as an upload leaves it: the row, a file, and the file's content
+    id recorded (which is where a waiting record is handed over)."""
+    book = Book(title=title, author=author, status="active", added_by=owner.id if owner else None)
+    db.add(book)
+    db.flush()
+    db.add(BookFile(book_id=book.id, file_path=f"/library/{title}-{book.id}.epub", format="epub",
+                    file_size=1024))
+    db.flush()
+    if ko_md5:
+        record_ko_hash(db, book.id, ko_md5, "raw")
+    db.commit()
+    return book
+
+
+def _everything_is_on(db, user, book_id: int) -> None:
+    db.expire_all()
+    assert [s.book_id for s in db.query(ReadingSession).filter_by(user_id=user.id)] == [book_id]
+    pos = db.query(TomeSyncPosition).filter_by(user_id=user.id).one()
+    assert (pos.book_id, pos.percentage, pos.progress) == (book_id, 0.31, XP)
+    assert {h.book_id for h in db.query(PositionHistory).filter_by(user_id=user.id)} == {book_id}
+    assert [a.book_id for a in db.query(Annotation).filter_by(user_id=user.id)] == [book_id]
+    status = db.query(UserBookStatus).filter_by(user_id=user.id).one()
+    assert (status.book_id, status.status) == (book_id, "reading")
+    assert db.query(KOSyncDocumentMap).filter_by(tome_user_id=user.id, document=MD5).one().book_id == book_id
+
+
+# ── the same file, uploaded by the reader ────────────────────────────────────
+
+def test_the_readers_own_upload_takes_the_record_over_at_once(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+
+    real = _library_book(db, user)
+
+    db.expire_all()
+    assert db.get(Book, old_id) is None
+    assert db.query(Book).filter(Book.status == BOOK_NO_FILE).count() == 0
+    _everything_is_on(db, user, real.id)
+    move = db.query(BookMove).one()
+    assert (move.user_id, move.old_book_id, move.new_book_id) == (user.id, old_id, real.id)
+    entry = db.query(AuditLog).filter(AuditLog.action == "books.deleted").one()
+    assert entry.resource_id == old_id and "merged_into" in (entry.details or "")
+
+
+def test_a_real_upload_through_the_api_takes_the_record_over(client, db, admin_user, tmp_path, monkeypatch):
+    """End to end through ``POST /books/upload``: the content id is the one
+    KOReader computes for the very bytes that were uploaded."""
+    user, _token = admin_user
+    headers = _key(db, user)
+    db.commit()
+    payload = b"PK\x03\x04" + b"marrow tide, the whole of it. " * 400
+    probe = tmp_path / "probe.epub"
+    probe.write_bytes(payload)
+    md5 = ko_partial_md5(probe)
+    monkeypatch.setattr("backend.api.books.extract_metadata",
+                        lambda *a, **kw: {"title": "Marrow Tide", "author": "Ines Calder"})
+
+    r = client.post("/api/tome-sync/resolve", headers=headers,
+                    json={"filename": FILE, "ko_md5": md5, "metadata": META})
+    old_id = r.json()["book_id"]
+    assert r.json()["method"] == "device_book"
+    assert client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                      json={"progress": XP, "percentage": 0.4, "device": "Kindle"}).status_code == 200
+
+    r = client.post("/api/books/upload", files={"file": ("marrow.epub", payload, "application/epub+zip")})
+    assert r.status_code == 201, r.text
+    new_id = r.json()["id"]
+
+    db.expire_all()
+    assert new_id != old_id and db.get(Book, old_id) is None
+    assert db.query(TomeSyncPosition).filter_by(user_id=user.id).one().book_id == new_id
+    # The device still names the old id and is answered on the uploaded book.
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.45, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == new_id
+    assert client.get("/api/tome-sync/resolve", headers=headers,
+                      params={"filename": FILE, "ko_md5": md5}).json()["book_id"] == new_id
+
+
+def test_a_status_the_reader_set_on_the_record_survives(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    assert client.put(f"/api/tome-sync/status/{old_id}", headers=headers,
+                      json={"status": "read"}).status_code == 200
+    real = _library_book(db, user)
+    db.expire_all()
+    status = db.query(UserBookStatus).filter_by(user_id=user.id).one()
+    assert (status.book_id, status.status) == (real.id, "read")
+
+
+# ── the device keeps the old id ──────────────────────────────────────────────
+
+def test_the_device_is_answered_on_the_library_book_under_the_old_id(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    real = _library_book(db, user)
+
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.5, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == real.id
+    assert client.get(f"/api/tome-sync/position/{old_id}", headers=headers).json()["percentage"] == 0.5
+    now = int(time.time())
+    r = client.post("/api/tome-sync/session", headers=headers, json={
+        "book_id": old_id, "started_at": _stamp(now - 200), "ended_at": _stamp(now - 20),
+        "duration_seconds": 180, "progress_start": 0.31, "progress_end": 0.5, "pages_turned": 9,
+        "device": "Kindle", "session_uuid": f"{old_id}-{now - 200}-queued"})
+    assert r.status_code in (200, 201), r.text
+    assert client.put(f"/api/tome-sync/status/{old_id}", headers=headers,
+                      json={"status": "read"}).status_code == 200
+    r = client.get(f"/api/tome-sync/annotations/{old_id}", headers=headers)
+    assert r.status_code == 200 and len(r.json()["annotations"]) == 1
+
+    db.expire_all()
+    assert {s.book_id for s in db.query(ReadingSession).filter_by(user_id=user.id)} == {real.id}
+    assert db.query(ReadingSession).filter_by(user_id=user.id).count() == 2
+    assert db.query(TomeSyncPosition).filter_by(user_id=user.id).one().book_id == real.id
+    assert db.query(UserBookStatus).filter_by(user_id=user.id).one().status == "read"
+    # A fresh lookup of the file gives the library book.
+    assert client.get("/api/tome-sync/resolve", headers=headers,
+                      params={"filename": FILE, "ko_md5": MD5}).json()["book_id"] == real.id
+
+
+def test_a_replaced_id_only_answers_its_own_user(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    _library_book(db, user)
+    other = _key(db, _member(db, "other"))
+    db.commit()
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=other,
+                   json={"progress": XP, "percentage": 0.5, "device": "Kobo"})
+    assert r.status_code == 404
+
+
+def test_an_id_that_was_never_replaced_stays_unknown(client, db, kindle):
+    _user, headers = kindle
+    r = client.put("/api/tome-sync/position/987654", headers=headers,
+                   json={"progress": XP, "percentage": 0.5, "device": "Kindle"})
+    assert r.status_code == 404
+
+
+def test_the_library_book_deleted_later_ends_the_answering(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    real = _library_book(db, user)
+    db.delete(db.get(Book, real.id))
+    db.commit()
+    assert db.query(BookMove).count() == 0
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.5, "device": "Kindle"})
+    assert r.status_code == 404
+
+
+# ── the same file, added by someone else ─────────────────────────────────────
+
+def test_a_file_someone_else_added_waits_for_the_readers_next_sync(client, db, kindle, admin_user):
+    user, headers = kindle
+    admin, _ = admin_user
+    old_id = _read(client, headers)
+    real = _library_book(db, admin)          # unfiled admin upload: every member sees it
+
+    db.expire_all()
+    assert db.get(Book, old_id) is not None  # nothing moved behind the reader's back
+
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.31, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == real.id
+    db.expire_all()
+    assert db.get(Book, old_id) is None
+    _everything_is_on(db, user, real.id)
+
+
+def test_a_file_in_a_library_the_reader_cannot_see_takes_nothing(client, db, kindle, admin_user):
+    user, headers = kindle
+    admin, _ = admin_user
+    old_id = _read(client, headers)
+    real = _library_book(db, admin)
+    private = Library(name="Private", is_public=False, owner_id=admin.id)
+    private.books.append(real)
+    db.add(private)
+    db.commit()
+
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.6, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == old_id
+    db.expire_all()
+    assert db.get(Book, old_id).status == BOOK_NO_FILE
+    assert db.query(TomeSyncPosition).filter_by(user_id=user.id).one().book_id == old_id
+    assert db.query(BookMove).count() == 0
+
+
+def test_another_users_record_for_the_same_file_is_left_alone(client, db, kindle):
+    user, headers = kindle
+    mine = _read(client, headers)
+    second = _member(db, "second")
+    theirs = _read(client, _key(db, second))
+    assert theirs != mine
+
+    real = _library_book(db, user)           # the first reader uploads it
+
+    db.expire_all()
+    assert db.get(Book, mine) is None
+    assert db.get(Book, theirs).status == BOOK_NO_FILE
+    assert db.query(ReadingSession).filter_by(user_id=second.id).one().book_id == theirs
+    assert db.query(ReadingSession).filter_by(user_id=user.id).one().book_id == real.id
+
+
+def test_a_record_two_files_stand_for_stays_until_the_second_is_settled(client, db, kindle):
+    """Same rule as a KOSync reader's record: a record another document still
+    uses is kept, with the reading on it."""
+    user, headers = kindle
+    old_id = _read(client, headers)
+    r = client.post("/api/tome-sync/resolve", headers=headers,
+                    json={"filename": "marrow (1).epub", "ko_md5": OTHER_MD5, "metadata": META})
+    assert r.json()["book_id"] == old_id     # the same title and author: the same record
+
+    real = _library_book(db, user)
+
+    db.expire_all()
+    assert db.get(Book, old_id) is not None
+    maps = {m.document: m.book_id for m in db.query(KOSyncDocumentMap).filter_by(tome_user_id=user.id)}
+    assert maps == {MD5: real.id, OTHER_MD5: old_id}
+    assert db.query(ReadingSession).filter_by(user_id=user.id).one().book_id == old_id
+
+
+# ── what both books already hold ─────────────────────────────────────────────
+
+def test_the_newer_position_and_the_library_books_own_highlight_stay(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    real = _library_book(db, user, ko_md5=None)      # another edition: nothing moves by itself
+    # The reader also read the library book in the web reader, further on.
+    r = client.put(f"/api/tome-sync/position/{real.id}", headers=headers,
+                   json={"progress": "/body/DocFragment[9]/body/p[1]/text().0", "percentage": 0.8,
+                         "device": "Web"})
+    assert r.status_code == 200
+    r = client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "kept from the library book",
+                     "datetime": "2026-12-05 10:00:00"}], "deletes": []})
+    assert r.status_code == 200
+
+    r = client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user), json={"document": MD5})
+    assert r.status_code == 200, r.text
+
+    db.expire_all()
+    pos = db.query(TomeSyncPosition).filter_by(user_id=user.id).one()
+    assert (pos.book_id, pos.percentage, pos.device) == (real.id, 0.8, "Web")
+    [note] = db.query(Annotation).filter_by(user_id=user.id).all()
+    assert (note.book_id, note.highlighted_text) == (real.id, "kept from the library book")
+    assert db.query(ReadingSession).filter_by(user_id=user.id).one().book_id == real.id
+
+
+# ── another edition: the link on the book page ───────────────────────────────
+
+def test_the_book_page_offers_a_record_the_plugin_made(client, db, kindle):
+    """No KOSync account anywhere: before, the page offered nothing and the
+    link answered 400."""
+    user, headers = kindle
+    _read(client, headers)
+    real = _library_book(db, user, ko_md5=None)
+
+    r = client.get(f"/api/books/{real.id}/kosync-progress", headers=_web(user))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["linked"] is False
+    [doc] = body["unlinked_documents"]
+    assert (doc["document"], doc["title"], doc["percentage"], doc["device"]) == (
+        MD5, "Marrow Tide", 0.31, "Kindle")
+    assert doc["timestamp"] > 0
+
+
+def test_linking_moves_what_the_plugin_recorded(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    real = _library_book(db, user, ko_md5=None)
+
+    r = client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user), json={"document": MD5})
+    assert r.status_code == 200, r.text
+
+    db.expire_all()
+    assert db.get(Book, old_id) is None
+    _everything_is_on(db, user, real.id)
+    # The device, still on the old id, follows.
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.31, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == real.id
+    # And the page has nothing left to offer.
+    r = client.get(f"/api/books/{real.id}/kosync-progress", headers=_web(user))
+    assert r.json()["unlinked_documents"] == []
+
+
+def test_the_record_itself_and_other_users_are_offered_nothing(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)
+    real = _library_book(db, None, ko_md5=None)      # a legacy book every member sees
+    other = _member(db, "other")
+    db.commit()
+    assert client.get(f"/api/books/{old_id}/kosync-progress",
+                      headers=_web(user)).json()["unlinked_documents"] == []
+    assert client.get(f"/api/books/{real.id}/kosync-progress",
+                      headers=_web(other)).json()["unlinked_documents"] == []
+    r = client.post(f"/api/books/{real.id}/link-kosync", headers=_web(other), json={"document": MD5})
+    assert r.status_code == 400
+    db.expire_all()
+    assert db.get(Book, old_id) is not None
+
+
+def test_a_document_nobody_synced_is_still_refused(client, db, kindle):
+    user, headers = kindle
+    _read(client, headers)
+    real = _library_book(db, user, ko_md5=None)
+    r = client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user), json={"document": "00" * 16})
+    assert r.status_code == 400
+
+
+# ── plugin: it keeps the id Tome answers with ────────────────────────────────
+
+def test_the_plugin_takes_the_new_id_from_a_position_answer():
+    lua = _main_impl_lua("http://localhost:8080", "tk_test", "tester")
+    start = lua.index("function TomeSync:_followMovedBook(")
+    follow = lua[start:lua.index("function TomeSync:_putPosition(", start)]
+    assert "self.book_map[path] = now" in follow
+    assert 'self:_saveState("tomesync_book_map", self.book_map)' in follow
+    assert "self.book_id = now" in follow
+    put = lua[lua.index("function TomeSync:_putPosition("):]
+    put = put[:put.index("\nend\n")]
+    assert "self:_followMovedBook(book_id," in put and "resp.book_id" in put
