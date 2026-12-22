@@ -21,7 +21,7 @@ All notable changes to Tome are documented here. Format loosely follows
   very same file, else with "Link KOReader sync" on the book's page, which
   now also offers entries the plugin made. The reader follows to the real
   book on its next sync. Switch it off under Settings > "Add books Tome does
-  not have" (plugin build 58, 1.21.0).
+  not have" (plugin build 58, 1.21.0) (#371).
 - **See a book's cover large, and turn it over.** A click on the cover on a
   book page (or Enter on it) now opens the cover as large as the window
   allows, for everyone. It tilts a little with the pointer and can be turned
