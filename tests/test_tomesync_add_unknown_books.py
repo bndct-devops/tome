@@ -250,6 +250,21 @@ def test_each_user_gets_a_record_of_their_own(client, db, kindle):
                       json={"progress": "/x", "percentage": 0.5, "device": "Kindle"}).status_code == 404
 
 
+def test_a_guests_device_only_gets_the_lookup(client, db, make_book):
+    """Making a book record is for members, as on the KOSync side."""
+    guest = User(username="guest", email="guest@example.com", hashed_password=hash_password("pw"),
+                 is_active=True, is_admin=False, role="guest", must_change_password=False)
+    db.add(guest)
+    db.flush()
+    headers = _key(db, guest)
+    assert _add(client, headers).status_code == 404
+    assert _no_file(db) == [] and db.query(KOSyncDocumentMap).count() == 0
+    # A file the lookup finds is still answered.
+    make_book(title="Known", author="Someone", file_path="/library/known.epub")
+    r = client.post("/api/tome-sync/resolve", headers=headers, json={"filename": "known.epub"})
+    assert r.status_code == 200
+
+
 def test_a_reader_key_and_no_key_are_refused(client, db, kindle):
     user, _headers = kindle
     plaintext = ApiKey.generate()

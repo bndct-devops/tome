@@ -416,3 +416,72 @@ def test_the_plugin_takes_the_new_id_from_a_position_answer():
     put = lua[lua.index("function TomeSync:_putPosition("):]
     put = put[:put.index("\nend\n")]
     assert "self:_followMovedBook(book_id," in put and "resp.book_id" in put
+
+
+# ── a replaced id is never given to another book ─────────────────────────────
+
+def test_the_next_book_does_not_get_a_replaced_records_id(client, db, kindle):
+    """SQLite hands the id of the newest deleted row to the next row. The
+    device may still sync under the record's id, so a new book with that id
+    would receive its reading."""
+    user, headers = kindle
+    # In the library before the record, under another title (the same title
+    # would have been linked straight away).
+    older = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
+    old_id = _read(client, headers)                  # the newest book row
+    assert old_id > older.id
+    r = client.post(f"/api/books/{older.id}/link-kosync", headers=_web(user), json={"document": MD5})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.get(Book, old_id) is None
+
+    first = _library_book(db, user, title="Another", author="Someone", ko_md5=None)
+    a, b = Book(title="Batch one", status="active"), Book(title="Batch two", status="active")
+    db.add_all([a, b])                               # several in one flush
+    db.commit()
+    assert len({first.id, a.id, b.id}) == 3 and min(first.id, a.id, b.id) > old_id
+
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.9, "device": "Kindle"})
+    assert r.status_code == 200 and r.json()["book_id"] == older.id
+    db.expire_all()
+    assert db.query(TomeSyncPosition).filter_by(user_id=user.id).one().book_id == older.id
+
+
+def test_books_are_numbered_as_before_when_nothing_was_replaced(client, db, kindle):
+    user, _headers = kindle
+    one = _library_book(db, user, ko_md5=None)
+    two = _library_book(db, user, title="Another", author="Someone", ko_md5=None)
+    assert two.id == one.id + 1 and db.query(BookMove).count() == 0
+
+
+# ── highlights and covers ────────────────────────────────────────────────────
+
+def test_a_highlight_deleted_on_the_library_book_stays_deleted(client, db, kindle):
+    user, headers = kindle
+    old_id = _read(client, headers)                  # holds a highlight at XP
+    real = _library_book(db, user, ko_md5=None)
+    r = client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "made and removed", "datetime": "2026-12-05 10:00:00"}],
+        "deletes": []})
+    assert r.status_code == 200
+    r = client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [], "deletes": [{"anchor": XP, "datetime": "2026-12-06 10:00:00"}]})
+    assert r.status_code == 200, r.text
+    assert client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user),
+                       json={"document": MD5}).status_code == 200
+    state = client.get(f"/api/tome-sync/annotations/{old_id}", headers=headers).json()
+    assert state["annotations"] == [] and [t["anchor"] for t in state["tombstones"]] == [XP]
+
+
+def test_a_cover_set_on_the_record_is_removed_with_it(client, db, kindle):
+    from backend.core.config import settings
+    user, headers = kindle
+    old_id = _read(client, headers)
+    settings.covers_dir.mkdir(parents=True, exist_ok=True)
+    cover = settings.covers_dir / f"record-{old_id}.jpg"
+    cover.write_bytes(b"jpg")
+    db.get(Book, old_id).cover_path = cover.name
+    db.commit()
+    _library_book(db, user)
+    assert db.get(Book, old_id) is None and not cover.exists()

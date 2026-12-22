@@ -494,6 +494,12 @@ def resolve_or_add_book(
         if exc.status_code != 404:
             raise
 
+    # Adding a book record is for members, like a KOSync reader's push; a
+    # guest's device only gets the lookup.
+    from backend.core.permissions import has_role
+    if not has_role(user, "member"):
+        raise HTTPException(status_code=404, detail="No matching book found")
+
     name = (body.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
     document = (body.ko_md5 or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{32}", document):

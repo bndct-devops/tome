@@ -338,3 +338,36 @@ class BookMove(Base):
         Integer, ForeignKey("books.id", ondelete="CASCADE"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+def _keep_replaced_ids_free(mapper, connection, target) -> None:
+    """SQLite gives the id of the newest deleted row to the next row. A device
+    may still sync under the id of a record a library book replaced
+    (``BookMove``), so a new book must never get such an id: it would receive
+    that device's reading. New books are numbered past every replaced id."""
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import object_session
+
+    if target.id is not None:
+        return
+    floor = connection.execute(select(func.max(BookMove.old_book_id))).scalar()
+    if floor is None:
+        return
+    top = connection.execute(select(func.max(type(target).id))).scalar() or 0
+    if top >= floor:
+        return
+    # Several books can be flushed in one go: count the ids given so far.
+    session = object_session(target)
+    given = [o.id for o in (session.new if session is not None else ()) if isinstance(o, type(target)) and o.id]
+    target.id = max([floor, *given]) + 1
+
+
+def _register_book_id_guard() -> None:
+    from sqlalchemy import event
+
+    from backend.models.book import Book
+
+    event.listen(Book, "before_insert", _keep_replaced_ids_free)
+
+
+_register_book_id_guard()

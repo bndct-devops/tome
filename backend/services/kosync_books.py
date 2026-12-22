@@ -468,11 +468,15 @@ def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_i
                 new_pos.device, new_pos.updated_at = old_pos.device, old_pos.updated_at
             db.delete(old_pos)
 
+    # A highlight the library book already knows, alive or deleted, stays as
+    # it is there: moving the other book's copy next to it would leave one
+    # anchor both alive and deleted.
+    taken = {
+        anchor for model in (Annotation, AnnotationTombstone)
+        for (anchor,) in db.query(model.anchor)
+        .filter(model.user_id == user_id, model.book_id == new_book_id)
+    }
     for model in (Annotation, AnnotationTombstone):
-        taken = {
-            anchor for (anchor,) in db.query(model.anchor)
-            .filter(model.user_id == user_id, model.book_id == new_book_id)
-        }
         for row in db.query(model).filter(model.user_id == user_id, model.book_id == old_book_id).all():
             if row.anchor in taken:
                 db.delete(row)
@@ -517,10 +521,13 @@ def take_over(db: Session, user: User, old: Book, new: Book, document: str) -> b
     _move_plugin_reading(db, user.id, old_id, new_id)
     leftover = hand_over(db, user, old_id, new_id)
     if leftover is not None:
-        if db.query(BookMove.id).filter(
+        move = db.query(BookMove).filter(
             BookMove.user_id == user.id, BookMove.old_book_id == old_id,
-        ).first() is None:
+        ).first()
+        if move is None:
             db.add(BookMove(user_id=user.id, old_book_id=old_id, new_book_id=new_id))
+        else:
+            move.new_book_id = new_id
         _drop(db, user, leftover, merged_into=new_id)
     logger.info("kosync: book %s took over file-less book %s (%s) for user %s",
                 new_id, old_id, old_title, user.id)
@@ -534,6 +541,7 @@ def _drop(db: Session, user: User, book: Book, merged_into: int) -> None:
     from backend.services.fts import unindex_book
 
     book_id, title = book.id, book.title
+    cover = book.cover_path
     db.flush()
     # Rows moved above by bulk updates may still sit in the session with the
     # old book id; a fresh load keeps the delete cascade away from them.
@@ -544,6 +552,20 @@ def _drop(db: Session, user: User, book: Book, merged_into: int) -> None:
     audit(db, "books.deleted", user_id=user.id, username=user.username,
           resource_type="book", resource_id=book_id, resource_title=title,
           details={"merged_into": merged_into}, commit=False)
+    if cover:
+        # A cover someone set on the record: its file goes once the delete
+        # is committed (a rollback keeps both).
+        from sqlalchemy import event
+
+        from backend.core.config import settings
+
+        def _remove_cover(_session: Session) -> None:
+            try:
+                (settings.covers_dir / cover).unlink(missing_ok=True)
+            except OSError:
+                logger.warning("kosync: could not remove cover %s", cover)
+
+        event.listen(db, "after_commit", _remove_cover, once=True)
 
 
 def moved_to(db: Session, user_id: int, old_book_id: int) -> Optional[int]:
