@@ -356,11 +356,18 @@ def resolve_book(
     #    however the file was renamed or moved on the device; everything below
     #    is heuristic fallback for files that never passed through Tome.
     if ko_md5:
-        from backend.services.ko_hash import lookup_book_ids
-        hit = lookup_book_ids(db, [ko_md5]).get(ko_md5)
-        if hit is not None:
+        from backend.models.ko_stats import KoHash
+        hits = (
+            db.query(KoHash.book_id)
+            .filter(KoHash.ko_partial_md5 == ko_md5)
+            .order_by(KoHash.id)
+            .all()
+        )
+        for (hit,) in hits:
             book = db.get(Book, hit)
-            if book and book.status == "active":
+            # A book this user may not see is no answer: the device could not
+            # sync to it, and its id would say that the library holds it.
+            if book and book.status == "active" and user_can_see_book(db, user, book):
                 return {"book_id": book.id, "method": "ko_hash"}
 
     # 0b. A KOSync client (CrossInk, Readest, stock KOReader sync) may already
@@ -377,14 +384,15 @@ def resolve_book(
     stem_l = stem.lower()
 
     # 1. Exact file path match in book_files — the only unambiguous signal.
-    book_file = (
+    book_files = (
         db.query(BookFile)
         .filter(BookFile.file_path.endswith("/" + filename) | (BookFile.file_path == filename))
-        .first()
+        .order_by(BookFile.id)
+        .all()
     )
-    if book_file:
+    for book_file in book_files:
         book = db.get(Book, book_file.book_id)
-        if book and book.status == "active":
+        if book and book.status == "active" and user_can_see_book(db, user, book):
             return {"book_id": book.id}
 
     # Volume number, in any of the shapes the download paths emit:
@@ -405,12 +413,13 @@ def resolve_book(
     # sideloaded book): the same file on a plugin device belongs to that one.
     from sqlalchemy import and_, or_
     from backend.models.book import BOOK_NO_FILE
-    all_active = (
-        db.query(Book)
-        .filter(or_(Book.status == "active",
-                    and_(Book.status == BOOK_NO_FILE, Book.added_by == user.id)))
-        .all()
+    from backend.core.permissions import is_admin
+    all_active_q = db.query(Book).filter(
+        or_(Book.status == "active", and_(Book.status == BOOK_NO_FILE, Book.added_by == user.id))
     )
+    if not is_admin(user):
+        all_active_q = all_active_q.filter(book_visibility_filter(db, user))
+    all_active = all_active_q.all()
 
     # 2. Forward match: the book's title appears as a whole phrase in the
     #    filename (short titles must match exactly — see _title_in_stem).

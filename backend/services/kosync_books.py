@@ -471,10 +471,21 @@ def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_i
     # The same highlight (anchor) on both books, alive or deleted: the newer
     # of the two states stays, as in a sync between two devices. Without a
     # clear winner the library book's state stays.
-    def stamp(row) -> str:
+    def device_stamp(row) -> str:
         if isinstance(row, Annotation):
             return row.effective_mtime
         return row.client_deleted_at or ""
+
+    def received(row):
+        return (row.updated_at if isinstance(row, Annotation) else row.created_at) or datetime.min
+
+    def newer(mine: list, theirs: list) -> bool:
+        """Did ``mine`` change after ``theirs``? Stamps a device wrote are
+        compared with each other; one written by the web carries the server's
+        clock, so then the times Tome stored the rows decide."""
+        if any(r.server_minted for r in mine + theirs):
+            return max(received(r) for r in mine) > max(received(r) for r in theirs)
+        return max(device_stamp(r) for r in mine) > max(device_stamp(r) for r in theirs)
 
     def rows(book_id: int) -> dict:
         found: dict = {}
@@ -487,7 +498,7 @@ def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_i
     moving = []
     for anchor, mine in rows(old_book_id).items():
         theirs = kept.get(anchor, [])
-        if theirs and max(stamp(r) for r in mine) <= max(stamp(r) for r in theirs):
+        if theirs and not newer(mine, theirs):
             for row in mine:
                 db.delete(row)
             continue

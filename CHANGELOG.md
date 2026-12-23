@@ -35,6 +35,12 @@ All notable changes to Tome are documented here. Format loosely follows
   and the book's first tags as a shelf line; a book with neither has no back. "Save as picture" saves the
   side that shows as a PNG. Changing the cover moved into the large view.
 
+### Fixed
+- **KOReader plugin: a file in a library you cannot see no longer blocks
+  sync.** When the plugin looked up a file that only a book in someone else's
+  private library held, it was pointed at that book and could then not sync
+  to it. Such a book is now passed over (#371).
+
 ---
 ## [3.5.1] - 2026-12-17
 
