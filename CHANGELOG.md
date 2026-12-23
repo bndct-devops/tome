@@ -7,6 +7,21 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
+  to the reader yourself and never uploaded had nothing to sync to: "Sync now"
+  answered "Book not resolved", and no reading time was recorded, unless an
+  Xteink or other KOSync reader had sent the same book first. The plugin now
+  has Tome add such a book without a file, from the file's own title and
+  author, after three page turns or at once with "Sync now". If exactly one
+  book in your library has the same title and authors the file is linked to
+  it instead; if several do, nothing is guessed. Only you see the entry, the
+  same file on a KOSync reader lands on the same one, and an entry you delete
+  is not made again. When the book reaches your library later, the reading
+  moves to it and the entry without a file goes: by itself when it is the
+  very same file, else with "Link KOReader sync" on the book's page, which
+  now also offers entries the plugin made. The reader follows to the real
+  book on its next sync. Switch it off under Settings > "Add books Tome does
+  not have" (plugin build 58, 1.21.0) (#371).
 - **See a book's cover large, and turn it over.** A click on the cover on a
   book page (or Enter on it) now opens the cover as large as the window
   allows, for everyone. It tilts a little with the pointer and can be turned
@@ -19,6 +34,12 @@ All notable changes to Tome are documented here. Format loosely follows
   printed book: in the cover's own colour, with the first sentence set large
   and the book's first tags as a shelf line; a book with neither has no back. "Save as picture" saves the
   side that shows as a PNG. Changing the cover moved into the large view.
+
+### Fixed
+- **KOReader plugin: a file in a library you cannot see no longer blocks
+  sync.** When the plugin looked up a file that only a book in someone else's
+  private library held, it was pointed at that book and could then not sync
+  to it. Such a book is now passed over (#371).
 
 ---
 ## [3.5.1] - 2026-12-17

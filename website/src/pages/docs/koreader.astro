@@ -185,6 +185,35 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
     and replaces the previous one, so a book you delete drops out on the next sync.
   </p>
 
+  <h3 id="not-in-tome">Books Tome does not have</h3>
+  <p>
+    A book you copied to the reader yourself and never uploaded to Tome is added to Tome
+    <strong>without a file</strong>, so its position, reading time, highlights and rating sync
+    like any other book. This happens after three page turns in the book, or at once with
+    <strong>Sync now</strong>; a file you only open and close adds nothing.
+  </p>
+  <ul>
+    <li>The entry is made from the file's own title, author, series and ISBN. It shows in your
+      own Library with a <strong>No file</strong> badge, and only you see it.</li>
+    <li>If exactly one book in your library has the same title and the same authors, the file
+      is linked to that book and no second entry appears. If several match, Tome does not
+      choose: link the file by hand on the book page.</li>
+    <li>It is the same kind of entry an <a href="/docs/xteink">Xteink</a> or other
+      <a href="/docs/sync-clients">KOSync reader</a> makes, and the same file on both devices
+      lands on the same entry.</li>
+    <li>An entry you delete in Tome is not made again from that file.</li>
+    <li>If you upload the book to Tome later, the reading moves to the uploaded book and the
+      entry without a file goes. With the very same file this happens by itself: at once when
+      you upload it yourself, at the reader's next sync when someone else added it. With
+      another edition of the file, open the uploaded book in Tome and use
+      <em>Link KOReader sync</em>; the entry is offered there. Either way the reader follows
+      to the uploaded book on its next sync.</li>
+  </ul>
+  <p>
+    Switch it off under <strong>Settings &rarr; Add books Tome does not have</strong>. It needs
+    plugin 1.21.0 and a Tome server from the same release or newer.
+  </p>
+
   <h3 id="sync-code">Sync code: hand offline reading to your phone</h3>
   <p>
     Travelling, hotel WiFi with a captive portal, a device that never sees the home network: when

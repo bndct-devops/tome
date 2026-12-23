@@ -229,7 +229,7 @@ def test_plugin_status_sync_triggers():
     assert "_syncStatuses(false)" in _body(lua, "onNetworkConnected")
     # "Sync now" forces a run; page turns never do.
     at = lua.find('text         = "Sync now"')
-    assert at != -1 and "self:_syncStatuses(true)" in lua[at:at + 900]
+    assert at != -1 and "self:_syncStatuses(true)" in lua[at:at + 1400]
     assert "_syncStatuses" not in _body(lua, "onPageUpdate")
     # Automatic runs are debounced; a forced one is not.
     gate = _body(lua, "_syncStatuses")

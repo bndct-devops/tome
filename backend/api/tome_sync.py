@@ -144,8 +144,16 @@ logger = logging.getLogger(__name__)
 # changed anything writes the sidecar at once. Before, a crash between the
 # baseline write and KOReader's own sidecar write made the next sync report
 # freshly imported highlights as deleted. The old baseline is not taken over.
-TOMESYNC_PLUGIN_BUILD = 57
-TOMESYNC_PLUGIN_SEMVER = "1.20.3"
+# BUILD 58: a book that is on the device but not in Tome gets a book record
+# without a file (POST /tome-sync/resolve: the lookup first, then the same
+# exact title and author match and the same file-less record a KOSync reader's
+# sideloaded file gets, backend/services/kosync_books.py). Before, such a book
+# synced nothing from a plugin device unless a KOSync reader had pushed it
+# first. Asked for after three page turns or by "Sync now"; setting
+# tomesync_add_unknown_books (on unless switched off). A Tome without the
+# route answers 405 and the plugin stops asking until KOReader restarts.
+TOMESYNC_PLUGIN_BUILD = 58
+TOMESYNC_PLUGIN_SEMVER = "1.21.0"
 TOMESYNC_PLUGIN_VERSION = str(TOMESYNC_PLUGIN_BUILD)
 
 
@@ -348,12 +356,12 @@ def resolve_book(
     #    however the file was renamed or moved on the device; everything below
     #    is heuristic fallback for files that never passed through Tome.
     if ko_md5:
-        from backend.services.ko_hash import lookup_book_ids
-        hit = lookup_book_ids(db, [ko_md5]).get(ko_md5)
+        from backend.services.ko_hash import lookup_visible_book_ids
+        # A book this user may not see is no answer: the device could not
+        # sync to it, and its id would say that the library holds it.
+        hit = lookup_visible_book_ids(db, user, [ko_md5]).get(ko_md5)
         if hit is not None:
-            book = db.get(Book, hit)
-            if book and book.status == "active":
-                return {"book_id": book.id, "method": "ko_hash"}
+            return {"book_id": hit, "method": "ko_hash"}
 
     # 0b. A KOSync client (CrossInk, Readest, stock KOReader sync) may already
     #     have this very file linked to a book for this user, including a book
@@ -369,14 +377,15 @@ def resolve_book(
     stem_l = stem.lower()
 
     # 1. Exact file path match in book_files — the only unambiguous signal.
-    book_file = (
+    book_files = (
         db.query(BookFile)
         .filter(BookFile.file_path.endswith("/" + filename) | (BookFile.file_path == filename))
-        .first()
+        .order_by(BookFile.id)
+        .all()
     )
-    if book_file:
+    for book_file in book_files:
         book = db.get(Book, book_file.book_id)
-        if book and book.status == "active":
+        if book and book.status == "active" and user_can_see_book(db, user, book):
             return {"book_id": book.id}
 
     # Volume number, in any of the shapes the download paths emit:
@@ -397,12 +406,13 @@ def resolve_book(
     # sideloaded book): the same file on a plugin device belongs to that one.
     from sqlalchemy import and_, or_
     from backend.models.book import BOOK_NO_FILE
-    all_active = (
-        db.query(Book)
-        .filter(or_(Book.status == "active",
-                    and_(Book.status == BOOK_NO_FILE, Book.added_by == user.id)))
-        .all()
+    from backend.core.permissions import is_admin
+    all_active_q = db.query(Book).filter(
+        or_(Book.status == "active", and_(Book.status == BOOK_NO_FILE, Book.added_by == user.id))
     )
+    if not is_admin(user):
+        all_active_q = all_active_q.filter(book_visibility_filter(db, user))
+    all_active = all_active_q.all()
 
     # 2. Forward match: the book's title appears as a whole phrase in the
     #    filename (short titles must match exactly — see _title_in_stem).
@@ -446,11 +456,109 @@ def resolve_book(
     raise HTTPException(status_code=404, detail="No matching book found")
 
 
+class ResolveOrAddRequest(PydanticBaseModel):
+    filename: str
+    ko_md5: str = ""
+    # What KOReader read from the file: title, authors, series, series_index,
+    # isbn. Free-form on purpose; odd metadata must never fail the request
+    # (``kosync_books.clean_metadata`` keeps what is usable).
+    metadata: Optional[object] = None
+
+
+@router.post("/tome-sync/resolve")
+def resolve_or_add_book(
+    body: ResolveOrAddRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(_get_api_key_user),
+):
+    """The book for a file on a plugin device, added when Tome has none.
+
+    First the lookup of ``GET /tome-sync/resolve``, unchanged. Only when that
+    finds nothing does the file get what a KOSync reader's sideloaded file
+    gets (``kosync_books.resolve``): a link to the one library book with the
+    same title and author, else a book record without a file, made from the
+    device's metadata. Several matching library books, or a record the user
+    deleted before, stay a 404: nothing is guessed and nothing comes back.
+
+    The link is stored under the file's content id (KOReader's partial MD5,
+    the id a KOSync reader in "binary" mode uses too), so another device with
+    the same file lands on the same book.
+    """
+    import hashlib
+    import re
+    from sqlalchemy.exc import IntegrityError
+    from backend.models.kosync import KOSyncDocumentMap
+    from backend.services import kosync_books
+
+    try:
+        return resolve_book(filename=body.filename, ko_md5=body.ko_md5, db=db, user=user)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+
+    # Adding a book record is for members, like a KOSync reader's push; a
+    # guest's device only gets the lookup.
+    from backend.core.permissions import has_role
+    if not has_role(user, "member"):
+        raise HTTPException(status_code=404, detail="No matching book found")
+
+    name = (body.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
+    document = (body.ko_md5 or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", document):
+        document = hashlib.md5(name.encode("utf-8")).hexdigest() if name else ""
+    if not document:
+        raise HTTPException(status_code=404, detail="No matching book found")
+
+    # A link for this file that the lookup above did not follow (a guess, or
+    # a book this user cannot sync) is settled by hand on the book page, never
+    # replaced from here.
+    taken = (
+        db.query(KOSyncDocumentMap.id)
+        .filter(KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.document == document)
+        .first()
+    )
+    if taken is not None:
+        raise HTTPException(status_code=404, detail="No matching book found")
+
+    raw = dict(body.metadata) if isinstance(body.metadata, dict) else {}
+    raw["filename"] = name or raw.get("filename")
+    try:
+        meta = kosync_books.store_metadata(db, user.id, document, raw)
+        if meta is None:
+            raise HTTPException(status_code=404, detail="No matching book found")
+        db.commit()
+        doc_map = kosync_books.resolve(db, user, document, meta)
+    except IntegrityError:
+        # The same file asked about twice at once: the other request made it.
+        db.rollback()
+        doc_map = (
+            db.query(KOSyncDocumentMap)
+            .filter(KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.document == document)
+            .first()
+        )
+    if doc_map is None:
+        raise HTTPException(status_code=404, detail="Could not add this book")
+    book = db.get(Book, doc_map.book_id)
+    if not _is_syncable(book, user) or not user_can_see_book(db, user, book):
+        raise HTTPException(status_code=404, detail="No matching book found")
+    from backend.models.book import BOOK_NO_FILE
+    return {
+        "book_id": book.id,
+        "method": "device_book" if book.status == BOOK_NO_FILE else "device_metadata",
+    }
+
+
 def _visible_book(db: Session, user: User, book_id: int) -> Book:
     """The active book, or 404 when it is missing, removed or hidden from this
     user. A device gets the same answer for a hidden book as for a deleted
     one, which it already handles."""
     book = db.get(Book, book_id)
+    if book is None:
+        # A record without a file that a library book replaced: see
+        # ``_syncable_book``.
+        from backend.services.kosync_books import moved_to
+        moved = moved_to(db, user.id, book_id)
+        book = db.get(Book, moved) if moved is not None else None
     if not book or book.status != "active" or not user_can_see_book(db, user, book):
         raise HTTPException(status_code=404, detail="Book not found")
     return book
@@ -460,7 +568,19 @@ def _syncable_book(db: Session, user: User, book_id: int) -> Book:
     """Like ``_visible_book``, for the routes that sync reading: those also
     take a book record without a file that this user's reader created (see
     ``_is_syncable``)."""
+    from backend.models.book import BOOK_NO_FILE
+    from backend.services import kosync_books
+
     book = db.get(Book, book_id)
+    if book is None:
+        # The device still uses the id of a record without a file that a
+        # library book has replaced since: answer it on that book.
+        moved = kosync_books.moved_to(db, user.id, book_id)
+        book = db.get(Book, moved) if moved is not None else None
+    elif book.status == BOOK_NO_FILE and book.added_by == user.id:
+        # The file may have reached the library since the device first
+        # synced it: the library book takes the reading over now.
+        book = kosync_books.reunite(db, user, book) or book
     if not _is_syncable(book, user) or not user_can_see_book(db, user, book):
         raise HTTPException(status_code=404, detail="Book not found")
     return book
@@ -475,6 +595,7 @@ def get_position(
     user: User = Depends(_get_api_key_user),
 ):
     book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     pos = _get_position(db, user.id, book_id)
 
@@ -532,6 +653,7 @@ def put_position(
     user: User = Depends(_get_api_key_user),
 ):
     book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     # Clamp percentage to 0-1 range
     pct = max(0.0, min(1.0, body.percentage))
@@ -550,7 +672,10 @@ def put_position(
     )
 
     db.commit()
-    return {"ok": True, "timestamp": datetime.utcnow().isoformat() + "Z"}
+    # book_id: the book the position went to. It differs from the id in the
+    # path when that one was a record without a file that a library book has
+    # replaced; the plugin (build 58+) then keeps the new id for the file.
+    return {"ok": True, "timestamp": datetime.utcnow().isoformat() + "Z", "book_id": book_id}
 
 
 # ── Rating endpoints ──────────────────────────────────────────────────────────
@@ -568,6 +693,7 @@ def get_rating(
     user: User = Depends(_get_api_key_user),
 ):
     book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     row = (
         db.query(UserBookStatus)
@@ -597,6 +723,7 @@ def put_rating(
     user: User = Depends(_get_api_key_user),
 ):
     book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
     validate_rating(body.rating)
 
     row = (
@@ -641,6 +768,7 @@ def post_session(
     user: User = Depends(_get_api_key_user),
 ):
     book = _syncable_book(db, user, body.book_id)
+    body.book_id = book.id  # the device may still use a replaced id
 
     # Dedup: if same session_uuid already stored, return it
     if body.session_uuid:
@@ -970,6 +1098,7 @@ def sync_annotations(
     The response (alive set + tombstones) is what the device applies locally.
     """
     book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     alive, tombs = _annotation_state(db, user.id, book_id)
     created = updated = deleted = skipped = 0
@@ -1064,7 +1193,9 @@ def get_annotations_plugin(
 ):
     """Full annotation state (alive + tombstones) for this user+book — what the
     plugin pulls and merges on book open."""
-    _visible_book(db, user, book_id)
+    # Also a record without a file of this user: its highlights sync like
+    # the rest of its reading.
+    book_id = _syncable_book(db, user, book_id).id
     return _annotation_response(db, user.id, book_id, offset=_clock_offset_seconds(device_time))
 
 
@@ -1329,9 +1460,8 @@ def put_reading_status(
     (position/stats), which only ever *suggests* status via the sticky rule."""
     if body.status not in ("unread", "reading", "read"):
         raise HTTPException(status_code=422, detail="status must be unread|reading|read")
-    book = db.get(Book, book_id)
-    if not _is_syncable(book, user) or not user_can_see_book(db, user, book):
-        raise HTTPException(status_code=404, detail="Book not found")
+    book = _syncable_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
     row = (
         db.query(UserBookStatus)
         .filter(UserBookStatus.user_id == user.id, UserBookStatus.book_id == book_id)
@@ -1385,23 +1515,10 @@ def match_hashes(
     """Batch partial-MD5 → book id resolution (max 500 per call). Only books
     this user can see are returned — an unmatched hash is indistinguishable
     from an invisible book, by design."""
-    from backend.services.ko_hash import lookup_book_ids
+    from backend.services.ko_hash import lookup_visible_book_ids
 
     hashes = [h for h in body.hashes if isinstance(h, str) and h][:500]
-    found = lookup_book_ids(db, hashes)
-    if not found:
-        return {"matches": {}}
-    visible = {
-        r[0]
-        for r in db.query(Book.id)
-        .filter(
-            Book.id.in_(set(found.values())),
-            Book.status == "active",
-            book_visibility_filter(db, user),
-        )
-        .all()
-    }
-    return {"matches": {m: bid for m, bid in found.items() if bid in visible}}
+    return {"matches": lookup_visible_book_ids(db, user, hashes)}
 
 
 class MetadataSyncItem(PydanticBaseModel):
@@ -1576,9 +1693,8 @@ def sweep_book(
 
     Returns which fields were actually taken so the plugin can report honestly.
     """
-    book = db.get(Book, book_id)
-    if not book or book.status != "active" or not user_can_see_book(db, user, book):
-        raise HTTPException(status_code=404, detail="Book not found")
+    book = _visible_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     applied: dict = {}
     row = (
@@ -1643,9 +1759,8 @@ def get_series_books(
     user: User = Depends(_get_api_key_user),
 ):
     """Given a book_id, return all books in the same series with file info."""
-    book = db.get(Book, book_id)
-    if not book or book.status != "active" or not user_can_see_book(db, user, book):
-        raise HTTPException(status_code=404, detail="Book not found")
+    book = _visible_book(db, user, book_id)
+    book_id = book.id  # the device may still use a replaced id
 
     if book.series:
         series_filter = Book.series == book.series
@@ -3071,6 +3186,7 @@ function TomeSync:onReaderReady()
     if not doc then return end
 
     self._reader_ready = true
+    self._unknown_turns = 0
     self.book_id = self.book_map[doc.file]
 
     if self.book_id then
@@ -3120,8 +3236,15 @@ function TomeSync:onPageUpdate(pageno)
     if not self.book_id then
         if not self._reader_ready then return end
         local doc = self.ui and self.ui.document
-        if doc and self:_resolveMissFresh(doc.file) then return end
-        self:_tryResolve()
+        -- A few pages into a book Tome does not have, ask Tome to add it.
+        self._unknown_turns = (self._unknown_turns or 0) + 1
+        local add = self._unknown_turns >= TomeSync.ADD_AFTER_TURNS
+            and self:_addUnknownBooks()
+        if doc and self:_resolveMissFresh(doc.file)
+                and not (add and not self._resolve_miss.added) then
+            return
+        end
+        self:_tryResolve(add)
         if self.book_id then
             self:_initSession()
         end
@@ -3691,12 +3814,32 @@ end
 -- code carrying it is marked scanned. Positions are deliberately NOT
 -- re-flushed on reconnect: the server is last-write-wins for positions, and
 -- a stale device position must not overwrite what the phone did meanwhile.
+-- Tome answered a position for `sent` on another book: the record it had
+-- made for a file it did not have was replaced by the library book. Every
+-- file kept under the old id moves to the new one, so later requests
+-- (status, highlights, metadata) name the real book.
+function TomeSync:_followMovedBook(sent, now)
+    sent, now = tonumber(sent), tonumber(now)
+    if not sent or not now or sent == now then return end
+    local changed = false
+    for path, id in pairs(self.book_map) do
+        if tonumber(id) == sent then
+            self.book_map[path] = now
+            changed = true
+        end
+    end
+    if changed then self:_saveState("tomesync_book_map", self.book_map) end
+    if tonumber(self.book_id) == sent then self.book_id = now end
+    logger.info("TomeSync: book", sent, "is now", now)
+end
+
 function TomeSync:_putPosition(book_id, progress, pct, dev)
     local ok, resp, code = pcall(apiRequest, "PUT", "/tome-sync/position/" .. book_id, {{
         progress = progress, percentage = pct, device = dev,
     }})
     local key = tostring(book_id)
     if ok and resp and type(code) == "number" and code < 300 then
+        self:_followMovedBook(book_id, type(resp) == "table" and resp.book_id or nil)
         if self.pending_positions[key] ~= nil then
             self.pending_positions[key] = nil
             self:_saveState("tomesync_pending_positions", self.pending_positions)
@@ -4089,9 +4232,55 @@ function TomeSync:_resolveMissFresh(file)
         and (os.time() - miss.at) < RESOLVE_RETRY
 end
 
-function TomeSync:_tryResolve()
+-- A book Tome does not have gets an entry there without the file, so its
+-- reading syncs like any other book (tomesync_add_unknown_books, on unless
+-- switched off). Asked for only after this many page turns, or by "Sync
+-- now": a file that was only opened and closed makes no entry.
+-- Fields of the class, not locals: the handlers further up use them, and the
+-- chunk is close to Lua's limit of 200 locals.
+TomeSync.ADD_AFTER_TURNS = 3
+-- Set when the server answered that it has no such route (a Tome from before
+-- this build); the plugin then stops asking until KOReader restarts.
+TomeSync.add_unsupported = false
+
+function TomeSync:_addUnknownBooks()
+    return G_reader_settings:nilOrTrue("tomesync_add_unknown_books")
+        and not TomeSync.add_unsupported
+end
+
+-- What KOReader read from the open file, for the entry Tome makes.
+function TomeSync:_deviceMetadata()
+    local out = {{}}
+    pcall(function()
+        local p = self.ui.doc_props
+        if type(p) ~= "table" then p = self.ui.document:getProps() end
+        if type(p) ~= "table" then return end
+        local function text(v)
+            if type(v) ~= "string" then return nil end
+            v = v:gsub("^%s+", ""):gsub("%s+$", "")
+            if v == "" then return nil end
+            return v
+        end
+        out.title   = text(p.title)
+        out.authors = text(p.authors)
+        out.series  = text(p.series)
+        if type(p.series_index) == "number" and p.series_index == p.series_index then
+            out.series_index = p.series_index
+        end
+        local ids = text(p.identifiers)
+        if ids then
+            out.isbn = ids:match("[Ii][Ss][Bb][Nn][:%s]*([%dXx][%dXx%-]+)")
+        end
+    end)
+    return out
+end
+
+-- add: when Tome has no book for the file, ask it to make an entry from the
+-- file's own metadata (POST), instead of only looking it up (GET).
+function TomeSync:_tryResolve(add)
     local doc = self.ui and self.ui.document
     if not doc then return end
+    add = add and self:_addUnknownBooks() or false
     local filename = doc.file:match("([^/]+)$") or doc.file
     -- KOReader's own file identity, computed FRESH from the file (~12KB of
     -- reads). The sidecar's partial_md5_checksum is only a fallback: metadata
@@ -4104,21 +4293,41 @@ function TomeSync:_tryResolve()
         md5 = self.ui.doc_settings and self.ui.doc_settings:readSetting("partial_md5_checksum")
     end
     logger.info("TomeSync: resolving filename:", filename)
-    local rok, result, rcode = pcall(apiRequest, "GET",
-        "/tome-sync/resolve?filename=" .. urlEncode(filename)
-        .. (md5 and ("&ko_md5=" .. urlEncode(md5)) or ""))
+    local rok, result, rcode
+    if add then
+        local body = {{ filename = filename, ko_md5 = md5 }}
+        local meta = self:_deviceMetadata()
+        if next(meta) ~= nil then body.metadata = meta end
+        rok, result, rcode = pcall(apiRequest, "POST", "/tome-sync/resolve", body)
+    else
+        rok, result, rcode = pcall(apiRequest, "GET",
+            "/tome-sync/resolve?filename=" .. urlEncode(filename)
+            .. (md5 and ("&ko_md5=" .. urlEncode(md5)) or ""))
+    end
     if rok and result and type(rcode) == "number" and rcode == 200 and result.book_id then
         self.book_id = result.book_id
         self.book_map[doc.file] = self.book_id
         self:_saveState("tomesync_book_map", self.book_map)
-        logger.info("TomeSync: resolved to book_id", self.book_id)
+        logger.info("TomeSync: resolved to book_id", self.book_id, result.method or "")
         self._resolve_miss = nil
     else
         logger.dbg("TomeSync: could not resolve", filename)
+        -- A Tome from before this build has the lookup but not the POST.
+        if add and rok and rcode == 405 then
+            TomeSync.add_unsupported = true
+            logger.info("TomeSync: this server cannot add books from the device")
+        end
         -- Only a real answer counts as a miss; offline / back-off / no
-        -- answer is already throttled by the network layer.
+        -- answer is already throttled by the network layer. "added" records
+        -- that Tome was also asked to make the entry, so the page-turn path
+        -- asks for that once and then waits like any other miss.
         if rok and type(rcode) == "number" then
-            self._resolve_miss = {{ file = doc.file, at = os.time() }}
+            local was = self._resolve_miss
+            self._resolve_miss = {{
+                file  = doc.file,
+                at    = os.time(),
+                added = add or (was ~= nil and was.file == doc.file and was.added) or false,
+            }}
         end
     end
 end
@@ -7280,6 +7489,21 @@ function TomeSync:_menuItems()
             end
         end,
     }})
+    table.insert(settings_items, {{
+        text         = "Add books Tome does not have",
+        help_text    = "A book on this device that is not in your Tome library "
+                       .. "gets an entry in Tome without the file, so its "
+                       .. "position, reading time and highlights sync like any "
+                       .. "other book. Only you see such an entry. It is made "
+                       .. "after a few page turns or with \\"Sync now\\"; a "
+                       .. "file you only open and close makes none. Off: such "
+                       .. "books are not synced.",
+        checked_func = function() return G_reader_settings:nilOrTrue("tomesync_add_unknown_books") end,
+        callback     = function()
+            G_reader_settings:saveSetting("tomesync_add_unknown_books",
+                not G_reader_settings:nilOrTrue("tomesync_add_unknown_books"))
+        end,
+    }})
     -- Idle cap: how long a single page may count before the rest of the gap is
     -- treated as the device sitting awake unread (fell asleep, cover open).
     local function idleCapItems()
@@ -7428,6 +7652,14 @@ function TomeSync:_menuItems()
             text         = "Sync now",
             callback     = function()
                 whenConnected(function()
+                    -- A book Tome does not know yet: look it up again now,
+                    -- and have Tome add it, without waiting for page turns
+                    -- or for the last miss to age.
+                    if not self.book_id and self._reader_ready
+                            and self.ui and self.ui.document then
+                        pcall(function() self:_tryResolve(true) end)
+                        if self.book_id then self:_initSession() end
+                    end
                     if self.book_id then
                         self:_syncPositionNow()
                         self:_syncAnnotations()
@@ -7442,6 +7674,12 @@ function TomeSync:_menuItems()
                     if self.book_id then
                         local pct = self:_getCurrentPercentage()
                         msg = string.format("Synced: %.1f%%", pct * 100)
+                    elseif not G_reader_settings:nilOrTrue("tomesync_add_unknown_books") then
+                        msg = "This book is not in Tome (position not synced).\\n"
+                           .. "Settings > \\"Add books Tome does not have\\" is off."
+                    elseif TomeSync.add_unsupported then
+                        msg = "This book is not in Tome (position not synced).\\n"
+                           .. "Update Tome to have books added from this device."
                     else
                         msg = "Book not resolved (position not synced)"
                     end

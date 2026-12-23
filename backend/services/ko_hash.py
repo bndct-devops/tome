@@ -79,6 +79,11 @@ def record_ko_hash(db: Session, book_id: int, md5: str | None, kind: str = "raw"
         ):
             return
     db.add(KoHash(book_id=book_id, ko_partial_md5=md5, kind=kind))
+    if kind == "raw":
+        # A reader may have synced this very file before Tome had it: the
+        # record made for it then gives way to this book.
+        from backend.services.kosync_books import on_file_recorded
+        on_file_recorded(db, book_id, md5)
     if kind == "baked":
         # The server session is autoflush=False: flush explicitly so the prune
         # query below counts the row just added as the newest one, or the cap
@@ -107,6 +112,29 @@ def lookup_book_ids(db: Session, md5s: list[str]) -> dict[str, int]:
         .all()
     )
     for md5, book_id in rows:
+        out.setdefault(md5, book_id)
+    return out
+
+
+def lookup_visible_book_ids(db: Session, user, md5s: list[str]) -> dict[str, int]:
+    """Like ``lookup_book_ids``, for one user: per hash the first library book
+    that holds it and that this user may see. The same file can sit in two
+    books, one of them in a library closed to the user; that one is passed
+    over, not taken as the answer and then refused."""
+    from backend.core.permissions import book_visibility_filter, is_admin
+    from backend.models.book import BOOK_ACTIVE, Book
+
+    if not md5s:
+        return {}
+    query = (
+        db.query(KoHash.ko_partial_md5, KoHash.book_id)
+        .join(Book, Book.id == KoHash.book_id)
+        .filter(KoHash.ko_partial_md5.in_(md5s), Book.status == BOOK_ACTIVE)
+    )
+    if not is_admin(user):
+        query = query.filter(book_visibility_filter(db, user))
+    out: dict[str, int] = {}
+    for md5, book_id in query.order_by(KoHash.id).all():
         out.setdefault(md5, book_id)
     return out
 

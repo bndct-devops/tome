@@ -154,3 +154,48 @@ class BookChapter(Base):
     end_fraction: Mapped[float] = mapped_column(Float, nullable=False)    # 0..1
 
     book: Mapped["Book"] = relationship("Book")
+
+
+def _keep_replaced_ids_free(mapper, connection, target) -> None:
+    """SQLite gives the id of the newest deleted row to the next row. A device
+    may still sync under the id of a record a library book replaced
+    (``book_moves``), so a new book must never get such an id: it would
+    receive that device's reading. New books are numbered past every replaced
+    id. Lives here, next to ``Book``, so every program that adds a book has
+    it, whatever else it imports."""
+    from sqlalchemy import func, select, text
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import object_session
+
+    if target.id is not None:
+        return
+    try:
+        # Plain SQL: a script that adds books may load no other model.
+        floor = connection.execute(text("SELECT MAX(old_book_id) FROM book_moves")).scalar()
+    except OperationalError:
+        return  # a database this version has not started on yet: no such table
+    if floor is None:
+        return
+    books = type(target)
+    if (connection.execute(select(func.max(books.id))).scalar() or 0) >= floor:
+        return
+    # The number is chosen here, not by SQLite, so two writers must not choose
+    # at the same moment: a write that changes nothing takes the write lock,
+    # and the highest id is read again under it.
+    connection.execute(text("UPDATE book_moves SET old_book_id = old_book_id WHERE id = -1"))
+    top = connection.execute(select(func.max(books.id))).scalar() or 0
+    if top >= floor:
+        return
+    # Several books can be flushed in one go: count the ids given so far.
+    session = object_session(target)
+    given = [o.id for o in (session.new if session is not None else ()) if isinstance(o, books) and o.id]
+    target.id = max([floor, *given]) + 1
+
+
+def _register_book_id_guard() -> None:
+    from sqlalchemy import event
+
+    event.listen(Book, "before_insert", _keep_replaced_ids_free)
+
+
+_register_book_id_guard()

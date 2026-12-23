@@ -259,5 +259,7 @@ def test_build_bumped_for_rebake():
     # annotations or the timestamp comparisons.
     # 1.20.3 / build 57: the annotation baseline lives in the book's sidecar,
     # so a crash after a highlight import no longer deletes the highlights.
-    assert TOMESYNC_PLUGIN_BUILD >= 57
-    assert TOMESYNC_PLUGIN_SEMVER == "1.20.3"
+    # 1.21.0 / build 58: a book that is on the device but not in Tome gets a
+    # book record without a file, so a sideloaded book syncs from the plugin.
+    assert TOMESYNC_PLUGIN_BUILD >= 58
+    assert TOMESYNC_PLUGIN_SEMVER == "1.21.0"

@@ -432,3 +432,273 @@ def hand_over(db: Session, user: User, old_book_id: Optional[int], new_book_id: 
             db.delete(row)
         db.flush()
     return old
+
+
+# ── when the real book arrives ───────────────────────────────────────────────
+
+def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_id: int) -> None:
+    """What a plugin device recorded for this user on ``old_book_id`` (reading
+    sessions, position and its history, highlights) goes to ``new_book_id``.
+    Where both books hold the same thing, the newer position and the real
+    book's highlight stay. Does not commit."""
+    from backend.models.tome_sync import (
+        Annotation, AnnotationTombstone, PositionHistory, ReadingSession, TomeSyncPosition,
+    )
+
+    db.flush()
+    for model in (ReadingSession, PositionHistory):
+        db.query(model).filter(
+            model.user_id == user_id, model.book_id == old_book_id,
+        ).update({model.book_id: new_book_id}, synchronize_session=False)
+
+    def position(book_id: int) -> Optional[TomeSyncPosition]:
+        return (
+            db.query(TomeSyncPosition)
+            .filter(TomeSyncPosition.user_id == user_id, TomeSyncPosition.book_id == book_id)
+            .first()
+        )
+
+    old_pos, new_pos = position(old_book_id), position(new_book_id)
+    if old_pos is not None:
+        if new_pos is None:
+            old_pos.book_id = new_book_id
+        else:
+            if old_pos.updated_at and (not new_pos.updated_at or old_pos.updated_at > new_pos.updated_at):
+                new_pos.progress, new_pos.percentage = old_pos.progress, old_pos.percentage
+                new_pos.device, new_pos.updated_at = old_pos.device, old_pos.updated_at
+            db.delete(old_pos)
+
+    # The same highlight (anchor) on both books, alive or deleted: the newer
+    # of the two states stays, as in a sync between two devices. Without a
+    # clear winner the library book's state stays.
+    def stamp(row) -> str:
+        if isinstance(row, Annotation):
+            return row.effective_mtime
+        return row.client_deleted_at or ""
+
+    def newer(mine: list, theirs: list) -> bool:
+        """Did ``mine`` change after ``theirs``? By the time each change
+        carries, the same key a sync compares. A change made in the web is
+        stamped by the server's clock and a sync shifts it to the device's;
+        here no device is asking, so the two are compared as they are. The
+        time Tome stored a row is no substitute: a device may deliver an old
+        highlight late."""
+        return max(stamp(r) for r in mine) > max(stamp(r) for r in theirs)
+
+    def rows(book_id: int) -> dict:
+        found: dict = {}
+        for model in (Annotation, AnnotationTombstone):
+            for row in db.query(model).filter(model.user_id == user_id, model.book_id == book_id).all():
+                found.setdefault(row.anchor, []).append(row)
+        return found
+
+    kept = rows(new_book_id)
+    moving = []
+    for anchor, mine in rows(old_book_id).items():
+        theirs = kept.get(anchor, [])
+        if theirs and not newer(mine, theirs):
+            for row in mine:
+                db.delete(row)
+            continue
+        for row in theirs:
+            db.delete(row)
+        moving.extend(mine)
+    db.flush()  # the losing rows go first: one anchor is unique per book
+    for row in moving:
+        row.book_id = new_book_id
+    db.flush()
+
+
+def take_over(db: Session, user: User, old: Book, new: Book, document: str) -> bool:
+    """``new`` (a library book) takes ``document`` over from ``old``, a book
+    record without a file that this user's reader created. The document and
+    what was synced for it go to ``new``. When that was the last document on
+    ``old``, the rest follows: the reading a plugin device recorded on it,
+    the user's status, and ``old`` is deleted, its id remembered so a device
+    that still uses it lands on ``new`` (see ``moved_to``). While another
+    document still uses ``old`` it stays as it is. False when ``old`` is not
+    such a record. Does not commit."""
+    from backend.models.kosync import BookMove
+    from backend.services.kosync_stats import attach_history, attach_sessions
+
+    if old.id == new.id or old.status != BOOK_NO_FILE or old.added_by != user.id:
+        return False
+    if new.status != BOOK_ACTIVE:
+        return False
+    old_id, old_title, new_id = old.id, old.title, new.id
+
+    doc_map = db.query(KOSyncDocumentMap).filter(
+        KOSyncDocumentMap.tome_user_id == user.id,
+        KOSyncDocumentMap.document == document,
+        KOSyncDocumentMap.book_id == old_id,
+    ).first()
+    if doc_map is None:
+        return False
+    doc_map.book_id = new_id
+    attach_sessions(db, user.id, document, new_id, relink=True)
+    attach_history(db, user.id, document, new_id, relink=True)
+    remember_document(db, user.id, document)
+    db.flush()
+    if db.query(KOSyncDocumentMap.id).filter(KOSyncDocumentMap.book_id == old_id).first():
+        return True
+
+    _move_plugin_reading(db, user.id, old_id, new_id)
+    leftover = hand_over(db, user, old_id, new_id)
+    if leftover is not None:
+        move = db.query(BookMove).filter(
+            BookMove.user_id == user.id, BookMove.old_book_id == old_id,
+        ).first()
+        if move is None:
+            db.add(BookMove(user_id=user.id, old_book_id=old_id, new_book_id=new_id))
+        else:
+            move.new_book_id = new_id
+        _drop(db, user, leftover, merged_into=new_id)
+    logger.info("kosync: book %s took over file-less book %s (%s) for user %s",
+                new_id, old_id, old_title, user.id)
+    return True
+
+
+def _drop(db: Session, user: User, book: Book, merged_into: int) -> None:
+    """Delete an emptied file-less book inside the running transaction. It has
+    no file on disk. Does not commit."""
+    from backend.services.audit import audit
+    from backend.services.fts import unindex_book
+
+    book_id, title = book.id, book.title
+    cover = book.cover_path
+    db.flush()
+    # Rows moved above by bulk updates may still sit in the session with the
+    # old book id; a fresh load keeps the delete cascade away from them.
+    db.expire(book)
+    unindex_book(db, book_id)
+    db.delete(book)
+    db.flush()
+    audit(db, "books.deleted", user_id=user.id, username=user.username,
+          resource_type="book", resource_id=book_id, resource_title=title,
+          details={"merged_into": merged_into}, commit=False)
+    if cover:
+        _remove_cover_once_gone(db, book_id, cover)
+
+
+def _remove_cover_once_gone(db: Session, book_id: int, cover: str) -> None:
+    """Remove a deleted record's cover file when the outermost transaction
+    ends, and only if the record is really gone by then: a savepoint released
+    on the way is not the end, and a rollback brings the record back."""
+    from sqlalchemy import event, select
+    from sqlalchemy.engine import Connection
+
+    from backend.core.config import settings
+
+    done: list[bool] = []
+
+    def _ended(session: Session, transaction) -> None:
+        if done or transaction.parent is not None:
+            return
+        done.append(True)  # once; a listener cannot remove itself while it runs
+        try:
+            bind = session.get_bind()
+            gone = select(Book.id).where(Book.id == book_id)
+            if isinstance(bind, Connection):
+                still_there = bind.execute(gone).first()
+            else:
+                with bind.connect() as conn:
+                    still_there = conn.execute(gone).first()
+            if still_there is None:
+                (settings.covers_dir / cover).unlink(missing_ok=True)
+        except Exception:
+            logger.warning("kosync: could not remove cover %s", cover)
+
+    event.listen(db, "after_transaction_end", _ended)
+
+
+def moved_to(db: Session, user_id: int, old_book_id: int) -> Optional[int]:
+    """The book that replaced this user's file-less book ``old_book_id``."""
+    from backend.models.kosync import BookMove
+
+    row = (
+        db.query(BookMove.new_book_id)
+        .filter(BookMove.user_id == user_id, BookMove.old_book_id == old_book_id)
+        .first()
+    )
+    return row[0] if row else None
+
+
+def same_file_book(db: Session, user: User, book: Book) -> Optional[tuple[Book, str]]:
+    """The library book that holds the very file this user's file-less
+    ``book`` stands for, and the document that says so: one of the user's
+    documents on it is the content id of a file Tome has, in a book the user
+    can see. Exact, never a guess."""
+    from backend.core.permissions import user_can_see_book
+    from backend.models.ko_stats import KoHash
+
+    if book.status != BOOK_NO_FILE or book.added_by != user.id:
+        return None
+    documents = [
+        d for (d,) in db.query(KOSyncDocumentMap.document)
+        .filter(KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.book_id == book.id)
+    ]
+    if not documents:
+        return None
+    hits = (
+        db.query(KoHash.ko_partial_md5, Book)
+        .join(Book, Book.id == KoHash.book_id)
+        .filter(KoHash.ko_partial_md5.in_(documents), Book.status == BOOK_ACTIVE)
+        .order_by(KoHash.id)
+        .all()
+    )
+    found = {b.id: (b, md5) for md5, b in hits if user_can_see_book(db, user, b)}
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
+def reunite(db: Session, user: User, book: Book) -> Optional[Book]:
+    """A device is syncing to this user's file-less ``book``. When the file
+    has reached the library since, the library book takes it over. Returns
+    the library book once the record is gone, else None. Commits when
+    something moved."""
+    hit = same_file_book(db, user, book)
+    if hit is None:
+        return None
+    new, document = hit
+    old_id = book.id
+    if not take_over(db, user, book, new, document):
+        return None
+    db.commit()
+    return new if db.get(Book, old_id) is None else None
+
+
+def on_file_recorded(db: Session, book_id: int, md5: str) -> None:
+    """A library file's content id was just recorded (upload, scan, import).
+    Whoever added the book and already read that very file from a reader gets
+    their reading moved onto it at once. Other users' records wait for their
+    next sync (``reunite``), where what they may see is settled. Never raises;
+    does not commit."""
+    try:
+        # One indexed lookup per recorded file; a scan of a large library
+        # pays nothing more unless a reader's record is waiting.
+        if db.query(KOSyncDocumentMap.id).filter(KOSyncDocumentMap.document == md5).first() is None:
+            return
+        db.flush()
+        new = db.get(Book, book_id)
+        if new is None or new.status != BOOK_ACTIVE or not new.added_by:
+            return
+        rows = (
+            db.query(KOSyncDocumentMap, Book)
+            .join(Book, Book.id == KOSyncDocumentMap.book_id)
+            .filter(
+                KOSyncDocumentMap.document == md5,
+                KOSyncDocumentMap.tome_user_id == new.added_by,
+                Book.status == BOOK_NO_FILE,
+                Book.added_by == new.added_by,
+            )
+            .all()
+        )
+        if not rows:
+            return
+        user = db.get(User, new.added_by)
+        if user is None:
+            return
+        for _doc_map, old in rows:
+            with db.begin_nested():
+                take_over(db, user, old, new, md5)
+    except Exception:
+        logger.exception("kosync: could not hand a file-less book over to book %s", book_id)
