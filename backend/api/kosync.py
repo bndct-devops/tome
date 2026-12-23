@@ -99,18 +99,13 @@ def _find_or_hash_link(
     if doc_map:
         return doc_map
 
-    from backend.core.permissions import user_can_see_book
-    from backend.models.book import Book
-    from backend.services.ko_hash import lookup_book_ids
+    from backend.services.ko_hash import lookup_visible_book_ids
 
-    hit = lookup_book_ids(db, [document]).get(document)
-    if hit is None:
-        return None
-    book = db.get(Book, hit)
     tome_user = db.get(User, tome_user_id)
-    if not book or book.status != "active" or not tome_user:
+    if not tome_user:
         return None
-    if not user_can_see_book(db, tome_user, book):
+    hit = lookup_visible_book_ids(db, tome_user, [document]).get(document)
+    if hit is None:
         return None
 
     doc_map = KOSyncDocumentMap(tome_user_id=tome_user_id, document=document, book_id=hit)

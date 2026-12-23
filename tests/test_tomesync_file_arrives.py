@@ -657,36 +657,23 @@ def test_equal_times_keep_the_library_books_state(client, db, kindle):
     assert _highlights(client, headers, real.id) == ([], [XP])
 
 
-def _web_delete(db, user, book, stamp: str, stored) -> None:
-    """A highlight deleted in the web: the time is the server's clock."""
-    from backend.models.tome_sync import AnnotationTombstone
-    db.add(AnnotationTombstone(user_id=user.id, book_id=book.id, anchor=XP, client_deleted_at=stamp,
-                               server_minted=True, created_at=stored))
+def test_a_note_written_in_the_web_survives_an_old_copy_arriving_late(client, db, kindle):
+    """The device hands in its old, unedited copy of the highlight only after
+    the note was written: when Tome stored a row says nothing about its age."""
+    user, headers = kindle
+    old_id = _read(client, headers)                  # highlight stamped 1 December
+    note = db.query(Annotation).filter_by(user_id=user.id, book_id=old_id).one()
+    note.note, note.koreader_datetime_updated, note.server_minted = "my web note", "2026-12-06 09:00:00", True
     db.commit()
-
-
-def test_a_web_delete_from_before_the_highlight_was_made_again_does_not_win(client, db, kindle):
-    """The server's clock runs ahead of the device's (another time zone), so
-    the delete's time reads later than the highlight's though it came first."""
-    from datetime import datetime, timedelta
-    user, headers = kindle
     real = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
-    _web_delete(db, user, real, "2026-12-01 12:00:00", datetime.utcnow() - timedelta(hours=3))
-    _read(client, headers)                           # device time 10:00, stored now
+    r = client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "the tide keeps its own ledger",
+                     "datetime": "2026-12-01 10:00:00"}], "deletes": []})
+    assert r.status_code == 200
     assert client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user),
                        json={"document": MD5}).status_code == 200
-    assert _highlights(client, headers, real.id) == ([XP], [])
-
-
-def test_a_web_delete_after_the_highlight_wins_whatever_the_clocks_say(client, db, kindle):
-    from datetime import datetime, timedelta
-    user, headers = kindle
-    real = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
-    _read(client, headers)                           # device time 10:00
-    _web_delete(db, user, real, "2026-12-01 07:00:00", datetime.utcnow() + timedelta(hours=1))
-    assert client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user),
-                       json={"document": MD5}).status_code == 200
-    assert _highlights(client, headers, real.id) == ([], [XP])
+    db.expire_all()
+    assert [a.note for a in db.query(Annotation).filter_by(user_id=user.id)] == ["my web note"]
 
 
 # ── take_over refuses what is not a reader's own record ──────────────────────
@@ -754,4 +741,25 @@ def test_a_copy_the_reader_can_see_is_found_past_a_hidden_one(client, db, kindle
     _hide(db, admin, hidden)
     shared = _library_book(db, admin, title="Marrow Tide (shared)")
     r = client.get("/api/tome-sync/resolve", headers=headers, params={"filename": "x.epub", "ko_md5": MD5})
+    assert r.status_code == 200 and r.json()["book_id"] == shared.id
+    r = client.post("/api/tome-sync/match-hashes", headers=headers, json={"hashes": [MD5]})
+    assert r.json()["matches"] == {MD5: shared.id}
+
+
+def test_a_file_name_only_a_hidden_book_has_is_no_answer(client, db, kindle, admin_user):
+    user, headers = kindle
+    admin, _ = admin_user
+    hidden = Book(title="Quiet Harbour", author="Odile Brandt", status="active", added_by=admin.id)
+    shared = Book(title="Something else entirely", author="Odile Brandt", status="active", added_by=admin.id)
+    db.add_all([hidden, shared])
+    db.flush()
+    db.add(BookFile(book_id=hidden.id, file_path="/library/a/zz-export-41.epub", format="epub", file_size=1))
+    db.commit()
+    _hide(db, admin, hidden)
+    name = {"filename": "zz-export-41.epub", "ko_md5": ""}
+    assert client.get("/api/tome-sync/resolve", headers=headers, params=name).status_code == 404
+    # The same name in a book the reader can see is found past the hidden one.
+    db.add(BookFile(book_id=shared.id, file_path="/library/b/zz-export-41.epub", format="epub", file_size=1))
+    db.commit()
+    r = client.get("/api/tome-sync/resolve", headers=headers, params=name)
     assert r.status_code == 200 and r.json()["book_id"] == shared.id

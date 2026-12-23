@@ -116,6 +116,29 @@ def lookup_book_ids(db: Session, md5s: list[str]) -> dict[str, int]:
     return out
 
 
+def lookup_visible_book_ids(db: Session, user, md5s: list[str]) -> dict[str, int]:
+    """Like ``lookup_book_ids``, for one user: per hash the first library book
+    that holds it and that this user may see. The same file can sit in two
+    books, one of them in a library closed to the user; that one is passed
+    over, not taken as the answer and then refused."""
+    from backend.core.permissions import book_visibility_filter, is_admin
+    from backend.models.book import BOOK_ACTIVE, Book
+
+    if not md5s:
+        return {}
+    query = (
+        db.query(KoHash.ko_partial_md5, KoHash.book_id)
+        .join(Book, Book.id == KoHash.book_id)
+        .filter(KoHash.ko_partial_md5.in_(md5s), Book.status == BOOK_ACTIVE)
+    )
+    if not is_admin(user):
+        query = query.filter(book_visibility_filter(db, user))
+    out: dict[str, int] = {}
+    for md5, book_id in query.order_by(KoHash.id).all():
+        out.setdefault(md5, book_id)
+    return out
+
+
 def record_served_artifact(db: Session, book_id: int, book_file, served_path) -> None:
     """Record the partial-MD5 of the bytes a device is about to receive.
 

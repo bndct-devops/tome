@@ -356,19 +356,12 @@ def resolve_book(
     #    however the file was renamed or moved on the device; everything below
     #    is heuristic fallback for files that never passed through Tome.
     if ko_md5:
-        from backend.models.ko_stats import KoHash
-        hits = (
-            db.query(KoHash.book_id)
-            .filter(KoHash.ko_partial_md5 == ko_md5)
-            .order_by(KoHash.id)
-            .all()
-        )
-        for (hit,) in hits:
-            book = db.get(Book, hit)
-            # A book this user may not see is no answer: the device could not
-            # sync to it, and its id would say that the library holds it.
-            if book and book.status == "active" and user_can_see_book(db, user, book):
-                return {"book_id": book.id, "method": "ko_hash"}
+        from backend.services.ko_hash import lookup_visible_book_ids
+        # A book this user may not see is no answer: the device could not
+        # sync to it, and its id would say that the library holds it.
+        hit = lookup_visible_book_ids(db, user, [ko_md5]).get(ko_md5)
+        if hit is not None:
+            return {"book_id": hit, "method": "ko_hash"}
 
     # 0b. A KOSync client (CrossInk, Readest, stock KOReader sync) may already
     #     have this very file linked to a book for this user, including a book
@@ -1522,23 +1515,10 @@ def match_hashes(
     """Batch partial-MD5 → book id resolution (max 500 per call). Only books
     this user can see are returned — an unmatched hash is indistinguishable
     from an invisible book, by design."""
-    from backend.services.ko_hash import lookup_book_ids
+    from backend.services.ko_hash import lookup_visible_book_ids
 
     hashes = [h for h in body.hashes if isinstance(h, str) and h][:500]
-    found = lookup_book_ids(db, hashes)
-    if not found:
-        return {"matches": {}}
-    visible = {
-        r[0]
-        for r in db.query(Book.id)
-        .filter(
-            Book.id.in_(set(found.values())),
-            Book.status == "active",
-            book_visibility_filter(db, user),
-        )
-        .all()
-    }
-    return {"matches": {m: bid for m, bid in found.items() if bid in visible}}
+    return {"matches": lookup_visible_book_ids(db, user, hashes)}
 
 
 class MetadataSyncItem(PydanticBaseModel):
