@@ -236,7 +236,8 @@ def test_the_library_book_deleted_later_ends_the_answering(client, db, kindle):
     real = _library_book(db, user)
     db.delete(db.get(Book, real.id))
     db.commit()
-    assert db.query(BookMove).count() == 0
+    db.expire_all()
+    assert db.query(BookMove).one().new_book_id is None
     r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
                    json={"progress": XP, "percentage": 0.5, "device": "Kindle"})
     assert r.status_code == 404
@@ -448,6 +449,64 @@ def test_the_next_book_does_not_get_a_replaced_records_id(client, db, kindle):
     assert db.query(TomeSyncPosition).filter_by(user_id=user.id).one().book_id == older.id
 
 
+def _replaced_newest_record(client, db, user, headers) -> tuple[Book, int]:
+    """A record that was the newest book row, replaced by an older library
+    book: the state in which SQLite would hand the record's id out again."""
+    older = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
+    old_id = _read(client, headers)
+    r = client.post(f"/api/books/{older.id}/link-kosync", headers=_web(user), json={"document": MD5})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.get(Book, old_id) is None
+    return older, old_id
+
+
+def test_several_books_added_at_once_get_ids_of_their_own(client, db, kindle):
+    user, headers = kindle
+    _older, old_id = _replaced_newest_record(client, db, user, headers)
+    batch = [Book(title=f"Batch {n}", status="active") for n in range(4)]
+    db.add_all(batch)                                # the first books after the replacement, one flush
+    db.commit()
+    ids = [b.id for b in batch]
+    assert len(set(ids)) == 4 and min(ids) > old_id
+
+
+def test_a_replaced_id_stays_free_after_the_library_book_is_deleted(client, db, kindle):
+    user, headers = kindle
+    older, old_id = _replaced_newest_record(client, db, user, headers)
+    db.delete(db.get(Book, older.id))
+    db.commit()
+    one = _library_book(db, user, title="One", author="A", ko_md5=None)
+    two = _library_book(db, user, title="Two", author="B", ko_md5=None)
+    assert old_id not in (one.id, two.id)
+    r = client.put(f"/api/tome-sync/position/{old_id}", headers=headers,
+                   json={"progress": XP, "percentage": 0.9, "device": "Kindle"})
+    assert r.status_code == 404
+    assert db.query(TomeSyncPosition).filter_by(user_id=user.id).count() == 0
+
+
+def test_a_record_replaced_twice_under_one_id_answers_on_the_newer_book(client, db, kindle):
+    """An id from before the guard, replaced once already: the second
+    replacement updates the stored answer instead of failing on it."""
+    from backend.services.kosync_books import take_over
+    user, headers = kindle
+    first = _library_book(db, user, title="One", author="A", ko_md5=None)
+    old_id = _read(client, headers)
+    db.add(BookMove(user_id=user.id, old_book_id=old_id, new_book_id=first.id))
+    real = _library_book(db, user, title="Two", author="B", ko_md5=None)
+    assert take_over(db, user, db.get(Book, old_id), real, MD5)
+    db.commit()
+    db.expire_all()
+    assert db.query(BookMove).one().new_book_id == real.id
+
+
+def test_the_id_guard_comes_with_the_book_model():
+    """A script that imports only the book model must have it too."""
+    from sqlalchemy import event
+    from backend.models import book as book_module
+    assert event.contains(Book, "before_insert", book_module._keep_replaced_ids_free)
+
+
 def test_books_are_numbered_as_before_when_nothing_was_replaced(client, db, kindle):
     user, _headers = kindle
     one = _library_book(db, user, ko_md5=None)
@@ -485,3 +544,64 @@ def test_a_cover_set_on_the_record_is_removed_with_it(client, db, kindle):
     db.commit()
     _library_book(db, user)
     assert db.get(Book, old_id) is None and not cover.exists()
+
+
+def test_a_cover_stays_when_the_upload_is_rolled_back(client, db, kindle):
+    from backend.core.config import settings
+    user, headers = kindle
+    old_id = _read(client, headers)
+    settings.covers_dir.mkdir(parents=True, exist_ok=True)
+    cover = settings.covers_dir / f"record-{old_id}.jpg"
+    cover.write_bytes(b"jpg")
+    db.get(Book, old_id).cover_path = cover.name
+    db.commit()
+    # An upload: the book row, its file, the content id recorded (the record
+    # is taken over here) ... and then the request fails.
+    upload = db.begin_nested()                       # stands for the request's transaction
+    book = Book(title="Marrow Tide", author="Ines Calder", status="active", added_by=user.id)
+    db.add(book)
+    db.flush()
+    db.add(BookFile(book_id=book.id, file_path="/library/rolled-back.epub", format="epub", file_size=1))
+    db.flush()
+    record_ko_hash(db, book.id, MD5, "raw")
+    db.expire_all()
+    assert db.get(Book, old_id) is None and cover.exists()   # taken over, nothing committed yet
+    upload.rollback()
+    db.expire_all()
+    assert db.get(Book, old_id).cover_path == cover.name and cover.exists()
+    db.commit()                                      # a later commit must not take it either
+    assert cover.exists()
+    cover.unlink()
+
+
+def _highlights(client, headers, book_id) -> tuple[list, list]:
+    state = client.get(f"/api/tome-sync/annotations/{book_id}", headers=headers).json()
+    return [a["anchor"] for a in state["annotations"]], [t["anchor"] for t in state["tombstones"]]
+
+
+def test_a_highlight_made_again_on_the_record_after_the_delete_stays(client, db, kindle):
+    user, headers = kindle
+    real = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
+    client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "first", "datetime": "2026-11-01 10:00:00"}],
+        "deletes": []})
+    client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [], "deletes": [{"anchor": XP, "datetime": "2026-11-02 10:00:00"}]})
+    old_id = _read(client, headers)                  # made again on 1 December
+    assert client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user),
+                       json={"document": MD5}).status_code == 200
+    assert _highlights(client, headers, real.id) == ([XP], [])
+
+
+def test_a_newer_delete_on_the_record_is_kept(client, db, kindle):
+    user, headers = kindle
+    real = _library_book(db, user, title="Marrow Tide, illustrated", ko_md5=None)
+    client.post(f"/api/tome-sync/annotations/{real.id}/sync", headers=headers, json={
+        "upserts": [{"anchor": XP, "highlighted_text": "first", "datetime": "2026-11-01 10:00:00"}],
+        "deletes": []})
+    old_id = _read(client, headers)
+    client.post(f"/api/tome-sync/annotations/{old_id}/sync", headers=headers, json={
+        "upserts": [], "deletes": [{"anchor": XP, "datetime": "2026-12-10 10:00:00"}]})
+    assert client.post(f"/api/books/{real.id}/link-kosync", headers=_web(user),
+                       json={"document": MD5}).status_code == 200
+    assert _highlights(client, headers, real.id) == ([], [XP])

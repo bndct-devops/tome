@@ -468,20 +468,35 @@ def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_i
                 new_pos.device, new_pos.updated_at = old_pos.device, old_pos.updated_at
             db.delete(old_pos)
 
-    # A highlight the library book already knows, alive or deleted, stays as
-    # it is there: moving the other book's copy next to it would leave one
-    # anchor both alive and deleted.
-    taken = {
-        anchor for model in (Annotation, AnnotationTombstone)
-        for (anchor,) in db.query(model.anchor)
-        .filter(model.user_id == user_id, model.book_id == new_book_id)
-    }
-    for model in (Annotation, AnnotationTombstone):
-        for row in db.query(model).filter(model.user_id == user_id, model.book_id == old_book_id).all():
-            if row.anchor in taken:
+    # The same highlight (anchor) on both books, alive or deleted: the newer
+    # of the two states stays, as in a sync between two devices. Without a
+    # clear winner the library book's state stays.
+    def stamp(row) -> str:
+        if isinstance(row, Annotation):
+            return row.effective_mtime
+        return row.client_deleted_at or ""
+
+    def rows(book_id: int) -> dict:
+        found: dict = {}
+        for model in (Annotation, AnnotationTombstone):
+            for row in db.query(model).filter(model.user_id == user_id, model.book_id == book_id).all():
+                found.setdefault(row.anchor, []).append(row)
+        return found
+
+    kept = rows(new_book_id)
+    moving = []
+    for anchor, mine in rows(old_book_id).items():
+        theirs = kept.get(anchor, [])
+        if theirs and max(stamp(r) for r in mine) <= max(stamp(r) for r in theirs):
+            for row in mine:
                 db.delete(row)
-            else:
-                row.book_id = new_book_id
+            continue
+        for row in theirs:
+            db.delete(row)
+        moving.extend(mine)
+    db.flush()  # the losing rows go first: one anchor is unique per book
+    for row in moving:
+        row.book_id = new_book_id
     db.flush()
 
 
@@ -553,19 +568,38 @@ def _drop(db: Session, user: User, book: Book, merged_into: int) -> None:
           resource_type="book", resource_id=book_id, resource_title=title,
           details={"merged_into": merged_into}, commit=False)
     if cover:
-        # A cover someone set on the record: its file goes once the delete
-        # is committed (a rollback keeps both).
-        from sqlalchemy import event
+        _remove_cover_once_gone(db, book_id, cover)
 
-        from backend.core.config import settings
 
-        def _remove_cover(_session: Session) -> None:
-            try:
+def _remove_cover_once_gone(db: Session, book_id: int, cover: str) -> None:
+    """Remove a deleted record's cover file when the outermost transaction
+    ends, and only if the record is really gone by then: a savepoint released
+    on the way is not the end, and a rollback brings the record back."""
+    from sqlalchemy import event, select
+    from sqlalchemy.engine import Connection
+
+    from backend.core.config import settings
+
+    done: list[bool] = []
+
+    def _ended(session: Session, transaction) -> None:
+        if done or transaction.parent is not None:
+            return
+        done.append(True)  # once; a listener cannot remove itself while it runs
+        try:
+            bind = session.get_bind()
+            gone = select(Book.id).where(Book.id == book_id)
+            if isinstance(bind, Connection):
+                still_there = bind.execute(gone).first()
+            else:
+                with bind.connect() as conn:
+                    still_there = conn.execute(gone).first()
+            if still_there is None:
                 (settings.covers_dir / cover).unlink(missing_ok=True)
-            except OSError:
-                logger.warning("kosync: could not remove cover %s", cover)
+        except Exception:
+            logger.warning("kosync: could not remove cover %s", cover)
 
-        event.listen(db, "after_commit", _remove_cover, once=True)
+    event.listen(db, "after_transaction_end", _ended)
 
 
 def moved_to(db: Session, user_id: int, old_book_id: int) -> Optional[int]:
