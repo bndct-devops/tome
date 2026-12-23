@@ -763,3 +763,15 @@ def test_a_file_name_only_a_hidden_book_has_is_no_answer(client, db, kindle, adm
     db.commit()
     r = client.get("/api/tome-sync/resolve", headers=headers, params=name)
     assert r.status_code == 200 and r.json()["book_id"] == shared.id
+
+
+def test_a_kosync_reader_is_linked_past_a_hidden_copy_too(client, db, kindle, admin_user):
+    from backend.api.kosync import _find_or_hash_link
+    user, _headers = kindle
+    admin, _ = admin_user
+    hidden = _library_book(db, admin, title="Marrow Tide (private)")
+    _hide(db, admin, hidden)
+    assert _find_or_hash_link(db, user.id, MD5) is None
+    shared = _library_book(db, admin, title="Marrow Tide (shared)")
+    assert _find_or_hash_link(db, user.id, MD5).book_id == shared.id
+    assert _find_or_hash_link(db, 987654, MD5) is None
