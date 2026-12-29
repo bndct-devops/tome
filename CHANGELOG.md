@@ -13,27 +13,38 @@ All notable changes to Tome are documented here. Format loosely follows
   record night, the time you read on past the first one, and how often you stop
   in the middle of a chapter. The usual lights-out is worked out from your own
   last 30 nights. The whole history is counted from the first day, from the
-  page turns KOReader already syncs, for EPUBs with a table of contents
+  page turns KOReader already syncs, for EPUBs with a table of contents. The
+  Calendar's day card says how many more chapters a night had, a book's page
+  has its own count, and the Yearbook has a new page for the year's count,
+  your record night and the book that did it most
   ([guide](https://tome.bndct.sh/docs/one-more-chapter)).
 - **KOReader plugin: "Good night" or "One more chapter".** Set a bedtime in the
   TomeSync menu under Bedtime (or on Stats > Habits; it follows to the reader at
   the next sync). After that time the reader waits for the chapter to end and
-  then asks, with the time, the chapter you finished and how long you have been
-  reading. "Good night" puts the reader to sleep, "One more chapter" asks again
-  at the next chapter end and is counted. "Stop after this chapter" does the
-  same once at any time of day and can be put on a gesture. Nothing changes
-  until you set a bedtime; books without a table of contents never ask (plugin
-  build 59, 1.22.0).
+  then asks, on a sheet at the foot of the page: the time, the chapter you
+  finished, how long you have been reading, how often you already said one
+  more tonight and about how long the next chapter would take you. "Good
+  night" puts the reader to sleep, "One more chapter" asks again at the next
+  chapter end. "Stop after this chapter" does the same once at any time of day
+  and can be put on a gesture. Nothing changes until you set a bedtime; books
+  without a table of contents never ask (plugin build 59, 1.22.0).
+- **Web reader: the same question, and its page turns count.** With a bedtime
+  set, the web reader asks "Good night" or "One more chapter" at a chapter end
+  too; Good night closes the book. It now also sends the timing of its page
+  turns (in the webtoon view and in PDFs one full screen counts as a page), so
+  reading in the browser takes part in the two figures above and below. That
+  timing is used for nothing else and adds no reading time.
 - **Deep reading, and a picture of every sitting.** Stats > Habits has a new
   figure: the share of your reading time spent in unbroken stretches of 20
   minutes or more, with your typical stretch, breaks per hour, your longest
   stretch and the share for each hour of the day. A break is a pause of more
   than 45 seconds between page turns or a page left open far longer than usual.
-  A sitting can be opened to its picture on the Calendar's day card, on a
-  book's page under "How you read it" and on Stats > Sessions: its stretches
-  hanging below a line, deeper the longer they held, the breaks as gaps, a tick
-  for every chapter end and a dot for every one more chapter past bedtime.
-  These figures need page-turn timing, which today only KOReader sends.
+  A sitting can be opened to its picture on the Calendar's day card, in a
+  book's Sessions and on Stats > Sessions: a track that is solid where you read
+  deep, lighter for shorter stretches and empty for breaks, with a tick for
+  every chapter end, a dot for every one more chapter and a dashed line at
+  your bedtime. These figures need page-turn timing, which KOReader and the
+  web reader send; the iOS app and Xteink readers do not yet.
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
   answered "Book not resolved", and no reading time was recorded, unless an

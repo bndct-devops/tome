@@ -57,15 +57,16 @@ import { withBase } from '../../lib/path'
       middle of a chapter, and a chart over time.</li>
     <li><strong>The day card in the <a href={withBase("/docs/calendar")}>Calendar</a></strong> says
       how many more chapters you read that night and until when.</li>
-    <li><strong>The book page</strong> has the count for that book under <strong>How you read
-      it</strong>.</li>
+    <li><strong>The book page</strong> has the count for that book in its Reading section.</li>
+    <li><strong>The Yearbook</strong> has a page for it: the year's count, your record night and
+      the book that did it most.</li>
   </ul>
 
   <h2>The card on the reader</h2>
   <p>
     With a bedtime set, KOReader shows a card when you turn past the end of a chapter after that
-    time, up to 4 am. It shows the time, the chapter you finished and how long this sitting has
-    been, and gives you two buttons:
+    time, up to 4 am. It shows the time, the chapter you finished, how long this sitting has
+    been and about how long the next chapter would take you, and gives you two buttons:
   </p>
   <ul>
     <li><strong>Good night</strong> puts the reader to sleep.</li>
@@ -74,6 +75,11 @@ import { withBase } from '../../lib/path'
   <figure style="margin: 1.5rem auto; max-width: 360px; text-align: center;">
     <ThemedShot client:load name="one-more-chapter-card" alt="The card in KOReader at the end of a chapter after bedtime, with the time, the finished chapter and the buttons Good night and One more chapter" className="w-full block" />
   </figure>
+
+  <p>
+    The web reader asks the same way once your bedtime has passed. There, Good night closes the
+    book.
+  </p>
 
   <h3>Set a bedtime</h3>
   <p>
@@ -115,41 +121,35 @@ import { withBase } from '../../lib/path'
   <p>
     <strong>Deep reading</strong> on Stats › Habits is the share of your reading time spent in deep
     stretches. Next to it are your typical stretch, your breaks per hour, your longest stretch
-    and the deep share for each hour of the day. The book page shows the share, the breaks and
-    the longest stretch for that book.
+    and the deep share for each hour of the day. The book page shows the share for that book.
   </p>
 
   <h2>The picture of a sitting</h2>
   <p>
-    Each sitting with page turns has a picture. Time runs from left to right, and the longer you
-    read without a break, the deeper the shape goes. You find it on the Calendar's day card, on
-    the book page under <strong>Latest sittings</strong>, and on Stats &gt; Sessions when you open a
-    row. Click a small picture to open the full one.
+    Each sitting with page turns has a picture: a track that runs from the start of the sitting
+    to its end. It is solid where you read deep, lighter for shorter stretches and empty where
+    you took a break. You find it on the Calendar's day card, on the book page when you open
+    <strong>Sessions</strong>, and on Stats › Sessions when you open a row. Click a small
+    picture to open the full one.
   </p>
   <div class="docs-shot">
-    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: stretches hanging below a line with gaps for breaks, ticks and dots for chapter ends under it, and a line at the usual lights-out" />
+    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: a track that is solid where the reading was deep, lighter for shorter stretches and empty for breaks, with ticks and dots for chapter ends under it and a dashed line at the usual lights-out" />
   </div>
-  <ul>
-    <li><strong>Settling in</strong>: the first three minutes of every stretch.</li>
-    <li><strong>Reading</strong>: the rest of a stretch that did not reach 20 minutes.</li>
-    <li><strong>Deep</strong>: the rest of a stretch of 20 minutes or more.</li>
-    <li><strong>Flipping</strong>: four or more pages in a row, each turned in less than about half
-      your usual time.</li>
-    <li><strong>Break</strong>: a gap in the shape.</li>
-  </ul>
   <p>
-    Under the shape, a <strong>tick</strong> is a chapter end you read past and a <strong>dot</strong> is
-    one more chapter. The upright line is your bedtime, or your usual lights-out when no bedtime
+    Under the track, a <strong>tick</strong> is a chapter end you read past and a <strong>dot</strong> is
+    one more chapter. The dashed line is your bedtime, or your usual lights-out when no bedtime
     was set. It appears when the sitting reached that time.
   </p>
 
   <h2>What it needs</h2>
   <ul>
-    <li><strong>KOReader with the TomeSync plugin.</strong> The timing of page turns comes from
-      KOReader's own statistics. Turn on the <a href={withBase("/docs/koreader#reading-history")}>reading-history
-      sync</a> to send it to Tome. Your older KOReader reading counts too.</li>
-    <li><strong>Not yet in these figures:</strong> reading in the web reader, in the iOS app or on
-      Xteink readers. It still counts in the rest of your stats.</li>
+    <li><strong>KOReader with the TomeSync plugin, or Tome's web reader.</strong> The timing of
+      page turns comes from KOReader's own statistics: turn on the
+      <a href={withBase("/docs/koreader#reading-history")}>reading-history sync</a> to send it to
+      Tome, and your older KOReader reading counts too. The web reader sends its page turns by
+      itself, from this version on. In a scrolling view one full screen of text counts as a page.</li>
+    <li><strong>Not yet in these figures:</strong> reading in the iOS app or on Xteink readers.
+      It still counts in the rest of your stats.</li>
     <li><strong>For chapter ends, an EPUB with a table of contents</strong> and at least five
       chapters. Very short sections, such as a title page, are not counted as chapters. Deep
       reading works without chapters.</li>
