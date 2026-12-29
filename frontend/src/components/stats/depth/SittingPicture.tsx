@@ -130,7 +130,7 @@ export function SittingPicture({ sitting, compact = false, legend = false, class
     `${more ? t`One more chapter` : t`Chapter end`} · ${clock(ms(at))}${title ? ` · ${title}` : ''}`
 
   return (
-    <div ref={ref} className={`sp ${compact ? 'sp-compact' : ''} ${className ?? ''}`} data-sitting-picture>
+    <div ref={ref} className={`sp ${compact ? 'sp-compact' : ''} ${className ?? ''}`} data-sitting-picture data-compact={compact || undefined}>
       {w > 0 && (
         <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={summary} className="block">
           {/* What lies past the threshold: a quiet wash, so "after bedtime" reads at once. */}
