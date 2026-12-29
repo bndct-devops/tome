@@ -5,9 +5,9 @@
 // Motion: the first page's rows fade in once per session (kit/motion.ts); rows
 // from "Show more" take a quick fade of their own; a filter or sort switch only
 // dims. Hover: a row washes, its cover and title lead to the book.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { AnimatePresence, m } from 'motion/react'
-import { BookLink, listItem } from '@/components/motion'
+import { BookLink, Unfold, listItem } from '@/components/motion'
 import { Trans } from '@lingui/react/macro'
 import { t } from '@lingui/core/macro'
 import { ArrowUpDown, ChevronDown, Loader2, TriangleAlert } from 'lucide-react'
@@ -24,6 +24,9 @@ import { sourceLabel, useSessionActions, type SessionActions } from './actions'
 import { SessionTools, TrimPanel } from './SessionTools'
 import { PAGE, groupByDay, rememberShape, rememberedShape, shapeKnown, type Filter, type Sort } from './model'
 import { tipAttrs } from '@/components/stats/kit/tip'
+import { FullPicture } from '@/components/stats/depth/SittingRow'
+import { matchSitting, mayHavePages, sittingWindows } from '@/components/stats/depth/model'
+import type { Sitting, SittingsAnswer } from '@/components/stats/depth/types'
 
 /* eslint-disable lingui/no-unlocalized-strings -- placeholder text: drawn as blocks
    while loading and never read; it only gives each line its loaded width. Grid
@@ -103,6 +106,7 @@ export function SessionsPage() {
       .catch(() => {})
   }, [filter, sort])
 
+  const sittings = useSittings(view?.sessions)
   const actions = useSessionActions({
     onTrimmed: (s, seconds) => {
       dropStatsCache('/stats')
@@ -201,11 +205,11 @@ export function SessionsPage() {
               // goes fades out of the flow while the rows under it close up; new rows appear in place.
               <div className="relative">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {view.sessions.map((s, i) => <Row key={s.id} s={s} i={i} desktop={desktop} a={actions} withDate />)}
+                  {view.sessions.map((s, i) => <Row key={s.id} s={s} i={i} desktop={desktop} a={actions} sitting={matchSitting(s, sittings)} withDate />)}
                 </AnimatePresence>
               </div>
             ) : (
-              <Days view={view} desktop={desktop} a={actions} />
+              <Days view={view} desktop={desktop} a={actions} sittings={sittings} />
             )}
           </div>
 
@@ -227,6 +231,33 @@ export function SessionsPage() {
   )
 }
 
+// ── Page-turn pictures ───────────────────────────────────────────────────────
+
+/** The sittings behind the rows on screen, asked for once per row as pages arrive.
+ *  Rows without page turns ask nothing. */
+function useSittings(rows: SessionEntry[] | undefined): Sitting[] {
+  const [found, setFound] = useState<Sitting[]>([])
+  const asked = useRef(new Set<string | number>())
+  useEffect(() => {
+    const todo = (rows ?? []).filter((r) => mayHavePages(r) && !asked.current.has(r.id))
+    if (!todo.length) return
+    for (const r of todo) asked.current.add(r.id)
+    void (async () => {
+      // One after the other: "Longest first" spreads its rows over many windows.
+      for (const w of sittingWindows(todo)) {
+        const q = new URLSearchParams({ from: w.from, to: w.to })
+        await api.get<SittingsAnswer>(`/stats/depth/sittings?${q}&tz_offset=${tz()}`)
+          .then((r) => setFound((old) => {
+            const has = new Set(old.map((s) => `${s.book_id}|${s.started_at}`))
+            return [...old, ...r.sittings.filter((s) => !has.has(`${s.book_id}|${s.started_at}`))]
+          }))
+          .catch(() => {}) // the rows stay as they are
+      }
+    })()
+  }, [rows])
+  return found
+}
+
 // ── Days and rows ─────────────────────────────────────────────────────────────
 
 function dayLabel(day: string) {
@@ -246,7 +277,7 @@ function DayHead({ i, label, total }: { i: number; label: ReactNode; total: Reac
   )
 }
 
-function Days({ view, desktop, a }: { view: View; desktop: boolean; a: SessionActions }) {
+function Days({ view, desktop, a, sittings }: { view: View; desktop: boolean; a: SessionActions; sittings: Sitting[] }) {
   const groups = groupByDay(view.sessions)
   let k = 0
   return (
@@ -263,7 +294,7 @@ function Days({ view, desktop, a }: { view: View; desktop: boolean; a: SessionAc
                 total={dur != null ? <Trans><b className="font-semibold text-foreground">{dur}</b> counted</Trans> : ' '}
               />
               <AnimatePresence initial={false} mode="popLayout">
-                {g.rows.map((s) => <Row key={s.id} s={s} i={k++} desktop={desktop} a={a} />)}
+                {g.rows.map((s) => <Row key={s.id} s={s} i={k++} desktop={desktop} a={a} sitting={matchSitting(s, sittings)} />)}
               </AnimatePresence>
             </m.div>
           )
@@ -276,7 +307,7 @@ function Days({ view, desktop, a }: { view: View; desktop: boolean; a: SessionAc
 const timeOf = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '-')
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '-')
 
-function Row({ s, i, desktop, a, withDate = false, ref }: { s: SessionEntry; i: number; desktop: boolean; a: SessionActions; withDate?: boolean; ref?: Ref<HTMLDivElement> }) {
+function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionEntry; i: number; desktop: boolean; a: SessionActions; sitting: Sitting | null; withDate?: boolean; ref?: Ref<HTMLDivElement> }) {
   const dur = s.duration_seconds != null ? formatDuration(s.duration_seconds) : '-'
   const when = withDate ? dateOf(s.started_at) : timeOf(s.started_at)
   const status = s.kind === 'imported' ? t`Imported` : !s.counted ? t`Not counted` : ''
@@ -293,25 +324,40 @@ function Row({ s, i, desktop, a, withDate = false, ref }: { s: SessionEntry; i: 
     ? <BookLink book={{ id: s.book_id, title: s.book_title }} className="transition-colors hover:text-primary focus-visible:underline focus-visible:outline-none underline-offset-4">{s.book_title}</BookLink>
     : <span className="text-muted-foreground">{s.book_title}</span>
   const device = sourceLabel(s.device)
+  // A row with page turns opens to its picture: the length is the button, and a
+  // click anywhere on the row that is not a link or a button does the same.
+  const [open, setOpen] = useState(false)
+  const toggle = () => setOpen((o) => !o)
+  const onRow = sitting ? (e: MouseEvent) => {
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS selector
+    if (!(e.target as Element).closest('a, button')) toggle()
+  } : undefined
+  const opener = (label: ReactNode) => (sitting ? (
+    <button type="button" aria-expanded={open} aria-label={open ? t`Hide how this sitting went, ${dur}` : t`Show how this sitting went, ${dur}`} onClick={toggle}
+      className="inline-flex items-center gap-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {label}
+      <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-(--spring)', open && 'rotate-180')} />
+    </button>
+  ) : label)
   // The first page fades in with the entry (opacity only: the row's box stays put); later pages appear in place.
   // The row itself (no box) is the list item: it closes up over a deleted row above it.
   return (
     <m.div ref={ref} {...listItem} className={cn('border-b', HAIR, ROW_HOVER)}>
     <div className={cn(i < PAGE && K.fade)} style={i < PAGE ? stagger(i, PAGE) : undefined}>
       {desktop ? (
-        <div data-box={`srow-${i}`} className={cn('grid h-14 items-center gap-x-4', withDate ? COLS_LONGEST : COLS)}>
+        <div data-box={`srow-${i}`} onClick={onRow} className={cn('grid h-14 items-center gap-x-4', withDate ? COLS_LONGEST : COLS, sitting && 'cursor-pointer')}>
           <span className="whitespace-nowrap text-[14px] tabular-nums text-muted-foreground" {...(withDate ? tipAttrs({ title: timeOf(s.started_at) }) : {})}>{when}</span>
           <span className="flex min-w-0 items-center gap-3">
             {cover}
             <span className="truncate text-[15px] font-medium text-foreground">{title}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[14px] tabular-nums text-foreground">{dur}{warn}</span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[14px] tabular-nums text-foreground">{opener(dur)}{warn}</span>
           <span className="truncate text-[14px] text-muted-foreground">{device}</span>
           <span className="whitespace-nowrap text-[13px] text-muted-foreground/70" {...(statusTitle ? tipAttrs({ title: statusTitle }) : {})}>{status}</span>
           <span className="flex justify-end gap-0.5"><SessionTools s={s} a={a} keepSlot /></span>
         </div>
       ) : (
-        <div data-box={`srow-${i}`} className="flex h-[62px] items-center gap-2.5">
+        <div data-box={`srow-${i}`} onClick={onRow} className={cn('flex h-[62px] items-center gap-2.5', sitting && 'cursor-pointer')}>
           {cover}
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-medium text-foreground">{title}</div>
@@ -320,12 +366,14 @@ function Row({ s, i, desktop, a, withDate = false, ref }: { s: SessionEntry; i: 
                 {when} · {dur} · {device}
                 {status && <> · <span className="text-muted-foreground/70" {...(statusTitle ? tipAttrs({ title: statusTitle }) : {})}>{status}</span></>}
               </span>
+              {opener(null)}
               {warn}
             </div>
           </div>
           <span className="flex shrink-0"><SessionTools s={s} a={a} keepSlot buttonClass={PHONE_TOOL} /></span>
         </div>
       )}
+      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><FullPicture sitting={sitting} /></div></Unfold>}
       <TrimPanel s={s} a={a} />
     </div>
     </m.div>
