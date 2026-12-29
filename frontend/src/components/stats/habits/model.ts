@@ -12,6 +12,15 @@ export const TL_TRACK_PHONE = 18
 export const TL_ROWS = 14
 export const timelineHeight = (phone: boolean) => TL_ROWS * (phone ? TL_PITCH_PHONE : TL_PITCH) + 16
 
+/** The 04:00 to 04:00 axis under Last 14 days and Deep reading: its left edge, its width and
+ *  where a minute after 04:00 sits. One axis, so an hour is at the same place in both charts. */
+export function dayAxis(W: number, phone: boolean) {
+  const x0 = phone ? 46 : 56
+  const w = W - (phone ? 54 : 64) - x0
+  return { x0, w, x: (m: number) => x0 + (m / 1440) * w }
+}
+export const DAY_TICKS = [0, 6, 12, 18, 24].map((h) => ({ m: h * 60, label: (h + 4) % 24, anchor: h === 0 ? 'start' as const : h === 24 ? 'end' as const : 'middle' as const }))
+
 /**
  * The hour grid's tiles: true squares, as wide as the hour columns that fill the
  * width, so the box's height follows the width (the skeleton computes the same).

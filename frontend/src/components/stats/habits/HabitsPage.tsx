@@ -19,8 +19,9 @@ import { tipAttrs, useTips } from '@/components/stats/kit/tip'
 import { DESKTOP_MIN, DIM, HAIR, LEVELS, UNDIM, big, dec1, fmtDay, num, useWidth } from '@/components/stats/kit/tokens'
 import { depthPath, dropStatsCache, habitsPath, statsCacheGet, statsCacheSet, statsPrefetch, useStatsGet } from '@/components/stats/kit/useStatsGet'
 import { hourModel, readingDayOf } from '@/components/stats/overview/model'
-import { DeepReading, OneMoreChapter } from '@/components/stats/depth/HabitsSections'
+import { DeepReading, NoPageTurns, OneMoreChapter } from '@/components/stats/depth/HabitsSections'
 import type { DepthAnswer } from '@/components/stats/depth/types'
+import { Figures } from './Figures'
 import { ChartEmpty, Lengths, Months, Pace, Rhythm, Timeline } from './charts'
 import { bucketCounts, byWeekday, formatShares, monthsHeight, paceChange, paceModel, paceTicks, rhythmHeight, timelineHeight, timelineRows, type FormatShare } from './model'
 import { inWeekOrder } from '@/lib/weekStart'
@@ -147,12 +148,12 @@ export function HabitsPage({ stats, pending, days, custom, requested }: Designed
               {side}
             </>
           )}
-          {!holdDepth && !hideDepth && (
-            <div data-box="row-depth" className={desktop ? 'grid items-start' : cn('flex flex-col', noPages ? 'gap-8' : 'gap-10')} style={desktop ? cols : undefined}>
-              <OneMoreChapter data={depth} width={desktop ? left - 24 : width} desktop={desktop} tight={right < 420} dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
-              <DeepReading data={depth} width={desktop ? right : width} desktop={desktop} tight={right < 420} dim={depthDim} sig={sigDepth} />
-            </div>
-          )}
+          {!holdDepth && !hideDepth && (noPages ? <NoPageTurns /> : (
+            <>
+              <OneMoreChapter data={depth} width={desktop ? left : width} cols={desktop ? cols : null} dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
+              <DeepReading data={depth} width={desktop ? left : width} cols={desktop ? cols : null} dim={depthDim} sig={sigDepth} />
+            </>
+          ))}
           {holdDepth ? null : desktop ? (
             <div data-box="row-b" className="grid items-start" style={cols}>
               <PaceSection stats={stats} width={left} desktop rangeWords={rangeWords} dim={statsDim} sig={sig} />
@@ -303,28 +304,7 @@ function Sessions({ stats, habits, desktop, allTime, dim, sig }: { stats: StatsR
   return (
     <section ref={enter} data-box="sessions" className={cn('min-w-0', dim)}>
       <Heading><Trans>Sessions</Trans></Heading>
-      <div className={desktop ? '' : 'grid grid-cols-2'}>
-        {figs.map((f, i) => (
-          <div
-            key={f.key}
-            data-box={`sessions-${f.key}`}
-            className={cn(
-              'min-w-0',
-              desktop
-                ? i > 0 && cn('mt-4 border-t pt-4', HAIR)
-                : i === 1 ? cn('border-l pl-4', HAIR) : i === 2 ? cn('col-span-2 mt-4 border-t pt-4', HAIR) : 'pr-3',
-            )}
-          >
-            <div className="text-[14px] text-muted-foreground">{f.label}</div>
-            <div className={cn('mt-1.5 font-display font-bold tabular-nums text-foreground', desktop ? 'text-[30px]' : 'text-[28px]', 'leading-none')}>
-              {loading ? <Ph on>{f.ph}</Ph> : f.value}
-            </div>
-            <div className={cn('mt-1.5 text-muted-foreground tabular-nums', desktop ? 'text-[14px]' : 'text-[13px]', 'leading-[1.4]')}>
-              {loading ? f.phFoot : f.foot}
-            </div>
-          </div>
-        ))}
-      </div>
+      <Figures box="sessions" desktop={desktop} figs={figs.map((f) => ({ key: f.key, label: f.label, value: loading ? <Ph on>{f.ph}</Ph> : f.value, foot: loading ? f.phFoot : f.foot }))} />
     </section>
   )
 }
