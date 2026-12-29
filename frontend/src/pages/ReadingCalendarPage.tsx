@@ -33,6 +33,10 @@ import { api } from '@/lib/api'
 import { cn, formatDuration } from '@/lib/utils'
 import type { StreakSummary } from '@/components/stats/shared'
 import { AttributedPagesMark } from '@/components/stats/AttributedPagesMark'
+import { clock } from '@/components/stats/depth/clock'
+import { SittingRow } from '@/components/stats/depth/SittingRow'
+import { oneMoreOf } from '@/components/stats/depth/model'
+import type { Sitting, SittingsAnswer } from '@/components/stats/depth/types'
 import { coverSrc } from '@/lib/covers'
 import { firstJsDay, rowOfJsDay } from '@/lib/weekStart'
 
@@ -91,6 +95,8 @@ interface DayResponse {
   sittings: { book_id: number; start: number; end: number }[]
   streak: { day: number; length: number; start: string; end: string; is_best: boolean } | null
   is_month_best: boolean
+  // The day's sittings with page turns, oldest first; empty without KOReader history.
+  depth: Sitting[]
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
@@ -141,11 +147,11 @@ function ownCaches() {
   cacheToken = token
 }
 
-function ask<T>(path: string, store: (r: T) => void): Promise<unknown> {
+function ask<T>(path: string, store: (r: T) => void, get: (path: string) => Promise<T> = p => api.get<T>(p)): Promise<unknown> {
   if (asked.has(path)) return inflight.get(path) ?? Promise.resolve()
   asked.add(path)
   const token = currentToken()
-  const req = api.get<T>(path)
+  const req = get(path)
     // An answer for an account that is no longer the caches' owner is dropped.
     .then(r => { if (token !== cacheToken) return; store(r); cacheRev++; cacheSubs.forEach(f => f()) })
     // A failed answer may be asked again.
@@ -157,7 +163,13 @@ function ask<T>(path: string, store: (r: T) => void): Promise<unknown> {
 const loadMonth = (month: string) =>
   ask<MonthResponse>(`/stats/calendar?month=${month}&tz_offset=${tzOffset()}`, r => monthCache.set(month, r))
 const loadDay = (day: string) =>
-  ask<DayResponse>(`/stats/calendar/day?day=${day}&tz_offset=${tzOffset()}`, r => dayCache.set(day, r))
+  ask<DayResponse>(`/stats/calendar/day?day=${day}&tz_offset=${tzOffset()}`, r => dayCache.set(day, r), async path => {
+    // The page-turn sittings come with the day, so the card is drawn once, whole.
+    // Their failure leaves the day as it is without them.
+    const depth = api.get<SittingsAnswer>(`/stats/depth/sittings?day=${day}&tz_offset=${tzOffset()}`).then(r => r.sittings, () => [])
+    const r = await api.get<Omit<DayResponse, 'depth'>>(path)
+    return { ...r, depth: await depth }
+  })
 
 // A day under a resting pointer (or pressed) is asked before the click, so a
 // day away from the selection usually lands with it. A sweep across the grid
@@ -715,6 +727,11 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
   const bookIdx = new Map(data.books.map((b, i) => [b.book_id, i]))
   const pastMidnight = data.sittings.some(s => s.end > midnight)
   const main = data.books[0]
+  const oneMore = oneMoreOf(data.depth)
+  // Sittings the rows below already name are not listed a second time.
+  const drawn = (s: { book_id: number; start: number; end: number }) =>
+    data.depth.some(d => d.book_id === s.book_id && Date.parse(d.started_at) / 1000 < s.end && Date.parse(d.ended_at) / 1000 > s.start)
+  const plain = data.sittings.filter(s => !drawn(s))
   const finished = data.books.filter(b => b.finished)
   const started = data.books.filter(b => b.started && !b.finished)
 
@@ -800,9 +817,19 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
             <span key={h} className="absolute -translate-x-1/2" style={{ left: `${(h / 24) * 100}%` }}>{hhmm(axisStart + h * 3600)}</span>
           ))}
         </div>
-        <p className="mt-1 text-xs text-muted-foreground proportional-nums">
-          {data.sittings.map(s => `${hhmm(s.start)}\u00a0(${formatDuration(s.end - s.start).replace(/ /g, '\u00a0')})`).join(', ')}
-        </p>
+        {plain.length > 0 && <p className="mt-1 text-xs text-muted-foreground proportional-nums">
+          {plain.map(s => `${hhmm(s.start)}\u00a0(${formatDuration(s.end - s.start).replace(/ /g, '\u00a0')})`).join(', ')}
+        </p>}
+        {data.depth.length > 0 && (
+          <div className="mt-4 space-y-4">
+            {data.depth.map(s => <SittingRow key={`${s.book_id}-${s.started_at}`} sitting={s} title={data.books.length > 1 ? s.title : null} />)}
+          </div>
+        )}
+        {oneMore && (
+          <p className="mt-4 text-sm text-foreground proportional-nums">
+            {(() => { const until = clock(oneMore.until); return plural(oneMore.count, { one: `# more chapter, until ${until}`, other: `# more chapters, until ${until}` }) })()}
+          </p>
+        )}
       </div>
     </div>
     </CardFrame>
