@@ -8,6 +8,7 @@
 import { useCallback, type RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, onWrite } from '@/lib/api'
+import type { BookDepthAnswer, BookDepthSeed, SittingsAnswer } from '@/components/stats/depth/types'
 import {
   bookHeroSelector, findBookCover, findSeriesCover, openBookWithCover, openSeriesWithCover, previewState,
   seriesPreviewState, type BookPreview,
@@ -40,7 +41,7 @@ export const seriesPath = (name: string) => `/?tab=series&series_detail=${encode
 // book (or presses it, or a tap/Enter opens it) its page's requests start
 // then, not after the navigation, and the page mounts with whatever is in.
 
-export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series'
+export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series' | 'depth'
 export interface BookSeed {
   /** Answers already in. */
   values: Partial<Record<BookSeedKey, unknown>>
@@ -52,7 +53,7 @@ export interface BookSeed {
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
-export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series'>, string> {
+export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series' | 'depth'>, string> {
   return {
     book: `/books/${id}`,
     status: `/books/${id}/status`,
@@ -62,6 +63,14 @@ export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, '
     stats: `/books/${id}/reading-stats?tz_offset=${tzOffset()}`,
     estimate: `/books/${id}/estimate?tz_offset=${tzOffset()}`,
   }
+}
+/** How the book was read (page turns): its figures, then its newest sittings when there are any. */
+export function fetchBookDepth(id: number | string): Promise<BookDepthSeed> {
+  return api.get<BookDepthAnswer>(`/stats/depth/book/${id}?tz_offset=${tzOffset()}`).then(depth =>
+    depth.available
+      ? api.get<SittingsAnswer>(`/stats/depth/sittings?book_id=${id}&limit=5&tz_offset=${tzOffset()}`)
+        .then(r => ({ depth, sittings: r.sittings }), () => ({ depth, sittings: [] }))
+      : { depth, sittings: [] })
 }
 export const seriesDetailUrl = (name: string) => `/books/series-detail?name=${encodeURIComponent(name)}`
 /** The hero's full-size cover for a book answer. */
@@ -74,6 +83,7 @@ export function fetchBookSeed(id: number | string): BookSeed {
   const book = pending.book as Promise<{ id: number; series?: string | null; cover_path?: string | null; updated_at: string }>
   pending.series = book.then(b =>
     b.series ? api.get<{ books?: unknown[] }>(seriesDetailUrl(b.series)).then(d => d.books ?? []) : [])
+  pending.depth = fetchBookDepth(id)
   book.then(b => { if (b.cover_path) new Image().src = heroCoverSrc(b) }, () => {})
   const values: BookSeed['values'] = {}
   const all = Promise.all((Object.entries(pending) as [BookSeedKey, Promise<unknown>][])

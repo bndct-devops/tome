@@ -28,12 +28,14 @@ import { AppShell } from '@/components/AppShell'
 import { QuickLook } from '@/components/QuickLook'
 import { Glide, GlideGroup, PageBody, SectionTitle, Stat, StatStrip, Field, Pill, Input, Select, Swap, Textarea, FormLabel, INPUT_CLASS, PRESS, PRESS_LABEL } from '@/components/page'
 import { BookLink, CoverLift, EASE, EASE_CSS, Pop, RunningNumber, SeriesLink, Unfold, listItem, useSeriesNav, type BookPreview } from '@/components/motion'
-import { bookRequests, dropBookSeed, fetchBookSeed, heroCoverSrc, hintSeries, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
+import { bookRequests, dropBookSeed, fetchBookDepth, fetchBookSeed, heroCoverSrc, hintSeries, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
 import { ModalShell, isModalOpen } from '@/components/ModalShell'
 import { NamedIcon } from '@/lib/icons'
 import { coverSrc } from '@/lib/covers'
 import { isPlainClick, readPreview } from '@/lib/coverTransition'
 import { SessionLog, SessionLogHint } from '@/components/stats/SessionLog'
+import { BookDepth } from '@/components/stats/depth/BookDepth'
+import type { BookDepthSeed } from '@/components/stats/depth/types'
 import { InfoHint } from '@/components/InfoHint'
 import { api } from '@/lib/api'
 import type { BookDetail, BookFile, Library as LibraryType, BookStatus, ReadingStatus } from '@/lib/books'
@@ -549,15 +551,16 @@ function BookDetailView({ id, seed, next }: {
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
   const [readingStats, setReadingStats] = useState<ReadingStatsResponse | null>(() => seeded<ReadingStatsResponse>('stats') ?? null)
+  const [depth, setDepth] = useState<BookDepthSeed | null>(() => seeded<BookDepthSeed>('depth') ?? null)
   const [estimate, setEstimate] = useState<BookEstimate | null>(() => { const e = seeded<BookEstimate>('estimate'); if (e) lastPace = { token: currentToken(), value: e.pace }; return e ?? null })
   // The late answers: the sections under the hero wait for them (or REVEAL_CAP_MS)
   // and arrive together, so none of them lands later and pushes the others.
-  const [settled, setSettled] = useState(() => ({ stats: known('stats'), annotations: known('annotations'), estimate: known('estimate') }))
+  const [settled, setSettled] = useState(() => ({ stats: known('stats'), annotations: known('annotations'), estimate: known('estimate'), depth: known('depth') }))
   const settle = (k: keyof typeof settled) => setSettled(v => (v[k] ? v : { ...v, [k]: true }))
   // A page handed its answers by the move from another book has waited already.
   const [capped, setCapped] = useState(() => !!seed?.waited)
   // Mounted with everything a block needs: it just appears with the page.
-  const [rise] = useState(() => !(known('book') && known('stats') && known('annotations')))
+  const [rise] = useState(() => !(known('book') && known('stats') && known('depth') && known('annotations')))
   const [riseRail] = useState(() => rise || !known('estimate'))
   // Per-book session list (#150) - collapsed by default; the always-available
   // place to trim/delete a runaway session (the Stats tiles are removable).
@@ -746,7 +749,7 @@ function BookDetailView({ id, seed, next }: {
     document.querySelector('main')?.scrollTo(0, 0)
     const urls = bookRequests(id)
     // An answer that came with the page is in its state already; one on its way is taken, not asked again.
-    const load = <T,>(k: Exclude<SeedKey, 'series'>): Promise<T> | null =>
+    const load = <T,>(k: Exclude<SeedKey, 'series' | 'depth'>): Promise<T> | null =>
       known(k) ? null : ((seed?.pending[k] as Promise<T> | undefined) ?? api.get<T>(urls[k]))
     load<BookDetail>('book')
       ?.then(b => { setBook(b); setDraft(b); setLocalLibIds(b.library_ids ?? []) })
@@ -766,6 +769,7 @@ function BookDetailView({ id, seed, next }: {
       .catch(() => {})  // KOSync is optional - silent fail is fine
     load<Annotation[]>('annotations')?.then(setAnnotations).catch(() => {}).finally(() => settle('annotations'))
     load<ReadingStatsResponse>('stats')?.then(setReadingStats).catch(() => {}).finally(() => settle('stats'))
+    if (!known('depth')) ((seed?.pending.depth as Promise<BookDepthSeed> | undefined) ?? fetchBookDepth(id)).then(setDepth).catch(() => {}).finally(() => settle('depth'))
     const paceToken = currentToken()
     load<BookEstimate>('estimate')?.then(e => { lastPace = { token: paceToken, value: e.pace }; setEstimate(e) }).catch(() => {}).finally(() => settle('estimate'))
     const cap = setTimeout(() => setCapped(true), REVEAL_CAP_MS)
@@ -1083,8 +1087,10 @@ function BookDetailView({ id, seed, next }: {
     }
   }
 
-  const refreshStats = () =>
-    api.get<ReadingStatsResponse>(`/books/${id}/reading-stats?tz_offset=${new Date().getTimezoneOffset()}`).then(setReadingStats).catch(() => {})
+  const refreshStats = () => {
+    if (id) fetchBookDepth(id).then(setDepth).catch(() => {})
+    return api.get<ReadingStatsResponse>(`/books/${id}/reading-stats?tz_offset=${new Date().getTimezoneOffset()}`).then(setReadingStats).catch(() => {})
+  }
 
   async function deleteHighlight(annotationId: number | string) {
     try {
@@ -1120,7 +1126,7 @@ function BookDetailView({ id, seed, next }: {
 
   // The main column waits for its late answers (reading stats, highlights) so
   // neither lands later and pushes the other; the rail also for the estimate.
-  const below = (settled.stats && settled.annotations) || capped
+  const below = (settled.stats && settled.depth && settled.annotations) || capped
   // A book with a word count always gets an estimate: its slot is held (filled
   // at once from the last pace seen), so the rail need not wait for the answer.
   const pace = mine(lastPace)
@@ -1128,7 +1134,8 @@ function BookDetailView({ id, seed, next }: {
   // Past the cap the sections still arrive in order: one never lands above one
   // already shown (the reading blocks before highlights, both before the series).
   const statsIn = settled.stats
-  const notesIn = statsIn && settled.annotations
+  const depthIn = statsIn && settled.depth
+  const notesIn = depthIn && settled.annotations
   // On a phone the rail comes after the whole column, the series strip included.
   const belowRail = railBeside
     ? (below && (settled.estimate || !!book.word_count)) || capped
@@ -2050,7 +2057,8 @@ function BookDetailView({ id, seed, next }: {
                 {statsIn && readingStats?.chapters && readingStats.chapters.length > 0 && (
                   <ChapterTimesBlock chapters={readingStats.chapters} />
                 )}
-                {statsIn && sessionsSection}
+                {depthIn && depth?.depth.available && <BookDepth data={depth} />}
+                {depthIn && sessionsSection}
                 {notesIn && highlightsSection}
                 {notesIn && seriesSection}
               </m.div>
