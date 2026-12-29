@@ -1,0 +1,57 @@
+/* The sitting picture (SittingPicture.tsx). One hue: the chart accent, stronger the
+   deeper the stretch. Mixed in oklab over the empty cell's colour, like the heat
+   scale of the Stats pages (kit/tokens.ts LEVELS), so the steps stay one colour. */
+.sp {
+  --sp-ground: var(--heat-empty);
+  --sp-line: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --sp-mark: color-mix(in oklab, var(--foreground) 38%, var(--background));
+  --sp-settling: color-mix(in oklab, var(--chart-accent) 13%, var(--background));
+  --sp-reading: color-mix(in oklab, var(--chart-accent) 24%, var(--background));
+  --sp-deep: color-mix(in oklab, var(--chart-accent) 42%, var(--background));
+  --sp-flipping: color-mix(in oklab, var(--chart-accent) 8%, var(--background));
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-b { shape-rendering: crispEdges; }
+.sp-settling { fill: var(--sp-settling); }
+.sp-reading { fill: var(--sp-reading); }
+.sp-deep { fill: var(--sp-deep); }
+.sp-flipping { fill: var(--sp-flipping); }
+/* A break is the absence of a block; its rect only carries the hover title. */
+.sp-break { fill: transparent; }
+
+.sp-outline { fill: none; stroke: var(--chart-accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: butt; }
+.sp-compact .sp-outline { stroke-width: 1.25; }
+
+.sp-surface { stroke: var(--sp-line); stroke-width: 1; shape-rendering: crispEdges; }
+.sp-guide { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+.sp-lane { fill: var(--muted-foreground); font-size: 11px; }
+.sp-axis text { fill: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.sp-tick { stroke: var(--sp-mark); stroke-width: 1; shape-rendering: crispEdges; }
+.sp-more { fill: var(--chart-accent); }
+
+.sp-late { fill: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.sp-thr { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.6; shape-rendering: crispEdges; }
+.sp-thr-label { fill: var(--foreground); font-size: 11px; font-weight: 500; }
+
+.sp-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.625rem 1.75rem;
+  margin: 1rem 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sp-legend dt { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--foreground); }
+.sp-legend dd { margin: 0.125rem 0 0 1.375rem; color: var(--muted-foreground); }
+.sp-sw, .sp-sw-break, .sp-sw-tick, .sp-sw-dot { display: inline-block; width: 0.875rem; height: 0.625rem; flex: none; }
+.sp-sw { border-radius: 1px; }
+.sp-sw.sp-deep { background: var(--sp-deep); }
+.sp-sw.sp-reading { background: var(--sp-reading); }
+.sp-sw.sp-settling { background: var(--sp-settling); }
+.sp-sw.sp-flipping { background: var(--sp-flipping); }
+.sp-sw-break { border-top: 1px solid var(--sp-line); }
+.sp-sw-tick { background: linear-gradient(var(--sp-mark) 0 0) center / 1px 100% no-repeat; }
+.sp-sw-dot { background: radial-gradient(circle at center, var(--chart-accent) 0 2.75px, transparent 3.25px); }
