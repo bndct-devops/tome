@@ -1,0 +1,213 @@
+"""The definitions behind deep reading and "One more chapter", on small rows
+whose answers can be worked out by hand (no database)."""
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from backend.services.reading_day import DayCtx
+from backend.services.reading_depth import (
+    ChapterMap, LightsOut, Sitting, chapter_ends, night_clock, night_instant, segments,
+    split_sittings, stops_at_chapter_end,
+)
+
+T0 = 1_780_000_000
+
+
+def _rows(durations, *, start=T0, page=1, total=1000, pauses=None):
+    """One row per duration, one page each; ``pauses[i]`` seconds before row i."""
+    out, at = [], start
+    for i, dur in enumerate(durations):
+        at += (pauses or {}).get(i, 0)
+        out.append((at, dur, page + i, total))
+        at += dur
+    return out
+
+
+def _states(sitting):
+    return [(state, end - start) for state, start, end in segments(sitting)]
+
+
+# ── Sittings ─────────────────────────────────────────────────────────────────
+
+def test_a_sitting_ends_after_a_pause_of_more_than_half_an_hour():
+    assert [len(s) for s in split_sittings(_rows([60] * 12, pauses={6: 1800}))] == [12]
+    assert [len(s) for s in split_sittings(_rows([60] * 12, pauses={6: 1801}))] == [6, 6]
+
+
+def test_a_real_sitting_has_five_minutes_of_reading():
+    assert split_sittings(_rows([60, 60, 60, 60, 59])) == []
+    assert len(split_sittings(_rows([60, 60, 60, 60, 60]))) == 1
+
+
+# ── Stretches and breaks ─────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("pause, stretches", [(45, [600]), (46, [300, 300])])
+def test_a_pause_of_more_than_45_seconds_is_a_break(pause, stretches):
+    s = Sitting(1, _rows([60] * 10, pauses={5: pause}), usual=60)
+    assert [st.seconds for st in s.stretches] == stretches
+
+
+def test_a_held_page_is_one_usual_page_and_the_rest_is_break():
+    # Held from 3 x 30 = 90 s on. 200 s held: 30 s reading, 170 s break, and
+    # the 10 s pause after it belongs to the same break.
+    s = Sitting(1, _rows([30] * 5 + [200] + [30] * 5, pauses={6: 10}), usual=30)
+    assert [st.seconds for st in s.stretches] == [180, 150]
+    assert _states(s) == [("settling", 180), ("break", 180), ("settling", 150)]
+
+
+@pytest.mark.parametrize("held, stretches", [(74, 1), (75, 2)])
+def test_a_page_is_never_held_below_75_seconds(held, stretches):
+    s = Sitting(1, _rows([20] * 5 + [held] + [20] * 5), usual=20)
+    assert len(s.stretches) == stretches
+
+
+def test_a_held_last_page_causes_no_break():
+    s = Sitting(1, _rows([30] * 10 + [200]), usual=30)
+    assert [st.seconds for st in s.stretches] == [500]
+
+
+def test_deep_starts_at_twenty_minutes():
+    assert _states(Sitting(1, _rows([60] * 19 + [59]), usual=60)) == [("settling", 180), ("reading", 1019)]
+    assert _states(Sitting(1, _rows([60] * 20), usual=60)) == [("settling", 180), ("deep", 1020)]
+
+
+def test_a_stretch_shorter_than_three_minutes_is_all_settling():
+    s = Sitting(1, _rows([60, 60, 60, 60, 60, 50, 50], pauses={5: 100}), usual=60)
+    assert _states(s) == [("settling", 180), ("reading", 120), ("break", 100), ("settling", 100)]
+
+
+# ── Flipping ─────────────────────────────────────────────────────────────────
+
+def test_four_quick_pages_in_a_row_are_flipping():
+    s = Sitting(1, _rows([60] * 4 + [10] * 4 + [60] * 4), usual=60)
+    assert _states(s) == [("settling", 180), ("reading", 60), ("flipping", 40), ("reading", 240)]
+
+
+def test_three_quick_pages_are_not_flipping():
+    s = Sitting(1, _rows([60] * 4 + [10] * 3 + [60] * 4), usual=60)
+    assert _states(s) == [("settling", 180), ("reading", 330)]
+
+
+def test_a_quick_page_is_shorter_than_045_of_the_usual():
+    # 0.45 x 60 = 27: a page of 27 s is not quick, one of 26 s is.
+    assert "flipping" not in dict(_states(Sitting(1, _rows([60] * 4 + [27] * 4 + [60]), usual=60)))
+    assert dict(_states(Sitting(1, _rows([60] * 4 + [26] * 4 + [60]), usual=60)))["flipping"] == 104
+
+
+def test_settling_wins_over_flipping():
+    # The quick pages run from 160 s to 200 s; settling keeps its first 180 s.
+    s = Sitting(1, _rows([80, 80] + [10] * 4 + [60] * 5), usual=60)
+    assert _states(s) == [("settling", 180), ("flipping", 20), ("reading", 300)]
+
+
+def test_segments_cover_the_sitting_when_rows_overlap():
+    # The same book open on two devices: equal starts and pages inside pages.
+    rows = [(T0, 100, 1, 1000), (T0, 50, 2, 1000), (T0 + 60, 5, 3, 1000),
+            (T0 + 70, 400, 4, 1000), (T0 + 200, 60, 5, 1000), (T0 + 400, 20, 6, 1000)]
+    s = Sitting(1, rows, usual=55)
+    segs = segments(s)
+    assert segs[0][1] == s.start == T0
+    assert segs[-1][2] == s.end == T0 + 470
+    assert all(a[2] == b[1] for a, b in zip(segs, segs[1:]))
+    assert all(end > start for _, start, end in segs)
+
+
+# ── Chapter ends ─────────────────────────────────────────────────────────────
+
+# Ten chapters of a tenth of the book each: they start at pages 100, 200, ...
+TEN = ChapterMap([(i / 10, (i + 1) / 10, f"Chapter {i + 1}") for i in range(10)])
+
+
+@pytest.mark.parametrize("last, found", [(59, 0), (60, 1)])
+def test_a_chapter_end_counts_with_three_minutes_of_reading_after_it(last, found):
+    # Page 100 is the third row; from it on 60 + 60 + last seconds follow.
+    s = Sitting(1, _rows([60, 60, 60, 60, last], page=98), usual=60)
+    ends = chapter_ends(s, TEN)
+    assert [(e.at, e.title) for e in ends] == [(T0 + 120, "Chapter 1")] * found
+
+
+@pytest.mark.parametrize("page_after, found", [(102, 1), (103, 0)])
+def test_a_jump_of_more_than_three_pages_is_no_chapter_end(page_after, found):
+    before = _rows([60, 60], page=98)                                  # pages 98, 99
+    after = _rows([60] * 5, start=T0 + 120, page=page_after)
+    assert len(chapter_ends(Sitting(1, before + after, usual=60), TEN)) == found
+
+
+def test_going_back_or_changing_the_font_is_no_chapter_end():
+    back = _rows([60] * 2, page=100) + _rows([60] * 5, start=T0 + 120, page=90)
+    assert chapter_ends(Sitting(1, back, usual=60), TEN) == []
+    repaged = _rows([60] * 2, page=98) + _rows([60] * 5, start=T0 + 120, page=100, total=900)
+    assert chapter_ends(Sitting(1, repaged, usual=60), TEN) == []
+
+
+def test_unknown_page_count_has_no_chapter_ends():
+    s = Sitting(1, _rows([60] * 6, total=0), usual=60)
+    assert chapter_ends(s, TEN) == []
+    assert stops_at_chapter_end(s, TEN) is False
+
+
+def test_a_book_needs_five_real_chapters():
+    assert len(ChapterMap([(i / 6, (i + 1) / 6, "x") for i in range(6)]).starts) == 5
+    assert ChapterMap([(i / 5, (i + 1) / 5, "x") for i in range(5)]).starts == []
+    assert ChapterMap().starts == []
+
+
+def test_a_divider_page_is_no_chapter_and_takes_no_title():
+    chapters = [(0.0, 0.2, "One"), (0.2, 0.202, "Part Two"), (0.202, 0.4, "Two"), (0.4, 0.5, "Three"),
+                (0.5, 0.6, "Four"), (0.6, 0.7, "Five"), (0.7, 1.0, "Six")]
+    m = ChapterMap(chapters)
+    assert m.starts == [0.202, 0.4, 0.5, 0.6, 0.7]
+    assert m.titles == ["One", "Two", "Three", "Four", "Five"]
+
+
+@pytest.mark.parametrize("last_page, stops", [(97, False), (98, False), (99, True), (100, True), (101, True), (102, False)])
+def test_stopping_at_a_chapter_end(last_page, stops):
+    s = Sitting(1, _rows([60] * 6, page=last_page - 5), usual=60)
+    assert stops_at_chapter_end(s, TEN) is stops
+
+
+# ── Nights ───────────────────────────────────────────────────────────────────
+
+def _epoch(*args):
+    return int(datetime(*args, tzinfo=timezone.utc).timestamp())
+
+
+def test_night_clock_runs_on_after_midnight():
+    day = DayCtx(0)
+    assert night_clock(day, _epoch(2026, 5, 12, 23, 59)) == 1439
+    assert night_clock(day, _epoch(2026, 5, 13, 0, 0)) == 1440
+    assert night_clock(day, _epoch(2026, 5, 13, 0, 30)) == 1470
+    assert night_clock(day, _epoch(2026, 5, 13, 3, 59)) == 1679
+    assert night_clock(day, _epoch(2026, 5, 13, 4, 0)) == 240
+
+
+def test_night_clock_follows_the_zone_through_dst():
+    vienna = DayCtx(-60, "Europe/Vienna")
+    assert night_clock(vienna, _epoch(2026, 1, 10, 23, 30)) == 1470      # UTC+1
+    assert night_clock(vienna, _epoch(2026, 7, 10, 22, 30)) == 1470      # UTC+2
+    assert night_instant(vienna, date(2026, 1, 10), 1470) == _epoch(2026, 1, 10, 23, 30)
+    assert night_instant(vienna, date(2026, 7, 10), 1470) == _epoch(2026, 7, 10, 22, 30)
+    # The clocks go forward at 02:00 on 29 March: 03:30 is an hour nearer.
+    assert night_clock(vienna, _epoch(2026, 3, 29, 1, 30)) == 1440 + 210
+    assert night_instant(vienna, date(2026, 3, 28), 1440 + 210) == _epoch(2026, 3, 29, 1, 30)
+
+
+def test_night_instant_undoes_the_clock_without_a_zone():
+    day = DayCtx(-120)
+    assert night_instant(day, date(2026, 5, 12), night_clock(day, _epoch(2026, 5, 12, 22, 45))) \
+        == _epoch(2026, 5, 12, 22, 45)
+
+
+def test_usual_lights_out_needs_seven_nights_before():
+    first = date(2026, 5, 1)
+    nights = {first + timedelta(days=i): 1380.0 + i for i in range(7)}
+    lights = LightsOut(nights)
+    assert lights.usual(first + timedelta(days=6)) is None              # six before it
+    assert lights.usual(first + timedelta(days=7)) == 1383
+
+
+def test_usual_lights_out_takes_the_thirty_nights_before_and_no_afternoons():
+    first = date(2026, 5, 1)
+    nights = {first + timedelta(days=i): (1200.0 if i < 10 else 1400.0) for i in range(40)}
+    assert LightsOut(nights).usual(first + timedelta(days=40)) == 1400
+    assert LightsOut({d: 1199.0 for d in nights}).usual(first + timedelta(days=40)) is None
