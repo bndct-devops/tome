@@ -24,7 +24,7 @@ import { SessionsPage } from '@/components/stats/sessions/SessionsPage'
 import { GoalsTab } from '@/components/goals/GoalsTab'
 import { saveSelection } from '@/components/goals/actions'
 import type { StatsTab } from '@/components/stats/kit/page'
-import { beginStatsVisit, dropStatsCache, habitsPath, onStatsDrop, statsCacheGet, statsFetch, statsFresh, statsPrefetch, useDelayed } from '@/components/stats/kit/useStatsGet'
+import { beginStatsVisit, depthPath, dropStatsCache, habitsPath, onStatsDrop, statsCacheGet, statsFetch, statsFresh, statsPrefetch, useDelayed } from '@/components/stats/kit/useStatsGet'
 import { TipLayer } from '@/components/stats/kit/TipLayer'
 import { EASE, finishEntries, reducedMotion } from '@/components/stats/kit/motion'
 import { PAGE_W, loadBoardsFlag, loadLocalDashboard, saveBoardsFlag, saveLocalDashboard, type Persisted } from '@/components/stats/boards/types'
@@ -92,7 +92,7 @@ function loadView(): ViewState {
 }
 
 // A tab's ranged requests besides /api/stats: a range change waits for these too.
-const extraPaths = (tab: TabId, days: number, custom: CustomRange | null): string[] => (tab === 'habits' ? [habitsPath(days, custom)] : [])
+const extraPaths = (tab: TabId, days: number, custom: CustomRange | null): string[] => (tab === 'habits' ? [habitsPath(days, custom), depthPath(days, custom)] : [])
 
 const rangeKey = (days: number, custom: CustomRange | null) => (custom ? `start=${custom.start}&end=${custom.end}` : `days=${days}`)
 

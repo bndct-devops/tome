@@ -34,6 +34,7 @@ export const DOCS = {
   reader:         docsUrl('/docs/reader'),
   series:         docsUrl('/docs/series'),
   stats:          docsUrl('/docs/stats'),
+  oneMoreChapter: docsUrl('/docs/one-more-chapter'),
   bindery:        docsUrl('/docs/bindery'),
   sendToDevice:   docsUrl('/docs/send-to-device'),
   koreader:       docsUrl('/docs/koreader'),

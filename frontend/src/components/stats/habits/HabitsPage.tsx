@@ -17,8 +17,10 @@ import { CountUp } from '@/components/stats/kit/CountUp'
 import { K, ONCE, rangeSig, stagger, useEntry, type Entry } from '@/components/stats/kit/motion'
 import { tipAttrs, useTips } from '@/components/stats/kit/tip'
 import { DESKTOP_MIN, DIM, HAIR, LEVELS, UNDIM, big, dec1, fmtDay, num, useWidth } from '@/components/stats/kit/tokens'
-import { habitsPath, statsCacheGet, statsPrefetch, useStatsGet } from '@/components/stats/kit/useStatsGet'
+import { depthPath, dropStatsCache, habitsPath, statsCacheGet, statsCacheSet, statsPrefetch, useStatsGet } from '@/components/stats/kit/useStatsGet'
 import { hourModel, readingDayOf } from '@/components/stats/overview/model'
+import { DeepReading, OneMoreChapter } from '@/components/stats/depth/HabitsSections'
+import type { DepthAnswer } from '@/components/stats/depth/types'
 import { ChartEmpty, Lengths, Months, Pace, Rhythm, Timeline } from './charts'
 import { bucketCounts, byWeekday, formatShares, monthsHeight, paceChange, paceModel, paceTicks, rhythmHeight, timelineHeight, timelineRows, type FormatShare } from './model'
 import { inWeekOrder } from '@/lib/weekStart'
@@ -61,25 +63,54 @@ export function HabitsPage({ stats, pending, days, custom, requested }: Designed
     if (!habitsIn) return
     const ctl = new AbortController()
     const others = RANGES.filter((r) => requested.custom || r.days !== requested.days)
-    statsPrefetch(others.map((r) => ({ url: habitsPath(r.days, null) })), ctl.signal)
+    statsPrefetch(others.flatMap((r) => [{ url: habitsPath(r.days, null) }, { url: depthPath(r.days, null) }]), ctl.signal)
     return () => ctl.abort()
   }, [habitsIn, requested.days, requested.custom])
+  // Page-turn stats, asked for and shown like the habits above.
+  const askedDepth = useStatsGet<DepthAnswer>(depthPath(requested.days, requested.custom))
+  const depthNow = statsCacheGet<DepthAnswer>(depthPath(days, custom))
+  const depth = depthNow ?? askedDepth.data
+  const depthPending = depthNow === undefined && askedDepth.pending
+  // Whether this reader had page turns last time (null: a first visit). Not known, the
+  // sections under these two wait for the answer; a request that failed leaves both out.
+  const [pagesMem] = useState(rememberedPages)
+  const noPages = depth ? !depth.available : pagesMem === false
+  const hideDepth = !depth && askedDepth.failed
+  const holdDepth = !depth && !askedDepth.failed && pagesMem !== true
+  useEffect(() => {
+    if (!depth) return
+    try {
+      localStorage.setItem(PAGES_KEY, depth.available ? '1' : '0')
+    } catch {
+      // storage unavailable: the next visit waits for the answer again
+    }
+  }, [depth])
+  const [, redraw] = useState(0)
+  // A new bedtime shows at once; dropping the answers makes the Stats frame ask for this range again.
+  const onBedtime = (bedtime: string | null) => {
+    const path = depthPath(days, custom)
+    dropStatsCache('/stats/depth')
+    if (depth?.one_more) statsCacheSet(path, { ...depth, one_more: { ...depth.one_more, bedtime } })
+    redraw((n) => n + 1)
+  }
   const left = Math.floor(((width - 11 * GAP) / 12) * 7 + 6 * GAP)
   const right = width - left - GAP
   const statsDim = pending ? DIM : UNDIM
   // /stats/habits starts with /stats for the requested range; sections drawing from
   // both stay dimmed until both have answered for it.
   const bothDim = pending || habitsQ.pending ? DIM : UNDIM
+  const depthDim = pending || depthPending ? DIM : UNDIM
   const allTime = days === 0 && !custom
   // Whether the phone's Slowest list was there last time (null: a first visit). Not
   // known, the skeleton leaves it out and the sections under Reading speed wait for
   // the answer, so nothing drawn moves when it lands.
   const [slowMem] = useState(rememberedSlow)
-  const holdSpeed = !desktop && !stats && slowMem === null
+  const holdSpeed = holdDepth || (!desktop && !stats && slowMem === null)
 
   // What the entries key on: the range an answer is for (sections that follow it), or once.
   const sig = stats ? rangeSig(days, custom) : null
   const sigBoth = stats && habits && !habitsQ.pending ? rangeSig(days, custom) : null
+  const sigDepth = depth && !depthPending ? rangeSig(days, custom) : null
   const once = stats ? ONCE : null
 
   // The Pace chart's days: /stats keeps a year of days for All, so All reads "the last 12 months".
@@ -116,7 +147,13 @@ export function HabitsPage({ stats, pending, days, custom, requested }: Designed
               {side}
             </>
           )}
-          {desktop ? (
+          {!holdDepth && !hideDepth && (
+            <div data-box="row-depth" className={desktop ? 'grid items-start' : cn('flex flex-col', noPages ? 'gap-8' : 'gap-10')} style={desktop ? cols : undefined}>
+              <OneMoreChapter data={depth} width={desktop ? left - 24 : width} desktop={desktop} tight={right < 420} dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
+              <DeepReading data={depth} width={desktop ? right : width} desktop={desktop} tight={right < 420} dim={depthDim} sig={sigDepth} />
+            </div>
+          )}
+          {holdDepth ? null : desktop ? (
             <div data-box="row-b" className="grid items-start" style={cols}>
               <PaceSection stats={stats} width={left} desktop rangeWords={rangeWords} dim={statsDim} sig={sig} />
               <Speed stats={stats} desktop sig={once} slowMem={slowMem} />
@@ -134,6 +171,16 @@ export function HabitsPage({ stats, pending, days, custom, requested }: Designed
       )}
     </div>
   )
+}
+
+const PAGES_KEY = 'tome_stats_habits_pages'
+function rememberedPages(): boolean | null {
+  try {
+    const v = localStorage.getItem(PAGES_KEY)
+    return v === '1' ? true : v === '0' ? false : null
+  } catch {
+    return null
+  }
 }
 
 /** A section's entry and the callback ref for its element (the entry runs on it). */
