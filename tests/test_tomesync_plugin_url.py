@@ -261,5 +261,6 @@ def test_build_bumped_for_rebake():
     # so a crash after a highlight import no longer deletes the highlights.
     # 1.21.0 / build 58: a book that is on the device but not in Tome gets a
     # book record without a file, so a sideloaded book syncs from the plugin.
-    assert TOMESYNC_PLUGIN_BUILD >= 58
-    assert TOMESYNC_PLUGIN_SEMVER == "1.21.0"
+    # 1.22.0 / build 59: bedtime and the "One more chapter" card.
+    assert TOMESYNC_PLUGIN_BUILD >= 59
+    assert TOMESYNC_PLUGIN_SEMVER == "1.22.0"

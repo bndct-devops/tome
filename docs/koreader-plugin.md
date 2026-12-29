@@ -263,6 +263,7 @@ The plugin menu is context-aware. It self-registers in the **wrench menu** (afte
 | **Sync closed books** | Library sweep: adopts status, rating and progress from books on the device TomeSync has never synced (read before Tome, sideloaded). Only fills what Tome doesn't already have. |
 | **Apply Tome metadata now** | Writes Tome's title, author, series, tags, description and cover for the books on this device into KOReader's custom metadata, then shows a summary. Runs regardless of the automatic setting. See [Metadata sync](#metadata-sync-tome---koreader). |
 | **Show sync code (N)** | Renders the unsent sessions, positions and ratings as a QR code for a phone to scan. N is how many unsent items are waiting (sessions, positions and ratings that could not be sent). See [Sync code](#sync-code-hand-offline-reading-to-your-phone). |
+| **Bedtime** | Submenu for the card at a chapter end (build 59+): the time, whether **Good night** puts the reader to sleep, and **Stop after this chapter**. See [Bedtime and the card at a chapter end](#bedtime-and-the-card-at-a-chapter-end). |
 | **Settings** | Submenu with persistent options and diagnostics (see below). |
 | **About** | Version info (semver + build). |
 
@@ -311,6 +312,22 @@ TomeSync registers bindable gesture actions (KOReader **Settings → Taps and ge
 | **TomeSync: Sync highlights** | Pushes the current book's highlights and notes to Tome immediately. |
 | **TomeSync: Sync reading history** | Imports KOReader's per-page reading history into Tome's Stats (time and pages only). |
 | **TomeSync: Show sync code** | Shows the sync code (offline hand-off to a phone). |
+| **TomeSync: Stop after this chapter** | Arms or disarms the one-time stop at the end of the current chapter (listed under *Reader*). |
+
+---
+
+## Bedtime and the card at a chapter end
+
+Set a bedtime under **TomeSync > Bedtime** (off by default). From that time until 4 in the morning, turning past the last page of a chapter shows a card with the time, the chapter you finished and how long you have been reading:
+
+- **Good night** puts the reader to sleep. Switch off **Sleep the reader after Good night** to only close the card.
+- **One more chapter** closes the card and asks again at the next chapter end. The card then also says how often you chose it tonight.
+
+**Stop after this chapter** shows the card once at the end of the chapter you are in, at any time of day and without a bedtime.
+
+The card comes only when you turn the page yourself, not after a jump from the table of contents, a search or a link. Books without a table of contents have no card.
+
+The bedtime is the same one as in Tome: a change on either side reaches the other the next time the plugin syncs. If you changed it on both, the one set on the reader wins. What you answered is kept on the reader until it is online and then sent to Tome; the card never turns Wi-Fi on. It needs a Tome server from the same release or newer to sync; the card itself also works without one.
 
 ---
 
