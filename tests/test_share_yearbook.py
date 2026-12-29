@@ -21,7 +21,7 @@ from backend.models.library import SavedFilter, ShareLink
 from backend.models.user import User, UserPermission
 from backend.models.yearbook import YearbookPrivateSeries
 from tests.test_yearbook import (
-    SECRET, Y, _book, _leaks, _member, _read_evenings, _session, _year_with_a_private_series,
+    SECRET, Y, _book, _late_nights, _leaks, _member, _read_evenings, _session, _year_with_a_private_series,
 )
 
 # Every test runs inside an open Yearbook season (tests/conftest.py:in_season);
@@ -531,3 +531,58 @@ def test_whitelist_keeps_only_the_named_one_star_and_fact_fields():
     assert got == {"one_star": {"count": 1, "books": [{"book": 3, "rating": 1.0, "seconds": 60,
                                                        "finished": False, "marked": True}]},
                    "books": {"3": {"title": "A", "finished_on": "2025-02-01", "seconds": 60}}}
+
+
+def test_one_more_in_a_link_names_no_private_book(client: TestClient, db: Session, admin_user, make_book):
+    from backend.api.share import _YEARBOOK_SPEC
+
+    user, _ = admin_user
+    secret, glass, paper = _late_nights(make_book, db, user.id)
+    client.post(URL, json={"private": [SECRET]})
+    stored = json.loads(db.query(ShareLink).one().payload_json)
+    one = stored["one_more"]
+    assert one == client.get(f"/api/stats/yearbook?year={Y}&private={SECRET}").json()["one_more"]
+    assert set(one) == set(_YEARBOOK_SPEC["one_more"])
+    assert one["count"] == 22  # still counted
+    assert one["record"]["book"] == glass.id
+    assert [b["book"] for b in one["books"]] == [glass.id, paper.id]
+    assert one["deep"]["longest"]["book"] == glass.id
+    assert _leaks(stored, {SECRET}, {secret.title}, {secret.id}, {secret.cover_path}) == []
+
+    # Only private books: the counts, and no book at all.
+    glass.series = paper.series = SECRET
+    db.flush()
+    assert client.post(f"{URL}/refresh", json={"private": [SECRET]}).status_code == 200
+    db.expire_all()
+    one = json.loads(db.query(ShareLink).one().payload_json)["one_more"]
+    assert (one["count"], one["record"], one["books"]) == (22, None, [])
+
+
+def test_whitelist_drops_unknown_fields_of_one_more():
+    from backend.api.share import _YEARBOOK_SPEC, _whitelist
+
+    clean = {"count": 22, "nights": 3, "reading_nights": 10, "past_seconds": 60,
+             "record": {"date": "2025-01-09", "count": 7, "until": "00:25", "book": 3},
+             "books": [{"book": 3, "count": 7}], "usual_lights_out": "23:00",
+             "deep": {"share": 0.8, "seconds": 60, "total_seconds": 75,
+                      "longest": {"seconds": 60, "date": "2025-01-09", "book": 3}}}
+    noisy = json.loads(json.dumps(clean))
+    noisy["by_night"] = [{"date": "2025-01-08"}]
+    noisy["record"]["title"] = noisy["books"][0]["title"] = "Whisper Volume 1"
+    noisy["deep"]["by_hour"] = [1]
+    noisy["deep"]["longest"]["title"] = "Whisper Volume 1"
+    assert _whitelist({"one_more": noisy}, _YEARBOOK_SPEC) == {"one_more": clean}
+
+
+def test_a_link_made_before_one_more_is_served_as_it_was(client: TestClient, db: Session, admin_user, make_book):
+    user, _ = admin_user
+    _late_nights(make_book, db, user.id)
+    token = client.post(URL, json={}).json()["token"]
+    link = db.query(ShareLink).one()
+    old = json.loads(link.payload_json)
+    del old["one_more"]
+    link.payload_json = json.dumps(old)
+    db.flush()
+    r = _public(client, token)
+    assert r.status_code == 200
+    assert r.json()["yearbook"] == old

@@ -13,7 +13,7 @@ import { StoryMotionContext } from './motion'
 import { CoverContext, pageUrls, type CoverEnv, type Stage } from './covers'
 import { useFinePointer, useMouseExtras, useReducedMotion } from './useMouseExtras'
 import { BingePage, BooksPage, ComebackPage, ErasPage, GanttPage, GapsPage, OpenPage } from './StoryPagesA'
-import { CardPage, DaysPage, FastPage, FavsPage, NightPage, OneStarPage, PacePage, ProjPage } from './StoryPagesB'
+import { CardPage, DaysPage, FastPage, FavsPage, NightPage, OneMorePage, OneStarPage, PacePage, ProjPage } from './StoryPagesB'
 import { WheelPager, inScroller } from './wheelPager'
 import './yearbook.css'
 
@@ -22,7 +22,7 @@ export const YEARBOOK_DISCUSSIONS_URL = 'https://github.com/bndct-devops/tome/di
 
 const PAGE_COMPONENTS: Record<PageId, (p: { m: Model }) => ReactNode> = {
   open: OpenPage, books: BooksPage, eras: ErasPage, gantt: GanttPage, gaps: GapsPage, binge: BingePage,
-  comeback: ComebackPage, night: NightPage, pace: PacePage, fast: FastPage, days: DaysPage, proj: ProjPage,
+  comeback: ComebackPage, night: NightPage, onemore: OneMorePage, pace: PacePage, fast: FastPage, days: DaysPage, proj: ProjPage,
   favs: FavsPage, onestar: OneStarPage, card: CardPage,
 }
 
@@ -125,7 +125,7 @@ export interface YearbookStoryProps {
 
 /** Every page kind in story order, so a page that disappears (a series made
  *  private) gives way to the next one that is still there. */
-const PAGE_ORDER: PageId[] = ['open', 'books', 'eras', 'gantt', 'gaps', 'binge', 'comeback', 'night', 'pace', 'fast', 'days', 'proj', 'favs', 'onestar', 'card']
+const PAGE_ORDER: PageId[] = ['open', 'books', 'eras', 'gantt', 'gaps', 'binge', 'comeback', 'night', 'onemore', 'pace', 'fast', 'days', 'proj', 'favs', 'onestar', 'card']
 
 function indexFor(pages: PageSpec[], id: PageId | null, fallback: number): number {
   if (!pages.length) return 0
