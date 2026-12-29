@@ -5,7 +5,7 @@ import uuid
 import pytest
 from sqlalchemy.orm import Session
 
-from backend.core.security import hash_password
+from backend.core.security import create_access_token, hash_password
 from backend.models.book import Book
 from backend.models.chapter_stop import ChapterStop
 from backend.models.tome_sync import ApiKey
@@ -114,3 +114,36 @@ def test_reader_key_and_web_token_are_refused(client, db, reader):
                        headers={"Authorization": "Bearer tk_xteink"}).status_code == 401
     assert client.post(URL, json={"events": [_event()]}).status_code == 401
     assert db.query(ChapterStop).count() == 0
+
+
+# ── The same answers from the web reader ─────────────────────────────────────
+
+WEB_URL = "/api/reading/chapter-stops"
+
+
+def test_web_reader_answers_are_stored_for_the_signed_in_user(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    event = _event(book_id=book.id, device="web")
+    r = client.post(WEB_URL, json={"events": [event]})
+    assert (r.status_code, r.json()) == (200, {"stored": 1, "known": 0, "skipped": 0})
+    row = db.query(ChapterStop).one()
+    assert (row.user_id, row.book_id, row.choice, row.device) == (admin_user[0].id, book.id, "more", "web")
+    r = client.post(WEB_URL, json={"events": [event, _event(choice="later")]})
+    assert r.json() == {"stored": 0, "known": 1, "skipped": 1}
+
+
+def test_web_route_wants_a_sign_in_not_a_plugin_key(client, db, reader):
+    assert client.post(WEB_URL, json={"events": [_event()]}, headers=reader[1]).status_code == 401
+    assert db.query(ChapterStop).count() == 0
+
+
+def test_web_route_leaves_a_hidden_book_out(client, db, reader):
+    user, _ = reader
+    other, _ = _member(db, "someoneelse")
+    hidden = Book(title="Private Notes", status="active", added_by=other.id)
+    db.add(hidden)
+    db.flush()
+    r = client.post(WEB_URL, json={"events": [_event(book_id=hidden.id)]},
+                    headers={"Authorization": f"Bearer {create_access_token(subject=user.id)}"})
+    assert r.json()["stored"] == 1
+    assert db.query(ChapterStop).one().book_id is None
