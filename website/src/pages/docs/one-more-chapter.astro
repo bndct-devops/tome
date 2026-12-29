@@ -1,0 +1,156 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro'
+import SectionHero from '../../components/SectionHero.astro'
+import DocsMeta from '../../components/DocsMeta.astro'
+import Callout from '../../components/Callout.astro'
+import { ThemedShot } from '../../components/ThemedShot'
+import { withBase } from '../../lib/path'
+---
+<DocsLayout title="One more chapter" description="How often you read on past a chapter end late at night, a bedtime card on your e-reader, and how much of your reading was deep: what is counted and how.">
+  <SectionHero section="features" />
+  <h1>One more chapter</h1>
+  <p>
+    Tome counts how often you finish a chapter late at night and read on. If you set a bedtime,
+    your e-reader asks at the end of a chapter whether you want one more. The same page turns also
+    show how much of your reading was unbroken, and draw a picture of each sitting.
+  </p>
+  <DocsMeta />
+
+  <div class="docs-shot">
+    <ThemedShot client:load name="one-more-chapter-habits" alt="Stats, Habits: One more chapter with its count, nights, extra reading, record night and chart, next to Deep reading with its share, typical stretch, breaks per hour and longest stretch" />
+  </div>
+
+  <h2>What counts as one more chapter</h2>
+  <p>
+    One more chapter is a chapter end you read past after your <strong>usual lights-out</strong>, or
+    after your <strong>bedtime</strong> once you set one. Three rules keep the count honest:
+  </p>
+  <ul>
+    <li>You read on for at least three more minutes in the same sitting. Turning the page to see
+      how the next chapter starts does not count.</li>
+    <li>You got there by turning pages. A jump through the table of contents does not count.</li>
+    <li>The sitting has at least five minutes of reading. A pause of more than 30 minutes, or
+      another book, starts a new sitting.</li>
+  </ul>
+  <p>
+    A night runs until 4 am, as in <a href={withBase("/docs/stats")}>Reading stats</a>. A sitting
+    that starts before 4 am stays with that night, even when it ends later.
+  </p>
+
+  <h3>Your usual lights-out</h3>
+  <p>
+    Without a bedtime, Tome works out when you normally stop. For each night it looks at up to 30
+    earlier nights and takes the time your last sitting ended on each of them. The middle one of
+    those times is your usual lights-out: half of the nights ended earlier, half later. Days when
+    you stopped before 8 pm are left out. Tome needs at least seven such nights before it starts
+    counting.
+  </p>
+  <p>
+    A bedtime counts from the day you set it. Earlier nights keep being measured against your
+    usual lights-out.
+  </p>
+
+  <h3>Where you see it</h3>
+  <ul>
+    <li><strong>Stats › Habits</strong> has the count for the range, the number of nights, the
+      reading time after the first one of each night, your record night, how often you stop in the
+      middle of a chapter, and a chart over time.</li>
+    <li><strong>The day card in the <a href={withBase("/docs/calendar")}>Calendar</a></strong> says
+      how many more chapters you read that night and until when.</li>
+    <li><strong>The book page</strong> has the count for that book under <strong>How you read
+      it</strong>.</li>
+  </ul>
+
+  <h2>The card on the reader</h2>
+  <p>
+    With a bedtime set, KOReader shows a card when you turn past the end of a chapter after that
+    time, up to 4 am. It shows the time, the chapter you finished and how long this sitting has
+    been, and gives you two buttons:
+  </p>
+  <ul>
+    <li><strong>Good night</strong> puts the reader to sleep.</li>
+    <li><strong>One more chapter</strong> closes the card. It asks again at the next chapter end.</li>
+  </ul>
+  <figure style="margin: 1.5rem auto; max-width: 360px; text-align: center;">
+    <ThemedShot client:load name="one-more-chapter-card" alt="The card in KOReader at the end of a chapter after bedtime, with the time, the finished chapter and the buttons Good night and One more chapter" className="w-full block" />
+  </figure>
+
+  <h3>Set a bedtime</h3>
+  <p>
+    On the reader, open <strong>TomeSync → Bedtime</strong> and set the <strong>Time</strong>. You
+    can also set it in Tome, under <strong>One more chapter</strong> on <strong>Stats ›
+    Habits</strong>. It is the same bedtime: a change in one place reaches the other at the next
+    sync.
+  </p>
+  <p>
+    The card is off until a bedtime is set. To turn it off again, choose <strong>Turn off</strong> where
+    you set the time on the reader, or <strong>Clear</strong> in Tome. If you want the card but not the sleep,
+    switch off <strong>Sleep the reader after Good night</strong> in the same menu.
+  </p>
+
+  <h3>Stop after this chapter</h3>
+  <p>
+    <strong>TomeSync → Bedtime → Stop after this chapter</strong> shows the card once, at the end of
+    the chapter you are in. It works at any time of day and needs no bedtime. The second button is
+    then <strong>Keep reading</strong>. To reach it faster, put <strong>TomeSync: Stop after this
+    chapter</strong> on a gesture in KOReader's gesture manager.
+  </p>
+
+  <Callout variant="info" title="Plugin build 59 or newer">
+    The card needs TomeSync build 59 or newer. See <a href={withBase("/docs/koreader#updating")}>Keeping
+    the plugin updated</a>. Books without a table of contents never ask.
+  </Callout>
+
+  <h2>Deep reading</h2>
+  <p>
+    Tome splits every sitting into stretches and breaks, from the timing of your page turns.
+  </p>
+  <ul>
+    <li>A <strong>break</strong> is a pause of more than 45 seconds between two pages, or a page
+      left open far longer than usual: at least three times your usual time for a page in that
+      book, and never less than 75 seconds.</li>
+    <li>A <strong>stretch</strong> is the reading between two breaks.</li>
+    <li>A stretch of <strong>20 minutes or more</strong> is <strong>deep</strong>.</li>
+  </ul>
+  <p>
+    <strong>Deep reading</strong> on Stats › Habits is the share of your reading time spent in deep
+    stretches. Next to it are your typical stretch, your breaks per hour, your longest stretch
+    and the deep share for each hour of the day. The book page shows the share, the breaks and
+    the longest stretch for that book.
+  </p>
+
+  <h2>The picture of a sitting</h2>
+  <p>
+    Each sitting with page turns has a picture. Time runs from left to right, and the longer you
+    read without a break, the deeper the shape goes. You find it on the Calendar's day card and on
+    the book page under <strong>Latest sittings</strong>. Click a small picture to open the full one.
+  </p>
+  <div class="docs-shot">
+    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: stretches hanging below a line with gaps for breaks, ticks and dots for chapter ends under it, and a line at the usual lights-out" />
+  </div>
+  <ul>
+    <li><strong>Settling in</strong>: the first three minutes of every stretch.</li>
+    <li><strong>Reading</strong>: the rest of a stretch that did not reach 20 minutes.</li>
+    <li><strong>Deep</strong>: the rest of a stretch of 20 minutes or more.</li>
+    <li><strong>Flipping</strong>: four or more pages in a row, each turned in less than about half
+      your usual time.</li>
+    <li><strong>Break</strong>: a gap in the shape.</li>
+  </ul>
+  <p>
+    Under the shape, a <strong>tick</strong> is a chapter end you read past and a <strong>dot</strong> is
+    one more chapter. The upright line is your bedtime, or your usual lights-out when no bedtime
+    was set. It appears when the sitting reached that time.
+  </p>
+
+  <h2>What it needs</h2>
+  <ul>
+    <li><strong>KOReader with the TomeSync plugin.</strong> The timing of page turns comes from
+      KOReader's own statistics. Turn on the <a href={withBase("/docs/koreader#reading-history")}>reading-history
+      sync</a> to send it to Tome. Your older KOReader reading counts too.</li>
+    <li><strong>Not yet in these figures:</strong> reading in the web reader, in the iOS app or on
+      Xteink readers. It still counts in the rest of your stats.</li>
+    <li><strong>For chapter ends, an EPUB with a table of contents</strong> and at least five
+      chapters. Very short sections, such as a title page, are not counted as chapters. Deep
+      reading works without chapters.</li>
+  </ul>
+</DocsLayout>
