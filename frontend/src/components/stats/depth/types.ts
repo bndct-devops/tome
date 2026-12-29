@@ -20,7 +20,10 @@ export interface Sitting {
   chapter_ends: ChapterEnd[]
   taps: CardTap[]
 }
-export interface SittingsAnswer { sittings: Sitting[] }
+/** A reading day's sums; `until` is the local wall clock ("HH:MM") its reading ended at. */
+export interface DayDepth { one_more: number; until: string | null; deep_seconds: number; seconds: number }
+/** `day` comes with a question for one day. */
+export interface SittingsAnswer { sittings: Sitting[]; day?: DayDepth | null }
 
 export interface DepthHour { hour: number; seconds: number; deep_seconds: number }
 export interface DeepBlock {
@@ -55,5 +58,3 @@ export interface BookDepthAnswer {
   deep: { seconds: number; total_seconds: number; share: number | null; breaks_per_hour: number | null; longest: { seconds: number; started_at: string } | null } | null
   one_more: { count: number; nights: number; record: OneMoreNight | null } | null
 }
-/** A book page's one answer: the book's figures and its newest sittings. */
-export interface BookDepthSeed { depth: BookDepthAnswer; sittings: Sitting[] }

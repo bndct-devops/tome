@@ -8,7 +8,7 @@
 import { useCallback, type RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, onWrite } from '@/lib/api'
-import type { BookDepthAnswer, BookDepthSeed, SittingsAnswer } from '@/components/stats/depth/types'
+import type { BookDepthAnswer } from '@/components/stats/depth/types'
 import {
   bookHeroSelector, findBookCover, findSeriesCover, openBookWithCover, openSeriesWithCover, previewState,
   seriesPreviewState, type BookPreview,
@@ -64,14 +64,8 @@ export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, '
     estimate: `/books/${id}/estimate?tz_offset=${tzOffset()}`,
   }
 }
-/** How the book was read (page turns): its figures, then its newest sittings when there are any. */
-export function fetchBookDepth(id: number | string): Promise<BookDepthSeed> {
-  return api.get<BookDepthAnswer>(`/stats/depth/book/${id}?tz_offset=${tzOffset()}`).then(depth =>
-    depth.available
-      ? api.get<SittingsAnswer>(`/stats/depth/sittings?book_id=${id}&limit=5&tz_offset=${tzOffset()}`)
-        .then(r => ({ depth, sittings: r.sittings }), () => ({ depth, sittings: [] }))
-      : { depth, sittings: [] })
-}
+/** How the book was read (page turns): its deep reading and its one more chapter figures. */
+export const fetchBookDepth = (id: number | string) => api.get<BookDepthAnswer>(`/stats/depth/book/${id}?tz_offset=${tzOffset()}`)
 export const seriesDetailUrl = (name: string) => `/books/series-detail?name=${encodeURIComponent(name)}`
 /** The hero's full-size cover for a book answer. */
 export const heroCoverSrc = (b: { id: number; updated_at: string }) => `/api/books/${b.id}/cover?v=${encodeURIComponent(b.updated_at)}`

@@ -3,7 +3,7 @@
 //   npm run test:unit
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hourCols, matchSitting, mayHavePages, nightChart, nightSpan, oneMoreOf, sittingWindows, wholePct } from '../src/components/stats/depth/model.ts'
+import { hourCols, matchSitting, mayHavePages, nightChart, nightSpan, sittingWindows, wholePct } from '../src/components/stats/depth/model.ts'
 import type { Sitting } from '../src/components/stats/depth/types.ts'
 
 const sitting = (over: Partial<Sitting>): Sitting => ({
@@ -79,14 +79,4 @@ test('neighbouring rows share a window, rows far apart do not', () => {
     { from: '2026-11-10T14:00:00.000Z', to: '2026-11-20T21:00:00.000Z' },
   ])
   assert.deepEqual(sittingWindows([{ book_id: 1, started_at: null, ended_at: null }]), [])
-})
-
-test("a day's more chapters, until its reading ended", () => {
-  const end = (one_more: boolean) => ({ at: '2026-11-20T23:10:00Z', title: null, one_more })
-  assert.equal(oneMoreOf([sitting({ chapter_ends: [end(false)] })]), null)
-  assert.equal(oneMoreOf([]), null)
-  assert.deepEqual(oneMoreOf([
-    sitting({ chapter_ends: [end(false), end(true), end(true)] }),
-    sitting({ started_at: '2026-11-21T00:10:00Z', ended_at: '2026-11-21T00:40:00Z', chapter_ends: [end(true)] }),
-  ]), { count: 3, until: '2026-11-21T00:40:00Z' })
 })

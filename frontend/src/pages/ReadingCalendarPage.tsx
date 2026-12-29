@@ -33,10 +33,10 @@ import { api } from '@/lib/api'
 import { cn, formatDuration } from '@/lib/utils'
 import type { StreakSummary } from '@/components/stats/shared'
 import { AttributedPagesMark } from '@/components/stats/AttributedPagesMark'
-import { clock } from '@/components/stats/depth/clock'
+import { CoverImage } from '@/components/CoverImage'
+import { wallClock } from '@/components/stats/depth/clock'
 import { SittingRow } from '@/components/stats/depth/SittingRow'
-import { oneMoreOf } from '@/components/stats/depth/model'
-import type { Sitting, SittingsAnswer } from '@/components/stats/depth/types'
+import type { SittingsAnswer } from '@/components/stats/depth/types'
 import { coverSrc } from '@/lib/covers'
 import { firstJsDay, rowOfJsDay } from '@/lib/weekStart'
 
@@ -95,8 +95,8 @@ interface DayResponse {
   sittings: { book_id: number; start: number; end: number }[]
   streak: { day: number; length: number; start: string; end: string; is_best: boolean } | null
   is_month_best: boolean
-  // The day's sittings with page turns, oldest first; empty without KOReader history.
-  depth: Sitting[]
+  // The day's sittings with page turns, oldest first (none without them), and the day's sums.
+  depth: SittingsAnswer
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
@@ -166,7 +166,7 @@ const loadDay = (day: string) =>
   ask<DayResponse>(`/stats/calendar/day?day=${day}&tz_offset=${tzOffset()}`, r => dayCache.set(day, r), async path => {
     // The page-turn sittings come with the day, so the card is drawn once, whole.
     // Their failure leaves the day as it is without them.
-    const depth = api.get<SittingsAnswer>(`/stats/depth/sittings?day=${day}&tz_offset=${tzOffset()}`).then(r => r.sittings, () => [])
+    const depth = api.get<SittingsAnswer>(`/stats/depth/sittings?day=${day}&tz_offset=${tzOffset()}`).catch(() => ({ sittings: [] }))
     const r = await api.get<Omit<DayResponse, 'depth'>>(path)
     return { ...r, depth: await depth }
   })
@@ -727,10 +727,11 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
   const bookIdx = new Map(data.books.map((b, i) => [b.book_id, i]))
   const pastMidnight = data.sittings.some(s => s.end > midnight)
   const main = data.books[0]
-  const oneMore = oneMoreOf(data.depth)
+  const oneMore = data.depth.day?.one_more ?? 0
+  const oneMoreUntil = data.depth.day?.until
   // Sittings the rows below already name are not listed a second time.
   const drawn = (s: { book_id: number; start: number; end: number }) =>
-    data.depth.some(d => d.book_id === s.book_id && Date.parse(d.started_at) / 1000 < s.end && Date.parse(d.ended_at) / 1000 > s.start)
+    data.depth.sittings.some(d => d.book_id === s.book_id && Date.parse(d.started_at) / 1000 < s.end && Date.parse(d.ended_at) / 1000 > s.start)
   const plain = data.sittings.filter(s => !drawn(s))
   const finished = data.books.filter(b => b.finished)
   const started = data.books.filter(b => b.started && !b.finished)
@@ -758,7 +759,11 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
   }
   for (const b of finished) { const l = bookLabel(b); badges.push({ icon: CircleCheck, label: t`Finished ${l}` }) }
   for (const b of started) { const l = bookLabel(b); badges.push({ icon: BookOpen, label: t`Started ${l}` }) }
-  if (pastMidnight) badges.push({ icon: Moon, label: t`Past midnight` })
+  // The chapters read past lights-out say the same as "Past midnight", and more.
+  if (oneMore > 0 && oneMoreUntil) {
+    const until = wallClock(oneMoreUntil)
+    badges.push({ icon: Moon, label: plural(oneMore, { one: `# more chapter, until ${until}`, other: `# more chapters, until ${until}` }) })
+  } else if (pastMidnight) badges.push({ icon: Moon, label: t`Past midnight` })
 
   // No page count for the day (web reader sessions have none): leave pages
   // and speed out rather than show a 0 that reads like a measurement.
@@ -820,15 +825,10 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
         {plain.length > 0 && <p className="mt-1 text-xs text-muted-foreground proportional-nums">
           {plain.map(s => `${hhmm(s.start)}\u00a0(${formatDuration(s.end - s.start).replace(/ /g, '\u00a0')})`).join(', ')}
         </p>}
-        {data.depth.length > 0 && (
+        {data.depth.sittings.length > 0 && (
           <div className="mt-4 space-y-4">
-            {data.depth.map(s => <SittingRow key={`${s.book_id}-${s.started_at}`} sitting={s} title={data.books.length > 1 ? s.title : null} />)}
+            {data.depth.sittings.map(s => <SittingRow key={`${s.book_id}-${s.started_at}`} sitting={s} title={data.books.length > 1 ? s.title : null} />)}
           </div>
-        )}
-        {oneMore && (
-          <p className="mt-4 text-sm text-foreground proportional-nums">
-            {(() => { const until = clock(oneMore.until); return plural(oneMore.count, { one: `# more chapter, until ${until}`, other: `# more chapters, until ${until}` }) })()}
-          </p>
         )}
       </div>
     </div>
@@ -851,9 +851,9 @@ function DayBookRow({ b }: { b: DayBook }) {
   return (
     <BookLink book={{ id: b.book_id, title: b.title, author: b.author, series: b.series, series_index: b.series_index }}
       className="grid grid-cols-[48px_minmax(0,1fr)] gap-3 rounded-2xl bg-background p-3 transition-colors hover:bg-muted/40 touch-feedback">
-      {b.has_cover
-        ? <span data-cover-id={b.book_id} className="block h-[72px] w-12 overflow-hidden rounded-md shadow"><img src={coverUrl(b.book_id)} alt="" className="h-full w-full object-cover" /></span>
-        : <span className="grid h-[72px] w-12 place-items-center rounded-md bg-muted"><BookOpen className="h-4 w-4 text-muted-foreground" /></span>}
+      <span data-cover-id={b.has_cover ? b.book_id : undefined} className={cn('relative block h-[72px] w-12 overflow-hidden rounded-md', b.has_cover && 'shadow')}>
+        <CoverImage src={b.has_cover ? coverUrl(b.book_id) : null} alt="" iconClassName="h-4 w-4" />
+      </span>
       <div className="min-w-0">
         <p className="truncate font-display text-sm text-foreground">{b.title}</p>
         {b.series && <p className="truncate text-xs text-muted-foreground">{b.series}{b.series_index != null && ` #${+b.series_index}`}</p>}

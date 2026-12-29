@@ -128,14 +128,3 @@ export function sittingWindows(rows: Span[]): { from: string; to: string }[] {
   }
   return out.map(([a, b]) => ({ from: new Date(a - PAD).toISOString(), to: new Date(b).toISOString() }))
 }
-
-/** A day's chapter ends read past after lights-out, and when that night's reading ended. */
-export function oneMoreOf(sittings: Sitting[]): { count: number; until: string } | null {
-  let count = 0
-  let until = ''
-  for (const s of sittings) {
-    count += s.chapter_ends.filter((c) => c.one_more).length
-    if (!until || ms(s.ended_at) > ms(until)) until = s.ended_at
-  }
-  return count > 0 ? { count, until } : null
-}

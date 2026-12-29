@@ -24,9 +24,11 @@ import { sourceLabel, useSessionActions, type SessionActions } from './actions'
 import { SessionTools, TrimPanel } from './SessionTools'
 import { PAGE, groupByDay, rememberShape, rememberedShape, shapeKnown, type Filter, type Sort } from './model'
 import { tipAttrs } from '@/components/stats/kit/tip'
-import { FullPicture } from '@/components/stats/depth/SittingRow'
-import { matchSitting, mayHavePages, sittingWindows } from '@/components/stats/depth/model'
-import type { Sitting, SittingsAnswer } from '@/components/stats/depth/types'
+import { clock } from '@/components/stats/depth/clock'
+import { SittingPicture } from '@/components/stats/depth/SittingPicture'
+import { matchSitting } from '@/components/stats/depth/model'
+import { useSittings } from '@/components/stats/depth/useSittings'
+import type { Sitting } from '@/components/stats/depth/types'
 
 /* eslint-disable lingui/no-unlocalized-strings -- placeholder text: drawn as blocks
    while loading and never read; it only gives each line its loaded width. Grid
@@ -231,33 +233,6 @@ export function SessionsPage() {
   )
 }
 
-// ── Page-turn pictures ───────────────────────────────────────────────────────
-
-/** The sittings behind the rows on screen, asked for once per row as pages arrive.
- *  Rows without page turns ask nothing. */
-function useSittings(rows: SessionEntry[] | undefined): Sitting[] {
-  const [found, setFound] = useState<Sitting[]>([])
-  const asked = useRef(new Set<string | number>())
-  useEffect(() => {
-    const todo = (rows ?? []).filter((r) => mayHavePages(r) && !asked.current.has(r.id))
-    if (!todo.length) return
-    for (const r of todo) asked.current.add(r.id)
-    void (async () => {
-      // One after the other: "Longest first" spreads its rows over many windows.
-      for (const w of sittingWindows(todo)) {
-        const q = new URLSearchParams({ from: w.from, to: w.to })
-        await api.get<SittingsAnswer>(`/stats/depth/sittings?${q}&tz_offset=${tz()}`)
-          .then((r) => setFound((old) => {
-            const has = new Set(old.map((s) => `${s.book_id}|${s.started_at}`))
-            return [...old, ...r.sittings.filter((s) => !has.has(`${s.book_id}|${s.started_at}`))]
-          }))
-          .catch(() => {}) // the rows stay as they are
-      }
-    })()
-  }, [rows])
-  return found
-}
-
 // ── Days and rows ─────────────────────────────────────────────────────────────
 
 function dayLabel(day: string) {
@@ -304,7 +279,7 @@ function Days({ view, desktop, a, sittings }: { view: View; desktop: boolean; a:
   )
 }
 
-const timeOf = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '-')
+const timeOf = (iso: string | null) => (iso ? clock(iso) : '-')
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '-')
 
 function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionEntry; i: number; desktop: boolean; a: SessionActions; sitting: Sitting | null; withDate?: boolean; ref?: Ref<HTMLDivElement> }) {
@@ -357,23 +332,28 @@ function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionE
           <span className="flex justify-end gap-0.5"><SessionTools s={s} a={a} keepSlot /></span>
         </div>
       ) : (
-        <div data-box={`srow-${i}`} onClick={onRow} className={cn('flex h-[62px] items-center gap-2.5', sitting && 'cursor-pointer')}>
+        <div data-box={`srow-${i}`} onClick={onRow} className={cn('flex min-h-[62px] items-center gap-2.5 py-2', sitting && 'cursor-pointer')}>
           {cover}
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-medium text-foreground">{title}</div>
-            <div className="mt-[3px] flex items-center gap-1 truncate whitespace-nowrap text-[12px] tabular-nums text-muted-foreground">
-              <span className="truncate">
-                {when} · {dur} · {device}
-                {status && <> · <span className="text-muted-foreground/70" {...(statusTitle ? tipAttrs({ title: statusTitle }) : {})}>{status}</span></>}
+            {/* Wraps where a 12-hour clock makes it longer than a phone is wide. */}
+            <div className="mt-[3px] flex items-center gap-1 text-[12px] leading-[1.4] tabular-nums text-muted-foreground">
+              <span className="min-w-0">
+                <span className="whitespace-nowrap">{when} · {dur}</span> · {device}
+                {status && ' · '}
+                {/* The button stays with the last word when the line wraps. */}
+                <span className="whitespace-nowrap">
+                  {status && <span className="text-muted-foreground/70" {...(statusTitle ? tipAttrs({ title: statusTitle }) : {})}>{status}</span>}
+                  {sitting && <span className="ml-1 inline-flex align-middle">{opener(null)}</span>}
+                </span>
               </span>
-              {opener(null)}
               {warn}
             </div>
           </div>
           <span className="flex shrink-0"><SessionTools s={s} a={a} keepSlot buttonClass={PHONE_TOOL} /></span>
         </div>
       )}
-      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><FullPicture sitting={sitting} /></div></Unfold>}
+      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} legend className="w-full" /></div></Unfold>}
       <TrimPanel s={s} a={a} />
     </div>
     </m.div>
