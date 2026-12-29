@@ -318,7 +318,7 @@ TomeSync registers bindable gesture actions (KOReader **Settings → Taps and ge
 
 ## Bedtime and the card at a chapter end
 
-Set a bedtime under **TomeSync > Bedtime** (off by default). From that time until 4 in the morning, turning past the last page of a chapter shows a card with the time, the chapter you finished and how long you have been reading:
+Set a bedtime under **TomeSync > Bedtime** (off by default). From that time until 4 in the morning, turning past the last page of a chapter shows a card at the foot of the page with the time, the chapter you finished and how long this sitting has lasted. After ten pages it also estimates how long the next chapter will take you:
 
 - **Good night** puts the reader to sleep. Switch off **Sleep the reader after Good night** to only close the card.
 - **One more chapter** closes the card and asks again at the next chapter end. The card then also says how often you chose it tonight.
