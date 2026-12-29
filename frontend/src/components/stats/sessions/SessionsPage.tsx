@@ -353,7 +353,7 @@ function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionE
           <span className="flex shrink-0"><SessionTools s={s} a={a} keepSlot buttonClass={PHONE_TOOL} /></span>
         </div>
       )}
-      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} legend className="w-full" /></div></Unfold>}
+      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>}
       <TrimPanel s={s} a={a} />
     </div>
     </m.div>

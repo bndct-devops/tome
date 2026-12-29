@@ -1,5 +1,5 @@
 // One sitting as a line with its small picture; a click opens the full picture
-// with its legend in the same place. The full one takes the small one's place in
+// in the same place. The full one takes the small one's place in
 // one step (the calendar's card glides its own edge).
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -27,7 +27,7 @@ export function SittingRow({ sitting, title }: {
         </span>
         {!open && <span className="mt-1.5 block"><SittingPicture sitting={sitting} compact className="w-full" /></span>}
       </button>
-      {open && <div className="mt-2"><SittingPicture sitting={sitting} legend className="w-full" /></div>}
+      {open && <div className="mt-2"><SittingPicture sitting={sitting} className="w-full" /></div>}
     </div>
   )
 }

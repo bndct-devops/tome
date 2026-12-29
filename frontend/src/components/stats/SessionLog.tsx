@@ -249,7 +249,7 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false }
             </div>
           </div>
           {small && <div onClick={onRow} className="cursor-pointer pb-3 sm:hidden">{small}</div>}
-          {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} legend className="w-full" /></div></Unfold>}
+          {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>}
           <TrimPanel s={s} a={actions} />
         </m.div>
         )

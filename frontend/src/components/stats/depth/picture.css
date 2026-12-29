@@ -1,53 +1,41 @@
-/* The sitting picture (SittingPicture.tsx): a line that climbs with the pages
-   read. One hue: the heavy accent line for deep reading, a lighter one for
-   shorter stretches, a dotted flat run for a break, an accent tint under the
-   time past bedtime. */
+/* The sitting picture (SittingPicture.tsx): a dot for every chapter end. A ring
+   is a chapter end, a filled dot one the reader read on past after bedtime. */
 .sp {
   --sp-mark: color-mix(in oklab, var(--foreground) 38%, var(--background));
-  /* What the picture stands on: the light line is mixed towards it. */
-  --sp-bg: var(--background);
+  --sp-dot: 10px;
+  --sp-gap: 5px;
   width: 100%;
   min-width: 0;
 }
-.bg-card .sp { --sp-bg: var(--card); }
-/* On a wide page the climb would lie almost flat: it keeps a readable slope. */
-.sp:not(.sp-compact) { max-width: 720px; }
 
-.sp-area { fill: color-mix(in oklab, var(--foreground) 5%, transparent); }
-.sp-area-past { fill: color-mix(in oklab, var(--chart-accent) 15%, transparent); }
-.sp-base { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+.sp-groups { display: flex; align-items: flex-start; gap: 18px; }
+.sp-group { flex: none; max-width: 40%; }
+.sp-group-after { flex: 1 1 0; max-width: none; min-width: 0; }
+.sp-label { margin-bottom: 7px; font-size: 11.5px; line-height: 1.3; color: var(--muted-foreground); white-space: nowrap; }
+.sp-rule { align-self: stretch; border-left: 1px dashed color-mix(in oklab, var(--foreground) 45%, transparent); }
 
-.sp-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.sp-line-deep { stroke: var(--chart-accent); stroke-width: 2.5; }
-.sp-line-light { stroke: color-mix(in oklab, var(--chart-accent) 55%, var(--sp-bg)); stroke-width: 1.5; }
-.sp-line-break { stroke: var(--sp-mark); stroke-width: 1; stroke-dasharray: 1 3; }
-.sp-compact .sp-line-deep { stroke-width: 2; }
-.sp-compact .sp-line-light { stroke-width: 1.25; }
-.sp-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
-
-.sp-end, .sp-more { stroke-width: 1.5; stroke-linecap: round; }
-.sp-end { stroke: var(--sp-mark); }
-.sp-more { stroke: var(--chart-accent); }
-.sp-compact .sp-more { stroke-width: 1; }
-
-.sp-axis text { fill: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
-.sp-thr { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.65; shape-rendering: crispEdges; }
-.sp-thr-label { fill: var(--muted-foreground); font-size: 11px; }
-
-.sp-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--muted-foreground);
+.sp-run { display: flex; flex-wrap: wrap; gap: var(--sp-gap); }
+.sp-dot {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--sp-dot);
+  height: var(--sp-dot);
+  border: 1.5px solid var(--sp-mark);
+  border-radius: 999px;
 }
-.sp-legend li { display: flex; align-items: center; gap: 0.4rem; }
-.sp-sw { display: inline-block; flex: none; box-sizing: border-box; }
-.sp-sw-deep { width: 0.9rem; height: 0; border-radius: 2px; border-top: 2.5px solid var(--chart-accent); }
-.sp-sw-end, .sp-sw-more { width: 0; height: 0.7rem; border-radius: 1px; }
-.sp-sw-end { border-left: 1.5px solid var(--sp-mark); }
-.sp-sw-more { border-left: 1.5px solid var(--chart-accent); }
+.sp-dot.sp-more { border: 0; background: var(--chart-accent); }
+
+.sp-facts { margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); }
+.sp-facts:first-child { margin-top: 0; }
+
+/* The small form: the dots alone on one line; what does not fit is cut off. */
+.sp-compact {
+  --sp-dot: 6px;
+  --sp-gap: 3px;
+  display: flex;
+  gap: 8px;
+  min-height: var(--sp-dot);
+  overflow: hidden;
+}
+.sp-compact .sp-run { flex-wrap: nowrap; }
+.sp-compact .sp-dot { border-width: 1px; }

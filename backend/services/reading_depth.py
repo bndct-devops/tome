@@ -65,9 +65,6 @@ BY_NIGHT_MAX = 400
 TOP_BOOKS_MAX = 5
 WINDOW_SITTINGS_MAX = 200
 THRESHOLD_NEAR_SECONDS = 2 * 3600
-# The sitting picture's line: one point every two minutes, at most this many.
-CLIMB_STEP_SECONDS = 120
-CLIMB_MAX_POINTS = 150
 TAP_NEAR_SECONDS = 120
 
 KOREADER = "koreader"
@@ -661,25 +658,6 @@ def _day_sums(data: ReadingDepth, d: date, sittings: list[Sitting]) -> dict:
     }
 
 
-def _climb(s: Sitting, segs: list[tuple[str, int, int]]) -> list[list[int]]:
-    """How far the reader had got by each moment, for the sitting's picture:
-    [seconds from the start, pages begun by then], sampled every
-    ``CLIMB_STEP_SECONDS`` (wider in a long sitting) and at every segment edge,
-    so a break is exactly flat. A run of equal counts keeps its two ends."""
-    starts = sorted(r[0] for r in s.rows)
-    span = max(s.end - s.start, 1)
-    step = max(CLIMB_STEP_SECONDS, -(-span // CLIMB_MAX_POINTS))
-    moments = set(range(0, span, step)) | {a - s.start for _, a, _ in segs} | {span}
-    out: list[list[int]] = []
-    for k in sorted(m for m in moments if 0 <= m <= span):
-        n = bisect_left(starts, s.start + k)
-        if len(out) >= 2 and out[-1][1] == n and out[-2][1] == n:
-            out[-1][0] = k
-        else:
-            out.append([k, n])
-    return out
-
-
 def _sitting_item(data: ReadingDepth, s: Sitting, titles: dict[int, str], taps: list) -> dict:
     visible = s.book_id in titles
     threshold = None
@@ -688,7 +666,6 @@ def _sitting_item(data: ReadingDepth, s: Sitting, titles: dict[int, str], taps: 
         at = night_instant(data.day, s.day, limit[0])
         if s.start - THRESHOLD_NEAR_SECONDS <= at <= s.end + THRESHOLD_NEAR_SECONDS:
             threshold = {"at": _iso(at), "clock": bedtime.format_hhmm(int(limit[0])), "kind": limit[1]}
-    segs = segments(s)
     return {
         "book_id": s.book_id if visible else None,
         "title": titles.get(s.book_id),
@@ -698,8 +675,7 @@ def _sitting_item(data: ReadingDepth, s: Sitting, titles: dict[int, str], taps: 
         "seconds": round(sum(st.seconds for st in s.stretches)),
         "deep_seconds": round(sum(st.seconds for st in s.stretches if st.deep)),
         "threshold": threshold,
-        "segments": [{"state": state, "start": _iso(a), "seconds": b - a} for state, a, b in segs],
-        "climb": _climb(s, segs),
+        "segments": [{"state": state, "start": _iso(a), "seconds": b - a} for state, a, b in segments(s)],
         "chapter_ends": [
             # A chapter's title would give a hidden book away.
             {"at": _iso(e.at), "title": e.title if visible else None, "one_more": data.is_one_more(s, e)}

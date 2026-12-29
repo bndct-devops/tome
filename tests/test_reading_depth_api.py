@@ -308,8 +308,6 @@ def test_a_sitting_as_a_picture(client, db, admin_user, make_book):
         "threshold": {"at": "2026-05-08T23:00:00Z", "clock": "23:00", "kind": "usual"},
         "segments": [{"state": "settling", "start": "2026-05-08T23:00:00Z", "seconds": 180},
                      {"state": "deep", "start": "2026-05-08T23:03:00Z", "seconds": 1620}],
-        # A page a minute: two more at every two-minute point, and the edge at three minutes.
-        "climb": [[0, 0], [120, 2], [180, 3]] + [[k, k // 60] for k in range(240, 1800, 120)] + [[1800, 30]],
         "chapter_ends": [{"at": "2026-05-08T23:10:00Z", "title": "Chapter 1", "one_more": True}],
         "taps": [{"at": "2026-05-08T22:58:00Z", "choice": "stop"},
                  {"at": "2026-05-08T23:10:00Z", "choice": "more"},
