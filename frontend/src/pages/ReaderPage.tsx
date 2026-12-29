@@ -21,6 +21,11 @@ import {
   THEMES, type ReaderTheme, readerVars, ReaderTopBar, ReaderBottomBar, ReaderPanel, ChromeIcon,
   ThemeSetting, FontSizeSetting, ChoiceSetting,
 } from '@/components/reader/ReaderChrome'
+import { ChapterEndCard } from '@/components/reader/ChapterEndCard'
+import { useChapterEndCard } from '@/components/reader/useChapterEndCard'
+import { useReaderTurns } from '@/components/reader/useReaderTurns'
+import { useAuth } from '@/contexts/AuthContext'
+import { EpubPages, stackPlace, type Place, type RendererRelocate } from '@/lib/readerTurns'
 import { AnnotationPainter, fillForColor, isWebAnnotation, type ReaderAnnotation } from '@/lib/readerAnnotations'
 
 // pdf.js renders pages off the main thread; point it at the bundled worker.
@@ -41,7 +46,10 @@ interface TocItem {
 }
 
 interface FoliateViewElement extends HTMLElement {
-  renderer?: { setStyles(css: string): void } | null
+  renderer?: (EventTarget & { setStyles(css: string): void }) | null
+  lastLocation?: { tocItem?: { id?: number; label?: string; href?: string } | null } | null
+  getSectionFractions(): number[]
+  resolveNavigation(target: string): { index?: number } | undefined
   book?: { toc?: TocItem[] } | null
   open(file: File): Promise<void>
   goTo(target: string | number): Promise<void>
@@ -359,9 +367,16 @@ interface WebtoonReaderProps {
   theme: ReaderTheme
   onProgress: (page: number, total: number) => void
   onReadComplete: () => void
+  onPlace: (place: Place) => void
 }
 
-function WebtoonReader({ bookId, totalPages, theme, onProgress, onReadComplete }: WebtoonReaderProps) {
+/** Where a scrolled stack of page elements is, for the page-turn record. */
+function placeOf(scroller: HTMLElement, pages: (HTMLElement | null)[]): Place | null {
+  const boxes = pages.map(el => ({ top: el ? el.offsetTop - scroller.offsetTop : 0, height: el?.offsetHeight ?? 0 }))
+  return stackPlace(scroller.scrollTop, scroller.clientHeight, boxes)
+}
+
+function WebtoonReader({ bookId, totalPages, theme, onProgress, onReadComplete, onPlace }: WebtoonReaderProps) {
   const themeColors = THEMES[theme]
   const webtoonToken = useReaderToken(bookId)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -390,13 +405,28 @@ function WebtoonReader({ bookId, totalPages, theme, onProgress, onReadComplete }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalPages])
 
+  // Page turns: at most once a frame, on scroll and when a page gets its height.
+  const stackRef = useRef<HTMLDivElement>(null)
+  const placeFrame = useRef(0)
+  const reportPlace = useCallback(() => {
+    if (placeFrame.current) return
+    placeFrame.current = requestAnimationFrame(() => {
+      placeFrame.current = 0
+      if (!containerRef.current || !stackRef.current) return
+      const place = placeOf(containerRef.current, Array.from(stackRef.current.children) as HTMLElement[])
+      if (place) onPlace(place)
+    })
+  }, [onPlace])
+  useEffect(() => () => { cancelAnimationFrame(placeFrame.current); placeFrame.current = 0 }, [])
+
   return (
     <div
       ref={containerRef}
       className="flex-1 overflow-y-auto"
       style={{ background: themeColors.bg }}
+      onScroll={reportPlace}
     >
-      <div className="flex flex-col items-center">
+      <div ref={stackRef} className="flex flex-col items-center">
         {webtoonToken && Array.from({ length: totalPages }, (_, i) => (
           <img
             key={i}
@@ -404,6 +434,7 @@ function WebtoonReader({ bookId, totalPages, theme, onProgress, onReadComplete }
             alt={(() => { const n = i + 1; return t`Page ${n}` })()}
             className="w-full max-w-2xl"
             loading={i < 3 ? 'eager' : 'lazy'}
+            onLoad={reportPlace}
             draggable={false}
           />
         ))}
@@ -435,10 +466,11 @@ interface PdfReaderProps {
   onError: (message: string) => void
   onProgress: (page: number, total: number) => void
   onReadComplete: () => void
+  onPlace: (place: Place) => void
 }
 
 const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(function PdfReader(
-  { bookId, initialPage, initialFraction, theme, fitMode, zoom, onDocLoaded, onError, onProgress, onReadComplete },
+  { bookId, initialPage, initialFraction, theme, fitMode, zoom, onDocLoaded, onError, onProgress, onReadComplete, onPlace },
   ref,
 ) {
   const themeColors = THEMES[theme]
@@ -607,10 +639,16 @@ const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(function PdfReader
     const el = containerRef.current
     if (!el || !numPages) return
     let raf = 0
+    const reportPlace = () => {
+      const place = placeOf(el, pageWrapRefs.current.slice(0, numPages))
+      if (place) onPlace(place)
+    }
+    if (displayW) reportPlace()
     const onScroll = () => {
       if (raf) return
       raf = requestAnimationFrame(() => {
         raf = 0
+        reportPlace()
         const mid = el.scrollTop + el.clientHeight / 2
         let acc = 0
         let page = 0
@@ -728,6 +766,12 @@ export default function ReaderPage() {
     themeRef.current = theme
     painterRef.current?.setTheme(theme)
   }, [theme])
+
+  // ── Page turns, and the card at a chapter end after bedtime ─────────────────
+  const { user } = useAuth()
+  const turns = useReaderTurns(bookId, user?.id, !preview)
+  const chapterCard = useChapterEndCard({ bookId, userId: user?.id, enabled: !preview, turns })
+  const chapterPage = chapterCard.page
 
   // ── EPUB-only state ─────────────────────────────────────────────────────────
   const [chapterLabel, setChapterLabel] = useState('')
@@ -938,6 +982,12 @@ export default function ReaderPage() {
     setComicCurrentPage(page)
     setProgress(comicPctFor(page, total))
   }, [])
+
+  // Page mode: one turn per page shown (webtoon mode reports its own scrolling).
+  useEffect(() => {
+    if (!isComic || comicTotalPages === 0 || comicMode !== 'page') return
+    turns.shown({ fraction: comicCurrentPage / comicTotalPages, screen: 1 / comicTotalPages })
+  }, [comicCurrentPage, comicTotalPages, isComic, comicMode, turns])
 
   // ── PDF progress (position stored as `pdf:{page}`) ────────────────────────────
 
@@ -1224,6 +1274,24 @@ export default function ReaderPage() {
 
       try {
         await view.open(epubFile)
+        // The renderer knows where a page begins and what led to it; the view's
+        // own relocate (above) only has where it ends.
+        const pages = new EpubPages()
+        view.renderer?.addEventListener('relocate', (e: Event) => {
+          const sections = view.getSectionFractions()
+          const page = pages.read((e as CustomEvent<RendererRelocate>).detail, sections)
+          if (!page) return
+          if (page.move === 'layout') { turns.relaid(page); return }
+          turns.shown(page)
+          const item = view.lastLocation?.tocItem
+          let start = 0
+          try { start = sections[(item?.href && view.resolveNavigation(item.href)?.index) || 0] ?? 0 } catch { /* counts from the start */ }
+          chapterPage(
+            item ? { id: String(item.id ?? item.href), title: item.label?.trim() || null, start } : null,
+            page.fraction,
+            page.move === 'turn',
+          )
+        })
       } catch (e: unknown) {
         { const msg2 = (e as Error).message; setLoadError(t`EPUB failed to open: ${msg2}`) }
         setLoading(false)
@@ -1289,6 +1357,13 @@ export default function ReaderPage() {
 
   function epubPrev() { viewRef.current?.prev() }
   function epubNext() { viewRef.current?.next() }
+
+  // "Good night": the book's page takes the reader's place in the history, and
+  // leaving saves the position like closing the reader does.
+  function goodNight() {
+    chapterCard.night()
+    navigate(`/books/${bookId}`, { replace: true })
+  }
 
   // ── Web-created highlights (create / note / delete) ────────────────────────
 
@@ -1580,6 +1655,7 @@ export default function ReaderPage() {
               theme={theme}
               onProgress={handleComicProgress}
               onReadComplete={handleComicReadComplete}
+              onPlace={turns.scrolled}
             />
           )}
 
@@ -1698,6 +1774,7 @@ export default function ReaderPage() {
               onError={(m) => setLoadError(m)}
               onProgress={handlePdfProgress}
               onReadComplete={handlePdfReadComplete}
+              onPlace={turns.scrolled}
             />
           )}
 
@@ -1907,6 +1984,8 @@ export default function ReaderPage() {
           </ReaderPanel>
         )}
       </div>
+
+      <ChapterEndCard ask={chapterCard.ask} onNight={goodNight} onMore={chapterCard.more} />
 
       <ReaderBottomBar
         onPrev={epubPrev}
