@@ -568,7 +568,8 @@ def sittings_payload(db: Session, user: User, day: DayCtx, *, on_day: Optional[d
                      book_id: Optional[int] = None, limit: int = 8,
                      window: Optional[tuple[float, float]] = None) -> dict:
     """GET /stats/depth/sittings: of a reading day, the newest of a book, or
-    those that start inside ``window`` (epoch seconds, both ends included)."""
+    those that start inside ``window`` (epoch seconds, both ends included). Only
+    a reading day also gets its sums, as ``day``."""
     data = ReadingDepth(db, user, day)
     if book_id is not None:
         if not data.visible_titles([book_id]):
@@ -582,8 +583,9 @@ def sittings_payload(db: Session, user: User, day: DayCtx, *, on_day: Optional[d
         )
         if window is not None:
             chosen = chosen[:WINDOW_SITTINGS_MAX]
+    out: dict = {"day": _day_sums(data, on_day, chosen)} if on_day is not None else {}
     if not chosen:
-        return {"sittings": []}
+        return {**out, "sittings": []}
 
     data.load_chapters(chosen)
     titles = data.visible_titles(s.book_id for s in chosen)
@@ -595,7 +597,18 @@ def sittings_payload(db: Session, user: User, day: DayCtx, *, on_day: Optional[d
         .order_by(ChapterStop.at, ChapterStop.id)
         .all()
     )
-    return {"sittings": [_sitting_item(data, s, titles, taps) for s in chosen]}
+    return {**out, "sittings": [_sitting_item(data, s, titles, taps) for s in chosen]}
+
+
+def _day_sums(data: ReadingDepth, d: date, sittings: list[Sitting]) -> dict:
+    """What the calendar says about a reading day; ``sittings`` are all of it."""
+    stretches = [st for s in sittings for st in s.stretches]
+    return {
+        "one_more": sum(n.count for n in data.nights(sittings).values()),
+        "until": hhmm(data.day, data.day_end[d]) if sittings else None,
+        "deep_seconds": round(sum(st.seconds for st in stretches if st.deep)),
+        "seconds": round(sum(st.seconds for st in stretches)),
+    }
 
 
 def _sitting_item(data: ReadingDepth, s: Sitting, titles: dict[int, str], taps: list) -> dict:

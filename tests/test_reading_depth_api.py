@@ -11,6 +11,7 @@ from backend.models.library import Library
 from backend.models.user import User
 
 FIRST = date(2026, 5, 1)
+NO_READING = {"one_more": 0, "until": None, "deep_seconds": 0, "seconds": 0}
 
 
 def _at(d: date, hour: int, minute: int = 0) -> int:
@@ -71,7 +72,7 @@ def test_no_page_rows(client, make_book):
     book = make_book(title="The Glass Orchard")
     assert _get(client, days=0) == {"available": False, "deep": None, "one_more": None}
     assert _get(client, f"/book/{book.id}") == {"available": False, "deep": None, "one_more": None}
-    assert _get(client, "/sittings", day="2026-05-01") == {"sittings": []}
+    assert _get(client, "/sittings", day="2026-05-01") == {"day": NO_READING, "sittings": []}
 
 
 def test_deep_numbers(client, db, admin_user, make_book):
@@ -226,7 +227,7 @@ def test_a_sitting_across_four_in_the_morning_stays_in_its_night(client, db, adm
     _read(db, admin_user[0], book, _at(FIRST, 27, 30), 60)           # 03:30 to 04:30
     data = _get(client, days=0)
     assert data["one_more"]["reading_nights"] == 1
-    assert _get(client, "/sittings", day="2026-05-02") == {"sittings": []}
+    assert _get(client, "/sittings", day="2026-05-02") == {"day": NO_READING, "sittings": []}
     sitting = _get(client, "/sittings", day="2026-05-01")["sittings"][0]
     assert (sitting["started_at"], sitting["ended_at"]) == ("2026-05-02T03:30:00Z", "2026-05-02T04:30:00Z")
 
@@ -337,6 +338,34 @@ def test_order_and_limit(client, db, admin_user, make_book):
 ])
 def test_sittings_wants_one_question(client, params):
     assert client.get("/api/stats/depth/sittings", params=params).status_code == 422
+
+
+# ── The day's sums ───────────────────────────────────────────────────────────
+
+def test_the_sums_of_a_reading_day(client, db, admin_user, make_book):
+    user, _ = admin_user
+    book, late = make_book(title="The Glass Orchard"), make_book(title="Harbour of Salt")
+    _chapters(db, book)
+    _chapters(db, late)
+    _seven_nights(db, user, book)
+    night = FIRST + timedelta(days=7)
+    _read(db, user, book, _at(night, 14), 10, page=300)               # ten minutes in the afternoon
+    _read(db, user, book, _at(night, 23, 0), 30, page=90)             # page 100 at 23:10
+    _read(db, user, late, _at(night, 25, 0), 70, page=190)            # page 200 at 01:10, to 02:10
+
+    data = _get(client, "/sittings", day="2026-05-08")
+    assert data["day"] == {"one_more": 2, "until": "02:10", "deep_seconds": 6000, "seconds": 6600}
+    assert len(data["sittings"]) == 3
+    assert _get(client, "/sittings", day="2026-05-01")["day"] \
+        == {"one_more": 0, "until": "23:00", "deep_seconds": 0, "seconds": 600}
+
+
+def test_only_a_day_has_sums(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _seven_nights(db, admin_user[0], book)
+    window = {"from": "2026-05-01T00:00:00Z", "to": "2026-05-03T00:00:00Z"}
+    for params in ({"book_id": book.id}, window):
+        assert _get(client, "/sittings", **params).keys() == {"sittings"}
 
 
 # ── Visibility ───────────────────────────────────────────────────────────────
