@@ -99,7 +99,7 @@ const none2 = (text: string) => <><span className="block">{text}</span><span cla
 export function NoPageTurns() {
   return (
     <p data-box="no-page-turns" className="max-w-[640px] text-[15px] leading-[1.45] text-muted-foreground">
-      <Trans>Chapter ends and unbroken stretches are measured from the timing of page turns, which comes from KOReader&apos;s reading history.</Trans>{' '}
+      <Trans>Chapter ends and unbroken stretches are measured from the timing of page turns, which comes from KOReader&apos;s reading history and from the web reader.</Trans>{' '}
       <a href={docsLink(DOCS.oneMoreChapter)} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap font-medium text-primary underline-offset-4 hover:underline"><Trans>How it works</Trans></a>
     </p>
   )

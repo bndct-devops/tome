@@ -364,6 +364,21 @@ msgstr "{0, plural, one {# livre} other {# livres}}"
 msgid "{0, plural, one {# candidate. Click to select.} other {# candidates. Click to select.}}"
 msgstr "{0, plural, one {# résultat. Cliquez pour le sélectionner.} other {# résultats. Cliquez pour en sélectionner un.}}"
 
+#. placeholder {0}: m.count
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "{0, plural, one {# chapter end read past after lights-out, on {nights} of {of} nights.} other {# chapter ends read past after lights-out, on {nights} of {of} nights.}}"
+msgstr ""
+
+#. placeholder {0}: m.count
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "{0, plural, one {# chapter end read past after your bedtime ({bed}), on {nights} of {of} nights.} other {# chapter ends read past after your bedtime ({bed}), on {nights} of {of} nights.}}"
+msgstr ""
+
+#. placeholder {0}: m.count
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "{0, plural, one {# chapter end read past after your usual lights-out ({usual}), on {nights} of {of} nights.} other {# chapter ends read past after your usual lights-out ({usual}), on {nights} of {of} nights.}}"
+msgstr ""
+
 #. placeholder {0}: done.length
 #: src/components/stats/library/LibraryPage.tsx
 msgid "{0, plural, one {# complete} other {# complete}}"
@@ -473,8 +488,8 @@ msgstr "{0, plural, one {# restant} other {# restants}}"
 
 #. placeholder {0}: oneMore.count
 #: src/pages/ReadingCalendarPage.tsx
-msgid "{0, plural, one {# more chapter, until {until}} other {# more chapters, until {until}}}"
-msgstr ""
+#~ msgid "{0, plural, one {# more chapter, until {until}} other {# more chapters, until {until}}}"
+#~ msgstr ""
 
 #. placeholder {0}: b.count
 #: src/components/stats/depth/charts.tsx
@@ -721,18 +736,18 @@ msgstr "{0, plural, one {livre} other {livres}}"
 
 #. placeholder {0}: m.count
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{0, plural, one {chapter end you read past after lights-out.} other {chapter ends you read past after lights-out.}}"
-msgstr ""
+#~ msgid "{0, plural, one {chapter end you read past after lights-out.} other {chapter ends you read past after lights-out.}}"
+#~ msgstr ""
 
 #. placeholder {0}: m.count
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{0, plural, one {chapter end you read past after your bedtime, {bed}.} other {chapter ends you read past after your bedtime, {bed}.}}"
-msgstr ""
+#~ msgid "{0, plural, one {chapter end you read past after your bedtime, {bed}.} other {chapter ends you read past after your bedtime, {bed}.}}"
+#~ msgstr ""
 
 #. placeholder {0}: m.count
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{0, plural, one {chapter end you read past after your usual lights-out, {usual}.} other {chapter ends you read past after your usual lights-out, {usual}.}}"
-msgstr ""
+#~ msgid "{0, plural, one {chapter end you read past after your usual lights-out, {usual}.} other {chapter ends you read past after your usual lights-out, {usual}.}}"
+#~ msgstr ""
 
 #. placeholder {0}: healthData.missing.length
 #: src/components/LibraryHealth.tsx
@@ -1085,7 +1100,6 @@ msgstr "{daily} terminés · {count} au total"
 msgid "{dailyStreak, plural, one {day} other {days}}"
 msgstr "{dailyStreak, plural, one {jour} other {jours}}"
 
-#: src/components/stats/depth/BookDepth.tsx
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "{day}, until {until}"
 msgstr ""
@@ -1128,8 +1142,8 @@ msgid "{deep} of {all}"
 msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{deep} of {all}."
-msgstr ""
+#~ msgid "{deep} of {all}."
+#~ msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "{deleteBookCount, plural, one {delete # book (removes files)} other {delete # books (removes files)}}"
@@ -1300,6 +1314,7 @@ msgstr "{fromDay} à {toDay}"
 msgid "{fromHour}:00 to {toHour}:00"
 msgstr "De {fromHour} h à {toHour} h"
 
+#: src/components/reader/ChapterEndCard.tsx
 #: src/components/ScanSyncCodeModal.tsx
 #: src/components/stats/library/Sections.tsx
 msgid "{h} h"
@@ -1308,6 +1323,10 @@ msgstr "{h} h"
 #: src/components/CrossPointImport.tsx
 msgid "{h} h {m} min"
 msgstr "{h} h {m} min"
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "{h} h {min} min"
+msgstr ""
 
 #: src/components/home/HomeTab.tsx
 msgid "{h} hours ago"
@@ -1485,6 +1504,10 @@ msgstr "{mergeCount, plural, one {fusionner # groupe} other {fusionner # groupes
 #: src/components/CrossPointImport.tsx
 msgid "{merged} merged file"
 msgstr "Fichiers fusionnés : {merged}"
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "{min} min"
+msgstr ""
 
 #: src/components/coverCard/Backs.tsx
 msgid "{mins} min"
@@ -1678,8 +1701,8 @@ msgid "{n, plural, one {# minute} other {# minutes}}"
 msgstr "{n, plural, one {# minute} other {# minutes}}"
 
 #: src/components/stats/depth/BookDepth.tsx
-msgid "{n, plural, one {# on {day}, until {until}} other {# on {day}, until {until}}}"
-msgstr ""
+#~ msgid "{n, plural, one {# on {day}, until {until}} other {# on {day}, until {until}}}"
+#~ msgstr ""
 
 #: src/components/CalibreCheck.tsx
 msgid "{n, plural, one {# publication date cannot be read} other {# publication dates cannot be read}}"
@@ -1973,7 +1996,11 @@ msgid "{never, plural, one {# of them you never marked as read; Tome counted it 
 msgstr "{never, plural, one {Vous n’avez jamais marqué # de ces livres comme lu ; Tome l’a comptabilisé d’après vos lectures.} other {Vous n’avez jamais marqué # de ces livres comme lus ; Tome les a comptabilisés d’après vos lectures.}}"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{nights, plural, one {of # with reading} other {of # with reading}}"
+#~ msgid "{nights, plural, one {of # with reading} other {of # with reading}}"
+#~ msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{nights, plural, one {on # night} other {on # nights}}"
 msgstr ""
 
 #: src/pages/DashboardPage.tsx
@@ -2004,6 +2031,10 @@ msgstr "{ok} approuvés sur {total}"
 msgid "{ok} uploaded"
 msgstr "{ok} téléversés"
 
+#: src/pages/ReadingCalendarPage.tsx
+msgid "{oneMore, plural, one {# more chapter, until {until}} other {# more chapters, until {until}}}"
+msgstr ""
+
 #: src/components/yearbook/StoryPagesB.tsx
 msgid "{otherCount, plural, one {One more book got one star from you this year.} other {# more books got one star from you this year.}}"
 msgstr "{otherCount, plural, one {Vous avez attribué une étoile à un autre livre cette année.} other {Vous avez attribué une étoile à # autres livres cette année.}}"
@@ -2011,6 +2042,10 @@ msgstr "{otherCount, plural, one {Vous avez attribué une étoile à un autre li
 #: src/pages/AdminPage.tsx
 msgid "{othersCount, plural, one {Delete # other} other {Delete # others}}"
 msgstr "{othersCount, plural, one {Supprimer # autre} other {Supprimer # autres}}"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "{p} %"
+msgstr ""
 
 #: src/components/goals/charts.tsx
 #: src/components/goals/Detail.tsx
@@ -2048,12 +2083,21 @@ msgid "{pc}% read"
 msgstr "{pc} % lu"
 
 #: src/components/stats/depth/charts.tsx
+#: src/pages/BookDetailPage.tsx
+msgid "{pct} %"
+msgstr ""
+
+#: src/components/stats/depth/charts.tsx
 msgid "{pct} % deep"
 msgstr ""
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{pct} % faster lately"
 msgstr "{pct} % plus rapide ces derniers temps"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "{pct} % of your reading was in unbroken stretches of 20 minutes or more: {deep} of {all}."
+msgstr ""
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{pct} % slower lately"
@@ -2228,6 +2272,11 @@ msgstr "{recent} pages par minute sur les 7 derniers jours de lecture <0>(+{pct}
 msgid "{recent} pages a minute over the last 7 reading days, {all} across {rangeWords}."
 msgstr "{recent} pages par minute sur les 7 derniers jours de lecture, contre {all} sur {rangeWords}."
 
+#. The record night: its date, the clock time the reading ended, the book
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "{recordDate}, until {recordUntil}, {recordTitle}"
+msgstr ""
+
 #: src/components/CalibreImport.tsx
 msgid "{relinked, plural, one {# moved file found again} other {# moved files found again}}"
 msgstr ""
@@ -2333,6 +2382,10 @@ msgstr "{shortOf, plural, one {# autre livre est marqué comme lu, mais le temps
 #: src/components/MetadataManager.tsx
 msgid "{shown} of {all} books"
 msgstr "{shown} livres sur {all}"
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "{sitting} this sitting"
+msgstr ""
 
 #: src/components/coverCard/Backs.tsx
 msgid "{sittings, plural, one {# sitting} other {# sittings}}"
@@ -2576,6 +2629,14 @@ msgstr "<0>{d}</0> à votre rythme"
 msgid "<0>{darkWpm}</0> words a minute after 21:00, <1>{daylightWpm}</1> in daylight."
 msgstr "<0>{darkWpm}</0> mots par minute après 21 h, <1>{daylightWpm}</1> en journée."
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0>{deepShare}</0> of your reading this year was in unbroken stretches of 20 minutes or more; the longest ran <1>{longest}</1>."
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0>{deepShare}</0> of your reading this year was in unbroken stretches of 20 minutes or more."
+msgstr ""
+
 #: src/components/stats/sessions/SessionsPage.tsx
 msgid "<0>{dur}</0> counted"
 msgstr "<0>{dur}</0> comptabilisées"
@@ -2616,6 +2677,11 @@ msgstr "<0>{volumeCount, plural, one {# tome} other {# tomes}}</0> en {dayCount,
 #: src/components/yearbook/StoryPagesA.tsx
 msgid "<0>{words}</0> words on the way."
 msgstr "<0>{words}</0> mots au fil des pages."
+
+#. A big number, then the sentence it starts: 936 / times you reached the end of a chapter...
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "<0><1/></0><2>times you reached the end of a chapter after <3>lights-out</3> and kept reading.</2>"
+msgstr ""
 
 #. A big number, then the line under it: 23 days / without a book
 #: src/components/yearbook/StoryPagesA.tsx
@@ -2843,16 +2909,16 @@ msgid "A browser that is not used for {webIdleDays} days is signed out on its ow
 msgstr "Un navigateur inutilisé pendant {webIdleDays} jours est automatiquement déconnecté."
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "A chapter end you read past after your bedtime."
-msgstr ""
+#~ msgid "A chapter end you read past after your bedtime."
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "A chapter end you read past after your usual lights-out."
-msgstr ""
+#~ msgid "A chapter end you read past after your usual lights-out."
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "A chapter you finished and read on from."
-msgstr ""
+#~ msgid "A chapter you finished and read on from."
+#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "A copy in Tome's own library needs {refSize}, and Calibre is then no longer needed for them."
@@ -2887,8 +2953,8 @@ msgid "A newer release is available. The link opens the release notes. Update by
 msgstr "Une nouvelle version est disponible. Le lien ouvre les notes de version. Pour mettre à jour, récupérez la nouvelle image et redémarrez le conteneur."
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "A pause of more than 45 seconds, or a page left open far longer than usual."
-msgstr ""
+#~ msgid "A pause of more than 45 seconds, or a page left open far longer than usual."
+#~ msgstr ""
 
 #: src/components/stats/taste/TastePage.tsx
 msgid "a rating"
@@ -3379,12 +3445,12 @@ msgid "An import will ask you to confirm. Read this report first."
 msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "An unbroken stretch of 20 minutes or more."
-msgstr ""
+#~ msgid "An unbroken stretch of 20 minutes or more."
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "An unbroken stretch that has not reached 20 minutes."
-msgstr ""
+#~ msgid "An unbroken stretch that has not reached 20 minutes."
+#~ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "an unknown time"
@@ -3540,6 +3606,10 @@ msgstr "Croissant"
 #: src/pages/SettingsPage.tsx
 msgid "Ask your server admin if you don't manage the Tome installation yourself."
 msgstr "Demandez à l’administrateur de votre serveur si vous ne gérez pas vous-même l’installation de Tome."
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "Asked by your reader"
+msgstr ""
 
 #: src/components/MetadataManager.tsx
 msgid "Assign chapter metadata"
@@ -4174,8 +4244,8 @@ msgid "Breaks"
 msgstr ""
 
 #: src/components/stats/depth/BookDepth.tsx
-msgid "Breaks per hour"
-msgstr ""
+#~ msgid "Breaks per hour"
+#~ msgstr ""
 
 #: src/pages/AdminPage.tsx
 msgid "Bring a Calibre library into Tome. First check it: Tome reads the library and reports what it finds. Then import: Tome copies the books into its own library, or uses them where they are. The Calibre folder is only read, never changed."
@@ -4351,12 +4421,28 @@ msgstr "URL du canal"
 msgid "Chapter"
 msgstr "Chapitre"
 
+#: src/components/reader/ChapterEndCard.tsx
+msgid "Chapter done"
+msgstr ""
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "Chapter done: {title}"
+msgstr ""
+
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Chapter end"
 msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Chapter ends are counted from the timing of page turns, which comes from KOReader's reading history."
+msgid "Chapter ends and unbroken stretches are measured from the timing of page turns, which comes from KOReader's reading history and from the web reader."
+msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+#~ msgid "Chapter ends are counted from the timing of page turns, which comes from KOReader's reading history."
+#~ msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "Chapter ends you read past after your bedtime or your usual lights-out."
 msgstr ""
 
 #: src/pages/BinderyPage.tsx
@@ -5145,8 +5231,8 @@ msgstr "Entrées obsolètes supprimées"
 msgid "Deep"
 msgstr ""
 
-#: src/components/stats/depth/BookDepth.tsx
 #: src/components/stats/depth/HabitsSections.tsx
+#: src/pages/BookDetailPage.tsx
 msgid "Deep reading"
 msgstr ""
 
@@ -5156,6 +5242,10 @@ msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Deep share by hour, faint with under an hour read"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Deep: 20 minutes or more without a break"
 msgstr ""
 
 #: src/pages/ReaderPage.tsx
@@ -5869,8 +5959,8 @@ msgid "Exporting..."
 msgstr "Exportation..."
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Extra reading"
-msgstr ""
+#~ msgid "Extra reading"
+#~ msgstr ""
 
 #: src/components/stats/overview/charts.tsx
 msgid "F"
@@ -6479,8 +6569,8 @@ msgid "From the first reading day to the finish · {pct}%"
 msgstr "De la première à la dernière lecture · {pct} %"
 
 #: src/components/stats/depth/BookDepth.tsx
-msgid "From the page turns in KOReader's reading history. Deep reading is time in unbroken stretches of 20 minutes or more. One more chapter counts the chapter ends you read past after your bedtime or your usual lights-out."
-msgstr ""
+#~ msgid "From the page turns in KOReader's reading history. Deep reading is time in unbroken stretches of 20 minutes or more. One more chapter counts the chapter ends you read past after your bedtime or your usual lights-out."
+#~ msgstr ""
 
 #: src/components/goals/GoalDialog.tsx
 msgid "From the word count at your reading speed."
@@ -6574,6 +6664,14 @@ msgstr "Objectif créé. Il apparaît sur l’accueil et dans les statistiques."
 #: src/pages/StatsPage.tsx
 msgid "Goals"
 msgstr "Objectifs"
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "Good night"
+msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "Good night {night}, One more chapter {more}"
+msgstr ""
 
 #: src/components/CalibreCheck.tsx
 msgid "Good to know"
@@ -6679,6 +6777,10 @@ msgstr "Masquer les détails"
 
 #: src/components/stats/sessions/SessionsPage.tsx
 msgid "Hide how this sitting went, {dur}"
+msgstr ""
+
+#: src/components/stats/SessionLog.tsx
+msgid "Hide how this sitting went, {length}"
 msgstr ""
 
 #: src/components/auth/AuthPanel.tsx
@@ -6810,8 +6912,8 @@ msgid "How to set it up"
 msgstr "Comment configurer"
 
 #: src/components/stats/depth/BookDepth.tsx
-msgid "How you read it"
-msgstr ""
+#~ msgid "How you read it"
+#~ msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "How you spread your 1-5 stars"
@@ -7291,8 +7393,8 @@ msgid "Latest night: <0>{endTime}</0>"
 msgstr "Lecture la plus tardive : <0>{endTime}</0>"
 
 #: src/components/stats/depth/BookDepth.tsx
-msgid "Latest sittings"
-msgstr ""
+#~ msgid "Latest sittings"
+#~ msgstr ""
 
 #: src/pages/WishlistPage.tsx
 msgid "Latest: vol {v}"
@@ -7599,7 +7701,6 @@ msgstr ""
 msgid "Longest streak"
 msgstr "Plus longue série de jours consécutifs"
 
-#: src/components/stats/depth/BookDepth.tsx
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Longest stretch"
 msgstr ""
@@ -7801,6 +7902,10 @@ msgstr "Suggestions de métadonnées"
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Metric"
 msgstr "Indicateur"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "Mid-chapter stops"
+msgstr ""
 
 #. Minutes, the short unit after a number (9 h 42 min)
 #: src/components/coverCard/Backs.tsx
@@ -8205,8 +8310,8 @@ msgid "Next: Volume {nextIdx}"
 msgstr "À suivre : tome {nextIdx}"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Nights"
-msgstr ""
+#~ msgid "Nights"
+#~ msgstr ""
 
 #: src/components/stats/HourDowHeatmap.tsx
 msgid "No activity"
@@ -8309,8 +8414,16 @@ msgid "No category data."
 msgstr "Aucune donnée par catégorie."
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "No chapter ends read past lights-out in this range."
+msgid "No chapter ends read past after your bedtime ({bed})."
 msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "No chapter ends read past after your usual lights-out ({usual})."
+msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+#~ msgid "No chapter ends read past lights-out in this range."
+#~ msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "No comparison data."
@@ -8841,6 +8954,10 @@ msgstr "Aucun"
 msgid "none finished"
 msgstr "aucun terminé"
 
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "none in this range"
+msgstr ""
+
 #: src/pages/DashboardPage.tsx
 msgid "None of the selected books has a file to download"
 msgstr "Aucun des livres sélectionnés n’a de fichier à télécharger"
@@ -9072,6 +9189,10 @@ msgstr "Aucun partage pour le moment. Utilisez l’icône de partage d’une ét
 msgid "nothing started yet"
 msgstr "aucun livre commencé pour l’instant"
 
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "Nothing to draw in this range."
+msgstr ""
+
 #: src/pages/YearbookPage.tsx
 msgid "Nothing to look back on in {year}"
 msgstr "Aucune lecture à retracer pour {year}"
@@ -9114,7 +9235,11 @@ msgid "of the last {n} days"
 msgstr "sur les {n} derniers jours"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "of your reading time was in unbroken stretches of 20 minutes or more."
+#~ msgid "of your reading time was in unbroken stretches of 20 minutes or more."
+#~ msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "of your sittings end inside a chapter"
 msgstr ""
 
 #: src/pages/ReaderPage.tsx
@@ -9260,10 +9385,25 @@ msgstr "Une seule image"
 msgid "One moment"
 msgstr "Un instant"
 
-#: src/components/stats/depth/BookDepth.tsx
+#: src/components/reader/ChapterEndCard.tsx
 #: src/components/stats/depth/HabitsSections.tsx
 #: src/components/stats/depth/SittingPicture.tsx
+#: src/components/yearbook/save/useYearbookSaver.tsx
+#: src/components/yearbook/StoryPagesB.tsx
+#: src/pages/BookDetailPage.tsx
 msgid "One more chapter"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "One more chapter, after your bedtime"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "One more chapter, after your usual lights-out"
+msgstr ""
+
+#: src/components/reader/ChapterEndCard.tsx
+msgid "One more chapter: {more} so far tonight"
 msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
@@ -9651,8 +9791,8 @@ msgid "Pages turned each week"
 msgstr "Pages tournées chaque semaine"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Pages turned much faster than you read them."
-msgstr ""
+#~ msgid "Pages turned much faster than you read them."
+#~ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "pages: {pages} from the reader's counter"
@@ -9708,8 +9848,12 @@ msgid "Past periods against the target"
 msgstr "Périodes passées comparées à l’objectif"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "past the first one"
+msgid "past the first chapter end of a night"
 msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
+#~ msgid "past the first one"
+#~ msgstr ""
 
 #: src/components/HardcoverSync.tsx
 msgid "Paste your Hardcover API token"
@@ -10278,6 +10422,14 @@ msgstr "Relire"
 #: src/components/BookCard.tsx
 msgid "Read book"
 msgstr "Lire le livre"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "Read on"
+msgstr ""
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Read on past the first one"
+msgstr ""
 
 #: src/components/home/HomeTab.tsx
 msgid "Read on the web"
@@ -11565,6 +11717,10 @@ msgid "Share of deep reading by hour, 04:00 to 04:00"
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
+msgid "Share of the reading time in unbroken stretches of 20 minutes or more, from the page turns of the reading history."
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
 msgid "Share this book as a public page with its metadata only"
 msgstr "Partager ce livre sur une page publique contenant uniquement ses métadonnées"
 
@@ -11609,6 +11765,10 @@ msgstr "Étagères"
 #: src/pages/SettingsPage.tsx
 msgid "Short app-specific passwords for OPDS, easier to type on an e-reader than your full password."
 msgstr "Mots de passe courts réservés à OPDS, plus faciles à saisir sur une liseuse que votre mot de passe habituel."
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Shorter stretches"
+msgstr ""
 
 #: src/components/home/HomeTab.tsx
 msgid "Show {title} here"
@@ -11660,6 +11820,10 @@ msgstr "Afficher moins"
 
 #: src/components/stats/sessions/SessionsPage.tsx
 msgid "Show how this sitting went, {dur}"
+msgstr ""
+
+#: src/components/stats/SessionLog.tsx
+msgid "Show how this sitting went, {length}"
 msgstr ""
 
 #: src/components/CalibreImport.tsx
@@ -12414,6 +12578,10 @@ msgstr ""
 msgid "The book is still listed in Tome, but its file is missing. Remove it in Admin > Library health, or put it back in Calibre."
 msgstr ""
 
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "The book that did it most"
+msgstr ""
+
 #: src/pages/BinderyPage.tsx
 msgid "The book type's own library is always added automatically."
 msgstr "La bibliothèque propre au type de livre est toujours ajoutée automatiquement."
@@ -12476,8 +12644,8 @@ msgid "The file is cut off or cannot be opened. These files are skipped."
 msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "The first three minutes of a stretch."
-msgstr ""
+#~ msgid "The first three minutes of a stretch."
+#~ msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "The hours appear once reading with page turns arrives."
@@ -13281,8 +13449,8 @@ msgid "Unassigned"
 msgstr "Non attribué"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Unbroken stretches are measured from the timing of page turns, which comes from KOReader's reading history."
-msgstr ""
+#~ msgid "Unbroken stretches are measured from the timing of page turns, which comes from KOReader's reading history."
+#~ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "unchanged"
@@ -13392,7 +13560,6 @@ msgid "Unserialized"
 msgstr "Hors série"
 
 #: src/components/stats/depth/charts.tsx
-#: src/components/stats/depth/HabitsSections.tsx
 msgid "until {until}"
 msgstr ""
 
@@ -14080,8 +14247,8 @@ msgid "You spent <0>{hoursRead, plural, one {# hour} other {# hours}}</0> inside
 msgstr "Vous avez passé <0>{hoursRead, plural, one {# heure} other {# heures}}</0> dans les pages d’un livre."
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "You stop mid-chapter {pct} % of the time."
-msgstr ""
+#~ msgid "You stop mid-chapter {pct} % of the time."
+#~ msgstr ""
 
 #: src/pages/SettingsPage.tsx
 msgid "You will have to sign in again here."
@@ -14229,6 +14396,10 @@ msgstr "Votre année de lecture, en pages à parcourir : les heures, les livres 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your real reading speed: words ÷ time"
 msgstr "Votre vitesse de lecture réelle : mots ÷ temps"
+
+#: src/components/yearbook/StoryPagesB.tsx
+msgid "Your record in one night"
+msgstr ""
 
 #: src/pages/SettingsPage.tsx
 msgid "Your server admin sets these environment variables. TOME_SMTP_HOST is required. User and password are optional; set both when the mail server needs a login. Without a user, TOME_SMTP_FROM is required as the sender address."
