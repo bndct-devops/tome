@@ -992,6 +992,10 @@ msgstr "{books}, {a}"
 msgid "{books}, {a} to {b}"
 msgstr "{books}, de {a} à {b}"
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{breaks, plural, one {# break} other {# breaks}}"
+msgstr ""
+
 #: src/components/stats/widgets/habits.tsx
 msgid "{bt}: {st} to {en} ({dur})"
 msgstr "{bt} : de {st} à {en} ({dur})"
@@ -1548,6 +1552,14 @@ msgstr "{mm} min"
 #: src/pages/WishlistPage.tsx
 msgid "{months}mo ago"
 msgstr "Il y a {months} mois"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{more, plural, one {# more chapter after bedtime} other {# more chapters after bedtime}}"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{more, plural, one {# more chapter after lights-out} other {# more chapters after lights-out}}"
+msgstr ""
 
 #: src/components/stats/overview/Overview.tsx
 msgid "{more, plural, one {# more finished} other {# more finished}}"
@@ -3233,6 +3245,14 @@ msgstr "Sections d’administration"
 msgid "Advanced: custom template"
 msgstr "Avancé : modèle personnalisé"
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "After bedtime {thrClock}"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "After lights-out {thrClock}"
+msgstr ""
+
 #: src/pages/SetupPage.tsx
 msgid "After this, add books by scanning your library folder or uploading files."
 msgstr "Vous pourrez ensuite ajouter des livres en analysant le dossier de votre bibliothèque ou en téléversant des fichiers."
@@ -3892,11 +3912,15 @@ msgid "Bedtime"
 msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Bedtime {thrClock}"
-msgstr ""
+#~ msgid "Bedtime {thrClock}"
+#~ msgstr ""
 
 #: src/components/stats/depth/Bedtime.tsx
 msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Before"
 msgstr ""
 
 #: src/components/goals/charts.tsx
@@ -4235,8 +4259,8 @@ msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Break"
-msgstr ""
+#~ msgid "Break"
+#~ msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Breaks"
@@ -4430,6 +4454,10 @@ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Chapter end"
+msgstr ""
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Chapter ends"
 msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
@@ -5227,8 +5255,8 @@ msgid "Dead entries removed"
 msgstr "Entrées obsolètes supprimées"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Deep"
-msgstr ""
+#~ msgid "Deep"
+#~ msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
 #: src/pages/BookDetailPage.tsx
@@ -5244,8 +5272,8 @@ msgstr ""
 #~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Deep: 20 minutes or more unbroken"
-msgstr ""
+#~ msgid "Deep: 20 minutes or more unbroken"
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
 #~ msgid "Deep: 20 minutes or more without a break"
@@ -8408,6 +8436,10 @@ msgstr "Aucun livre noté. Vous pouvez noter un livre sur sa page."
 msgid "No books rated yet. Your best rated books line up here."
 msgstr "Aucun livre noté. Vos livres les mieux notés s’afficheront ici."
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "no break"
+msgstr ""
+
 #: src/components/ScanSyncCodeModal.tsx
 msgid "No camera available here. Browsers allow it only on HTTPS or localhost, and this device needs one. Take a photo of the code and pick it below instead."
 msgstr "Aucune caméra disponible ici. Les navigateurs n’en autorisent l’accès qu’en HTTPS ou sur localhost, et cet appareil doit en posséder une. Prenez plutôt une photo du code, puis sélectionnez-la ci-dessous."
@@ -10490,7 +10522,6 @@ msgid "reading"
 msgstr "en cours de lecture"
 
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/SittingPicture.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 #: src/pages/SharePage.tsx
@@ -12693,8 +12724,8 @@ msgid "The last weeks day by day"
 msgstr "Les dernières semaines, jour par jour"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "The line climbs as you read and runs flat in a break."
-msgstr ""
+#~ msgid "The line climbs as you read and runs flat in a break."
+#~ msgstr ""
 
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "The link only works for people who can reach this server."
@@ -13716,8 +13747,8 @@ msgid "Users"
 msgstr "Utilisateurs"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Usual lights-out {thrClock}"
-msgstr ""
+#~ msgid "Usual lights-out {thrClock}"
+#~ msgstr ""
 
 #: src/components/goals/figures.ts
 msgid "Usual month"

@@ -126,19 +126,21 @@ import { withBase } from '../../lib/path'
 
   <h2>The picture of a sitting</h2>
   <p>
-    Each sitting with page turns has a picture: a line that runs from the start of the sitting
-    to its end and climbs with the pages you read. It is heavy where you read deep, light for
-    shorter stretches and flat where you took a break. You find it on the Calendar's day card, on the book page when you open
-    <strong>Sessions</strong>, and on Stats › Sessions when you open a row. Click a small
-    picture to open the full one.
+    Each sitting with page turns can be opened to its picture: a dot for every chapter end, in
+    the order you read them. A <strong>ring</strong> is a chapter end; a <strong>filled dot</strong>
+    is one more chapter, a chapter end you read on past after your bedtime (or your usual
+    lights-out when no bedtime was set). The two groups, before and after that time, stand side
+    by side, so a night can be counted at a glance. A ring at the very end of the filled dots is
+    the chapter end you stopped at.
   </p>
   <div class="docs-shot">
-    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: a line that climbs with the pages read, heavy where the reading was deep and flat in a break, with a notch at every chapter end, a dashed line at the usual lights-out and the time after it tinted" />
+    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: a few rings for the chapter ends before the usual lights-out, a dashed rule, then a filled dot for every chapter end read past after it, and a line of text with the deep reading time and the breaks" />
   </div>
   <p>
-    A <strong>notch</strong> across the line is a chapter end you read past; in colour it is
-    one more chapter. The dashed line is your bedtime, or your usual lights-out when no bedtime
-    was set, and the time after it is tinted. It appears when the sitting reached that time.
+    Under the dots, one line says how many more chapters the night had, how much of the sitting
+    was deep reading, and how many breaks you took. You find the picture on the Calendar's day
+    card, on the book page when you open <strong>Sessions</strong>, and on Stats › Sessions when
+    you open a row. A closed row shows the dots small.
   </p>
 
   <h2>What it needs</h2>

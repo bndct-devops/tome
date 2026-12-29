@@ -1105,6 +1105,10 @@ msgstr "{books}, {a}"
 msgid "{books}, {a} to {b}"
 msgstr "{books}, {a} to {b}"
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{breaks, plural, one {# break} other {# breaks}}"
+msgstr "{breaks, plural, one {# break} other {# breaks}}"
+
 #: src/components/stats/widgets/habits.tsx
 #~ msgid "{bt} — {st} to {en} ({dur})"
 #~ msgstr "{bt} — {st} to {en} ({dur})"
@@ -1705,6 +1709,14 @@ msgstr "{mm} min"
 #: src/pages/WishlistPage.tsx
 msgid "{months}mo ago"
 msgstr "{months}mo ago"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{more, plural, one {# more chapter after bedtime} other {# more chapters after bedtime}}"
+msgstr "{more, plural, one {# more chapter after bedtime} other {# more chapters after bedtime}}"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{more, plural, one {# more chapter after lights-out} other {# more chapters after lights-out}}"
+msgstr "{more, plural, one {# more chapter after lights-out} other {# more chapters after lights-out}}"
 
 #: src/components/stats/overview/Overview.tsx
 msgid "{more, plural, one {# more finished} other {# more finished}}"
@@ -3590,6 +3602,14 @@ msgstr "Admin sections"
 msgid "Advanced: custom template"
 msgstr "Advanced: custom template"
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "After bedtime {thrClock}"
+msgstr "After bedtime {thrClock}"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "After lights-out {thrClock}"
+msgstr "After lights-out {thrClock}"
+
 #: src/pages/SetupPage.tsx
 msgid "After this, add books by scanning your library folder or uploading files."
 msgstr "After this, add books by scanning your library folder or uploading files."
@@ -4385,12 +4405,16 @@ msgid "Bedtime"
 msgstr "Bedtime"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Bedtime {thrClock}"
-msgstr "Bedtime {thrClock}"
+#~ msgid "Bedtime {thrClock}"
+#~ msgstr "Bedtime {thrClock}"
 
 #: src/components/stats/depth/Bedtime.tsx
 msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
 msgstr "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Before"
+msgstr "Before"
 
 #: src/components/goals/charts.tsx
 msgid "Before the goal: it would have been met"
@@ -4793,8 +4817,8 @@ msgid "Breadcrumb"
 msgstr "Breadcrumb"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Break"
-msgstr "Break"
+#~ msgid "Break"
+#~ msgstr "Break"
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Breaks"
@@ -5013,6 +5037,10 @@ msgstr "Chapter done: {title}"
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Chapter end"
 msgstr "Chapter end"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "Chapter ends"
+msgstr "Chapter ends"
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Chapter ends and unbroken stretches are measured from the timing of page turns, which comes from KOReader's reading history and from the web reader."
@@ -5902,8 +5930,8 @@ msgid "Dead entries removed"
 msgstr "Dead entries removed"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Deep"
-msgstr "Deep"
+#~ msgid "Deep"
+#~ msgstr "Deep"
 
 #: src/components/stats/depth/HabitsSections.tsx
 #: src/pages/BookDetailPage.tsx
@@ -5919,8 +5947,8 @@ msgstr "Deep reading: {deepTime} of {allTime}"
 #~ msgstr "Deep share by hour, faint with under an hour read"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Deep: 20 minutes or more unbroken"
-msgstr "Deep: 20 minutes or more unbroken"
+#~ msgid "Deep: 20 minutes or more unbroken"
+#~ msgstr "Deep: 20 minutes or more unbroken"
 
 #: src/components/stats/depth/SittingPicture.tsx
 #~ msgid "Deep: 20 minutes or more without a break"
@@ -9466,6 +9494,10 @@ msgstr "No books rated yet. Rate a book on its page."
 msgid "No books rated yet. Your best rated books line up here."
 msgstr "No books rated yet. Your best rated books line up here."
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "no break"
+msgstr "no break"
+
 #: src/components/ScanSyncCodeModal.tsx
 msgid "No camera available here. Browsers allow it only on HTTPS or localhost, and this device needs one. Take a photo of the code and pick it below instead."
 msgstr "No camera available here. Browsers allow it only on HTTPS or localhost, and this device needs one. Take a photo of the code and pick it below instead."
@@ -11869,7 +11901,6 @@ msgid "reading"
 msgstr "reading"
 
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/SittingPicture.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 #: src/pages/SharePage.tsx
@@ -14470,8 +14501,8 @@ msgid "The last weeks day by day"
 msgstr "The last weeks day by day"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "The line climbs as you read and runs flat in a break."
-msgstr "The line climbs as you read and runs flat in a break."
+#~ msgid "The line climbs as you read and runs flat in a break."
+#~ msgstr "The line climbs as you read and runs flat in a break."
 
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "The link only works for people who can reach this server."
@@ -15581,8 +15612,8 @@ msgid "Users"
 msgstr "Users"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Usual lights-out {thrClock}"
-msgstr "Usual lights-out {thrClock}"
+#~ msgid "Usual lights-out {thrClock}"
+#~ msgstr "Usual lights-out {thrClock}"
 
 #: src/components/goals/figures.ts
 msgid "Usual month"
