@@ -7,6 +7,33 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- **One more chapter.** Tome now counts the chapter ends you read straight
+  past at night: every time you reached the end of a chapter after your usual
+  lights-out and kept reading. Stats > Habits shows the count, the nights, your
+  record night, the time you read on past the first one, and how often you stop
+  in the middle of a chapter. The usual lights-out is worked out from your own
+  last 30 nights. The whole history is counted from the first day, from the
+  page turns KOReader already syncs, for EPUBs with a table of contents
+  ([guide](https://tome.bndct.sh/docs/one-more-chapter)).
+- **KOReader plugin: "Good night" or "One more chapter".** Set a bedtime in the
+  TomeSync menu under Bedtime (or on Stats > Habits; it follows to the reader at
+  the next sync). After that time the reader waits for the chapter to end and
+  then asks, with the time, the chapter you finished and how long you have been
+  reading. "Good night" puts the reader to sleep, "One more chapter" asks again
+  at the next chapter end and is counted. "Stop after this chapter" does the
+  same once at any time of day and can be put on a gesture. Nothing changes
+  until you set a bedtime; books without a table of contents never ask (plugin
+  build 59, 1.22.0).
+- **Deep reading, and a picture of every sitting.** Stats > Habits has a new
+  figure: the share of your reading time spent in unbroken stretches of 20
+  minutes or more, with your typical stretch, breaks per hour, your longest
+  stretch and the share for each hour of the day. A break is a pause of more
+  than 45 seconds between page turns or a page left open far longer than usual.
+  A sitting can be opened to its picture on the Calendar's day card, on a
+  book's page under "How you read it" and on Stats > Sessions: its stretches
+  hanging below a line, deeper the longer they held, the breaks as gaps, a tick
+  for every chapter end and a dot for every one more chapter past bedtime.
+  These figures need page-turn timing, which today only KOReader sends.
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
   answered "Book not resolved", and no reading time was recorded, unless an
