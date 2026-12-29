@@ -2520,25 +2520,18 @@ end
 
 -- Heading, and at most three short lines below it.
 function BedtimeCard.texts(ask)
-    local clock = BedtimeCard.clock(ask.now)
-    local lines = {}
+    local lines = { "Chapter done" }
     if type(ask.chapter) == "string" and ask.chapter:find("%S") then
-        table.insert(lines, "Finished: " .. ask.chapter:gsub("%s+", " "))
+        lines[1] = "Chapter done: " .. ask.chapter:gsub("%s+", " ")
     end
-    local sitting = ask.sitting >= 60 and "This sitting: " .. BedtimeCard.duration(ask.sitting) or nil
-    if ask.armed then
-        table.insert(lines, "It is " .. clock)
-        if sitting then table.insert(lines, sitting) end
-        return "Chapter done", lines
+    if ask.sitting >= 60 then
+        table.insert(lines, BedtimeCard.duration(ask.sitting) .. " this sitting")
     end
-    if sitting then table.insert(lines, sitting) end
     local more = BedtimeCard.moreTonight(ask.now)
-    if more == 1 then
-        table.insert(lines, "One more chapter: once tonight")
-    elseif more > 1 then
-        table.insert(lines, "One more chapter: " .. more .. " times tonight")
+    if more > 0 then
+        table.insert(lines, "One more chapter: " .. more .. " so far tonight")
     end
-    return "It is " .. clock, lines
+    return BedtimeCard.clock(ask.now), lines
 end
 
 function BedtimeCard.show(plugin, ask)
