@@ -1,13 +1,16 @@
 """Deep reading and "One more chapter", from the stored page turns.
 
-Everything is derived from one pass over the user's ``ko_page_stats`` rows:
+Everything is derived from one pass over the user's page rows: KOReader's
+``ko_page_stats`` and the turns Tome's own readers send (``reader_turns``),
+merged per book in time order:
 
 - A **sitting** is consecutive rows of one book with at most
   ``SESSION_GAP_SECONDS`` between a row's end and the next row's start. Only
   sittings with ``REAL_SITTING_SECONDS`` of reading count.
 - A **break** splits a sitting into **stretches**: a pause of more than
   ``BREAK_PAUSE_SECONDS``, or a page held much longer than the reader's usual
-  page in that book. The held page counts as one usual page of reading, the
+  page in that book on that kind of reader (a web page and an e-reader page
+  hold different amounts of text). The held page counts as one usual page of reading, the
   rest of its time is break.
 - A stretch of ``DEEP_SECONDS`` or more is **deep**.
 - A **chapter end read past** after the night's threshold (the bedtime in force
@@ -24,7 +27,7 @@ from calendar import timegm
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import median
-from typing import Iterable, NamedTuple, Optional
+from typing import Iterable, Mapping, NamedTuple, Optional
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
@@ -32,6 +35,7 @@ from sqlalchemy.orm import Session
 from backend.core.permissions import book_visibility_filter
 from backend.models.book import Book, BookChapter
 from backend.models.chapter_stop import CHOICES, ChapterStop
+from backend.models.reader_turn import ReaderTurn
 from backend.models.user import User
 from backend.services import bedtime
 from backend.services.reading_day import DayCtx, effective_hours
@@ -63,8 +67,18 @@ WINDOW_SITTINGS_MAX = 200
 THRESHOLD_NEAR_SECONDS = 2 * 3600
 TAP_NEAR_SECONDS = 120
 
-# start_time, duration_seconds, page, total_pages
-Row = tuple[int, int, int, int]
+KOREADER = "koreader"
+
+# start_time, duration_seconds, page, total_pages, source (KOREADER, or the
+# reader that sent the turn: "web")
+Row = tuple[int, int, int, int, str]
+
+
+def turn_row(at: int, seconds: int, fraction: float, screen: float, source: str) -> Row:
+    """A turn of Tome's own readers as a page row. A turn that does not know how
+    much a screen holds gets one page in all, which places it nowhere."""
+    total = max(1, round(1 / screen)) if screen > 0 else 1
+    return at, max(seconds, 0), round(fraction * total), total, source
 
 
 # ── Sittings, stretches, segments (no database) ──────────────────────────────
@@ -83,11 +97,12 @@ class Stretch(NamedTuple):
 
 class Sitting:
     """One sitting of one book. ``read`` holds each row's reading seconds, with
-    a held page that causes a break trimmed to the usual page time."""
+    a held page that causes a break trimmed to the usual page time. ``usual`` is
+    the usual page time of each source among the rows."""
 
     __slots__ = ("book_id", "rows", "usual", "day", "start", "end", "_split")
 
-    def __init__(self, book_id: int, rows: list[Row], usual: float = 0.0, day: Optional[date] = None):
+    def __init__(self, book_id: int, rows: list[Row], usual: Mapping[str, float], day: Optional[date] = None):
         self.book_id = book_id
         self.rows = rows
         self.usual = usual
@@ -123,19 +138,19 @@ def split_sittings(rows: list[Row]) -> list[list[Row]]:
     return out
 
 
-def _split(rows: list[Row], usual: float, sitting_end: int) -> tuple[list[Stretch], list[float]]:
-    held_from = max(HELD_FACTOR * usual, HELD_MIN_SECONDS)
+def _split(rows: list[Row], usual: Mapping[str, float], sitting_end: int) -> tuple[list[Stretch], list[float]]:
+    held_from = {source: max(HELD_FACTOR * u, HELD_MIN_SECONDS) for source, u in usual.items()}
     read: list[float] = [r[1] for r in rows]
     stretches: list[Stretch] = []
     lo = 0
     for i in range(1, len(rows)):
-        prev_start, prev_dur = rows[i - 1][0], rows[i - 1][1]
+        prev_start, prev_dur, _, _, source = rows[i - 1]
         nxt = rows[i][0]
-        held = prev_dur >= held_from
+        held = prev_dur >= held_from[source]
         if not held and nxt - (prev_start + prev_dur) <= BREAK_PAUSE_SECONDS:
             continue
         if held:
-            read[i - 1] = usual
+            read[i - 1] = usual[source]
         # Rows of two devices can overlap; a stretch never reaches into the next.
         end = min(prev_start + int(round(read[i - 1])), nxt)
         stretches.append(Stretch(lo, i, rows[lo][0], end, sum(read[lo:i])))
@@ -146,12 +161,12 @@ def _split(rows: list[Row], usual: float, sitting_end: int) -> tuple[list[Stretc
 
 def _flipping_runs(sitting: Sitting, stretch: Stretch) -> list[tuple[int, int]]:
     """(start, end) epochs of the runs of quickly turned pages in a stretch."""
-    limit = FLIP_FACTOR * sitting.usual
+    limit = {source: FLIP_FACTOR * u for source, u in sitting.usual.items()}
     rows = sitting.rows
     out: list[tuple[int, int]] = []
     lo = stretch.lo
     for i in range(stretch.lo, stretch.hi + 1):
-        if i < stretch.hi and rows[i][1] < limit:
+        if i < stretch.hi and rows[i][1] < limit[rows[i][4]]:
             continue
         if i - lo >= FLIP_MIN_ROWS:
             out.append((rows[lo][0], rows[i - 1][0] + rows[i - 1][1]))
@@ -218,6 +233,23 @@ class ChapterEnd(NamedTuple):
     title: Optional[str]
 
 
+def _read_on(before: Row, after: Row) -> bool:
+    """Whether ``after`` is at most a few pages further on than ``before``, not a
+    jump. Both must have a known place in the book."""
+    _, _, page, total, source = after
+    _, _, prev_page, prev_total, prev_source = before
+    if total == prev_total:
+        return total > 1 and 0 < page - prev_page <= CROSSING_MAX_PAGES
+    # KOReader changes its page count only with the layout. Tome's readers lay out
+    # one file of the book at a time, so how much a screen holds, and with it the
+    # page count, changes just where a chapter ends: there the move is measured in
+    # the larger of the two screens.
+    if source != prev_source or source == KOREADER or min(total, prev_total) <= 1:
+        return False
+    moved = (page / total - prev_page / prev_total) * min(total, prev_total)
+    return 0 < moved <= CROSSING_MAX_PAGES
+
+
 def chapter_ends(sitting: Sitting, chapters: ChapterMap) -> list[ChapterEnd]:
     """The chapter ends the reader read straight past in this sitting."""
     starts = chapters.starts
@@ -229,15 +261,11 @@ def chapter_ends(sitting: Sitting, chapters: ChapterMap) -> list[ChapterEnd]:
     # Backwards, so the reading that follows each row is at hand.
     for i in range(len(rows) - 1, 0, -1):
         follows += sitting.read[i]
-        at, _, page, total = rows[i]
-        _, _, prev_page, prev_total = rows[i - 1]
-        if total <= 0 or total != prev_total or not 0 < page - prev_page <= CROSSING_MAX_PAGES:
+        if follows < READ_ON_SECONDS or not _read_on(rows[i - 1], rows[i]):
             continue
-        if follows < READ_ON_SECONDS:
-            continue
-        j = bisect_right(starts, prev_page / total)
-        if j < len(starts) and starts[j] <= page / total:
-            found.append(ChapterEnd(at, i, chapters.titles[j]))
+        j = bisect_right(starts, rows[i - 1][2] / rows[i - 1][3])
+        if j < len(starts) and starts[j] <= rows[i][2] / rows[i][3]:
+            found.append(ChapterEnd(rows[i][0], i, chapters.titles[j]))
     found.reverse()
     return found
 
@@ -245,8 +273,8 @@ def chapter_ends(sitting: Sitting, chapters: ChapterMap) -> list[ChapterEnd]:
 def stops_at_chapter_end(sitting: Sitting, chapters: ChapterMap) -> bool:
     """Whether the last page read is at a chapter start or at the end of the
     book, which may come before the back matter."""
-    _, _, page, total = sitting.rows[-1]
-    if total <= 0:
+    _, _, page, total, _ = sitting.rows[-1]
+    if total <= 1:   # not known
         return False
     starts, here = chapters.starts, page / total
     j = bisect_right(starts, here)
@@ -323,7 +351,7 @@ class ReadingDepth:
             parts = split_sittings(book_rows)
             if not parts:
                 continue
-            usual = float(median(r[1] for p in parts for r in p))
+            usual = _usual_page_times(parts)
             self.sittings.extend(Sitting(book_id, p, usual, day.py_day(p[0][0])) for p in parts)
         ends: dict[date, int] = {}
         for s in self.sittings:
@@ -392,9 +420,18 @@ class ReadingDepth:
         )
 
 
+def _usual_page_times(sittings: list[list[Row]]) -> dict[str, float]:
+    """The median page time of a book, for each source of its rows."""
+    times: dict[str, list[int]] = defaultdict(list)
+    for rows in sittings:
+        for row in rows:
+            times[row[4]].append(row[1])
+    return {source: float(median(t)) for source, t in times.items()}
+
+
 def _load_rows(db: Session, user_id: int) -> dict[int, list[Row]]:
-    """Every page row of the user, by book and start. Plain DB-API tuples: Row
-    objects cost more than the query for this many rows."""
+    """Every page row of the user from both sources, by book and start. Plain
+    DB-API tuples: Row objects cost more than the query for this many rows."""
     cur = db.connection().connection.cursor()
     try:
         fetched = cur.execute(
@@ -410,7 +447,17 @@ def _load_rows(db: Session, user_id: int) -> dict[int, list[Row]]:
         if book_id != current:
             current, rows = book_id, []
             out[book_id] = rows
-        rows.append((start, max(dur or 0, 0), page, total or 0))
+        rows.append((start, max(dur or 0, 0), page, total or 0, KOREADER))
+
+    with_turns = set()
+    for book_id, at, seconds, fraction, screen, source in db.query(
+        ReaderTurn.book_id, ReaderTurn.at, ReaderTurn.seconds,
+        ReaderTurn.fraction, ReaderTurn.screen, ReaderTurn.source,
+    ).filter(ReaderTurn.user_id == user_id).order_by(ReaderTurn.book_id, ReaderTurn.at, ReaderTurn.id):
+        out.setdefault(book_id, []).append(turn_row(at, seconds, fraction, screen, source))
+        with_turns.add(book_id)
+    for book_id in with_turns:
+        out[book_id].sort(key=lambda row: row[0])
     return out
 
 
