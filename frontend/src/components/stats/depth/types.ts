@@ -17,6 +17,8 @@ export interface Sitting {
   deep_seconds: number
   threshold: NightThreshold | null
   segments: DepthSegment[]
+  /** How far the reader had got: [seconds from the start, pages begun by then]. */
+  climb?: [number, number][]
   chapter_ends: ChapterEnd[]
   taps: CardTap[]
 }
