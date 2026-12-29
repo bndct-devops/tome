@@ -40,6 +40,12 @@ All notable changes to Tome are documented here. Format loosely follows
   sync.** When the plugin looked up a file that only a book in someone else's
   private library held, it was pointed at that book and could then not sync
   to it. Such a book is now passed over (#371).
+- **A book added through the Bindery is found by search at once.** A book
+  you accepted in the Bindery, or that auto-import brought in, showed up when
+  browsing but search could not find it until the server was restarted. The
+  metadata auto-import applies afterwards is searchable too, and merging
+  duplicates no longer leaves the removed book behind in search while missing
+  the tags the kept book took over (#372).
 
 ---
 ## [3.5.1] - 2026-12-17
