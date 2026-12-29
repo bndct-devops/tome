@@ -231,6 +231,26 @@ def test_a_sitting_across_four_in_the_morning_stays_in_its_night(client, db, adm
     assert (sitting["started_at"], sitting["ended_at"]) == ("2026-05-02T03:30:00Z", "2026-05-02T04:30:00Z")
 
 
+def test_a_night_past_four_in_the_morning_keeps_its_clock(client, db, admin_user, make_book):
+    user, _ = admin_user
+    book = make_book(title="The Glass Orchard")
+    _chapters(db, book)
+    _seven_nights(db, user, book)
+    # 03:30 to 04:20: page 100 at 04:05, on the night of 8 May.
+    _read(db, user, book, _at(FIRST + timedelta(days=7), 27, 30), 50, page=65)
+    one = _get(client, days=0)["one_more"]
+    assert one["by_night"] == [{"date": "2026-05-08", "count": 1, "until": "04:20"}]
+    assert one["past_seconds"] == 15 * 60
+    sitting = _get(client, "/sittings", day="2026-05-08")["sittings"][0]
+    assert sitting["chapter_ends"] == [{"at": "2026-05-09T04:05:00Z", "title": "Chapter 1", "one_more": True}]
+
+    # That night has a lights-out of its own: with it, 04:20 is the usual
+    # once most nights end then.
+    for i in range(8, 16):
+        _read(db, user, book, _at(FIRST + timedelta(days=i), 27, 30), 50, page=300)
+    assert _get(client, start="2026-05-17", end="2026-05-17")["one_more"]["usual_lights_out"] == "04:20"
+
+
 def test_dst_change_with_a_zone(client, db, admin_user, make_book):
     # Vienna, night of 28 March: 01:30 local (00:30 UTC) to 03:30 local, one
     # hour of reading, because 02:00 to 03:00 does not exist.
