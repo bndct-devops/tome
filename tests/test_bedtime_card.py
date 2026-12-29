@@ -413,11 +413,28 @@ def test_an_older_tome_is_left_alone(answer):
         BedtimeCard.record(p, {}, "more")
         BedtimeCard.sync(p); BedtimeCard.flush(p)
         eq(#calls, 1, "then none"); eq(#settings.tomesync_chapter_stops, 1, "still owed")
-        clock = clock + 6 * 3600 + 1
+        eq(settings.tomesync_bedtime_no_routes, clock, "kept in the settings, so a restart does not ask")
+        clock = clock + 24 * 3600 - 1
+        BedtimeCard.sync(p); BedtimeCard.flush(p)
+        eq(#calls, 1, "not within a day")
+        clock = clock + 1
         answers.POST = { { stored = 1 }, 200 }
         BedtimeCard.flush(p)
         eq(#calls, 2, "asked again later"); eq(settings.tomesync_chapter_stops, nil, "sent")
     """.replace("ANSWER", answer))
+
+
+@needs_luajit
+def test_sync_now_asks_an_older_tome_again():
+    _run(r"""
+        local p = open()
+        answers.GET = { nil, 404 }
+        BedtimeCard.sync(p)
+        answers.GET = { { bedtime = "23:00" }, 200 }
+        BedtimeCard.sync(p); eq(#calls, 1, "left alone")
+        BedtimeCard.sync(p, true)
+        eq(settings.tomesync_bedtime, 23 * 60, "asked"); eq(settings.tomesync_bedtime_no_routes, nil, "cleared")
+    """)
 
 
 # ── Bedtime on both sides ────────────────────────────────────────────────────

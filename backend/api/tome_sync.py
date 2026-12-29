@@ -2345,18 +2345,19 @@ local BedtimeCard = {
     SITTING_GAP  = 1800,      -- a longer pause starts a new sitting
     QUEUE_CAP    = 200,       -- answers kept while offline; also one request
     PULL_EVERY   = 600,       -- seconds between two looks at Tome's bedtime
-    RETRY_ROUTES = 6 * 3600,  -- a Tome without these routes is left alone
+    RETRY_ROUTES = 24 * 3600, -- a Tome without these routes is left alone
 }
 do  -- keeps the names below out of the plugin's own (Lua allows 200 per file)
 -- Shared by every plugin instance of this KOReader run (KOReader makes a new
 -- one per opened book): the sitting, the chapter ends already asked about
 -- tonight, the armed stop, the card on screen.
-local run = { asked = {}, pulled_at = 0, no_routes_until = 0 }
+local run = { asked = {}, pulled_at = 0 }
 
 local KEY = "tomesync_bedtime"           -- minutes after midnight; absent = off
 local OWED = "tomesync_bedtime_owed"     -- changed here, Tome not told yet
 local SLEEP = "tomesync_bedtime_sleep"   -- sleep after Good night, on unless false
 local MORE = "tomesync_bedtime_more"     -- { night, count } of "One more chapter"
+local NO_ROUTES = "tomesync_bedtime_no_routes"  -- when an older Tome was last asked
 local QUEUE = "tomesync_chapter_stops"   -- answers Tome does not have yet
 
 -- Minutes on the night's own clock, which runs from 04:00 to 04:00: half past
@@ -2712,11 +2713,20 @@ function BedtimeCard.set(minutes)
 end
 
 -- No answer Tome would give: 404 or 405 from a Tome without the route, or its
--- web page instead of JSON. Such a Tome is left alone for some hours, and what
--- is owed stays owed.
+-- web page instead of JSON. Such a Tome is left alone for a day, restarts of
+-- KOReader included, and what is owed stays owed.
 local function routeMissing(code)
-    run.no_routes_until = os.time() + BedtimeCard.RETRY_ROUTES
+    G_reader_settings:saveSetting(NO_ROUTES, os.time())
     require("logger").info("TomeSync: this Tome has no bedtime routes yet", tostring(code))
+end
+
+local function leftAlone()
+    local asked = G_reader_settings:readSetting(NO_ROUTES)
+    if type(asked) ~= "number" then return false end
+    local age = os.time() - asked
+    if age >= 0 and age < BedtimeCard.RETRY_ROUTES then return true end
+    G_reader_settings:delSetting(NO_ROUTES)  -- over, or the clock was set back
+    return false
 end
 
 -- Refused for good (not signed out, not busy): sending it again cannot help.
@@ -2756,7 +2766,7 @@ function BedtimeCard.sendOwed()
 end
 
 function BedtimeCard.flush(plugin)
-    if not BedtimeCard.host.tracking(plugin) or os.time() < run.no_routes_until then return end
+    if not BedtimeCard.host.tracking(plugin) or leftAlone() then return end
     BedtimeCard.sendOwed()
 end
 
@@ -2764,10 +2774,11 @@ end
 -- when nothing is owed does Tome's value replace the one here.
 function BedtimeCard.sync(plugin, force)
     if not BedtimeCard.host.tracking(plugin) then return end
-    if force then run.no_routes_until = 0 end
-    if os.time() < run.no_routes_until then return end
+    -- "Sync now" always asks: Tome may just have been updated.
+    if force then G_reader_settings:delSetting(NO_ROUTES) end
+    if leftAlone() then return end
     BedtimeCard.sendOwed()
-    if G_reader_settings:isTrue(OWED) or os.time() < run.no_routes_until then return end
+    if G_reader_settings:isTrue(OWED) or leftAlone() then return end
     if not force and os.time() - run.pulled_at < BedtimeCard.PULL_EVERY then return end
     local answer, code = BedtimeCard.host.request("GET", "/tome-sync/bedtime")
     if type(answer) == "table" and answer.bedtime ~= nil then
