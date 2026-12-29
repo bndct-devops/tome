@@ -55,3 +55,5 @@ export interface BookDepthAnswer {
   deep: { seconds: number; total_seconds: number; share: number | null; breaks_per_hour: number | null; longest: { seconds: number; started_at: string } | null } | null
   one_more: { count: number; nights: number; record: OneMoreNight | null } | null
 }
+/** A book page's one answer: the book's figures and its newest sittings. */
+export interface BookDepthSeed { depth: BookDepthAnswer; sittings: Sitting[] }
