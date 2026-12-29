@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.testclient import TestClient
 
 from backend.core.security import create_access_token, hash_password
+from backend.models.book import BookChapter
 from backend.models.ko_stats import PageStat
 from backend.models.library import Library
 from backend.models.tome_sync import ReadingSession
@@ -397,6 +398,113 @@ def test_a_private_night_past_midnight_does_not_make_a_visible_one(client: TestC
     _session(db, user.id, open_.id, datetime(Y, 4, 3, 21, 0), secs=3600)      # to 22:00
     assert _get(client)["night"]["book"] == secret.id
     assert _get(client, private=[SECRET])["night"] is None
+
+
+# ── One more chapter ─────────────────────────────────────────────────────────
+
+def _late_nights(make_book, db, uid):
+    """Seven nights with lights out at 23:00, then three nights that run on: a
+    private series passes 11 chapter ends (to 01:05), "The Glass Orchard" 7
+    (to 00:25), "Paper Harbour" 4 (to 23:55). One page a minute, a chapter
+    every ten pages."""
+    quiet = _book(make_book, "Lamp Hours")  # no chapters: never counted
+    for i in range(7):
+        _pages(db, uid, quiet.id, datetime(Y, 1, 1 + i, 22, 50), 1 + 10 * i, 10, total=1000)
+    secret = _book(make_book, "Whisper Volume 1", series=SECRET, idx=1, cover="secret-late.jpg")
+    glass = _book(make_book, "The Glass Orchard", cover="glass.jpg")
+    paper = _book(make_book, "Paper Harbour", cover="paper.jpg")
+    for n, (b, pages) in enumerate(((secret, 120), (glass, 80), (paper, 50))):
+        for c in range(100):
+            db.add(BookChapter(book_id=b.id, idx=c, title=f"{b.title}, chapter {c + 1}",
+                               start_fraction=c / 100, end_fraction=(c + 1) / 100))
+        _pages(db, uid, b.id, datetime(Y, 1, 8 + n, 23, 5), 41, pages, total=1000)
+    return secret, glass, paper
+
+
+def test_one_more_chapter(make_book, admin_user, client: TestClient, db: Session):
+    user, _ = admin_user
+    secret, glass, paper = _late_nights(make_book, db, user.id)
+    one = _get(client)["one_more"]
+    assert one == {
+        "count": 22, "nights": 3, "reading_nights": 10,
+        "past_seconds": (111 + 71 + 41) * 60,  # from the first chapter end of each night on
+        "record": {"date": "2025-01-08", "count": 11, "until": "01:05", "book": secret.id},
+        "books": [{"book": secret.id, "count": 11}, {"book": glass.id, "count": 7},
+                  {"book": paper.id, "count": 4}],
+        "usual_lights_out": "23:00",
+        "deep": {"share": 0.7812, "seconds": 250 * 60, "total_seconds": 320 * 60,
+                 "longest": {"seconds": 120 * 60, "date": "2025-01-08", "book": secret.id}},
+    }
+
+
+@pytest.mark.parametrize("tz", [None, "Europe/Berlin"])
+def test_one_more_equals_stats_for_the_same_range(make_book, admin_user, client: TestClient, db: Session, tz):
+    user, _ = admin_user
+    _late_nights(make_book, db, user.id)
+    one = _get(client, tz=tz, tz_offset=-60 if tz else 0)["one_more"]
+    stats = client.get("/api/stats/depth", params={
+        "start": f"{Y}-01-01", "end": f"{Y}-12-31", "tz_offset": -60 if tz else 0, **({"tz": tz} if tz else {}),
+    }).json()
+    more, deep = stats["one_more"], stats["deep"]
+    for key in ("count", "nights", "reading_nights", "past_seconds", "usual_lights_out"):
+        assert one[key] == more[key], key
+    assert one["count"] >= yb.ONE_MORE_MIN_COUNT
+    rec = more["record"]
+    assert one["record"] == {"date": rec["date"], "count": rec["count"], "until": rec["until"], "book": rec["book_id"]}
+    assert one["books"] == [{"book": b["book_id"], "count": b["count"]} for b in more["top_books"][:3]]
+    for key in ("share", "seconds", "total_seconds"):
+        assert one["deep"][key] == deep[key], key
+    assert (one["deep"]["longest"]["seconds"], one["deep"]["longest"]["book"]) == (
+        deep["longest"]["seconds"], deep["longest"]["book_id"])
+
+
+def test_one_more_counts_a_private_series_but_never_names_it(make_book, admin_user, client: TestClient, db: Session):
+    user, _ = admin_user
+    secret, glass, paper = _late_nights(make_book, db, user.id)
+    full = _get(client)["one_more"]
+    data = _get(client, private=[SECRET])
+    red = data["one_more"]
+    for key in ("count", "nights", "reading_nights", "past_seconds", "usual_lights_out"):
+        assert red[key] == full[key], key
+    assert red["deep"]["share"] == full["deep"]["share"]
+    assert red["record"] == {"date": "2025-01-09", "count": 7, "until": "00:25", "book": glass.id}
+    assert red["books"] == [{"book": glass.id, "count": 7}, {"book": paper.id, "count": 4}]
+    assert red["deep"]["longest"] == {"seconds": 80 * 60, "date": "2025-01-09", "book": glass.id}
+    assert _leaks(data, {SECRET}, {secret.title}, {secret.id}, {secret.cover_path}) == []
+    # The panel offers the series, so it can be ticked there.
+    assert SECRET in client.get(f"/api/stats/yearbook/private?year={Y}").json()["choices"]
+
+    # Nothing visible at all: the counts stay, no book is named.
+    glass.series = paper.series = SECRET
+    db.flush()
+    red = _get(client, private=[SECRET])["one_more"]
+    assert (red["count"], red["record"], red["books"]) == (22, None, [])
+
+
+def test_one_more_needs_ten_on_three_nights(make_book, admin_user, client: TestClient, db: Session, monkeypatch):
+    user, _ = admin_user
+    _late_nights(make_book, db, user.id)
+    monkeypatch.setattr(yb, "ONE_MORE_MIN_COUNT", 22)
+    assert _get(client)["one_more"]["count"] == 22
+    monkeypatch.setattr(yb, "ONE_MORE_MIN_COUNT", 23)
+    assert _get(client)["one_more"] is None
+    monkeypatch.setattr(yb, "ONE_MORE_MIN_COUNT", 10)
+    # Eighteen on two nights is not enough.
+    db.query(PageStat).filter(PageStat.start_time >= _epoch(datetime(Y, 1, 10, 12))).delete()
+    db.flush()
+    assert _get(client)["one_more"] is None
+    assert (yb.ONE_MORE_MIN_NIGHTS, yb.ONE_MORE_MIN_COUNT) == (3, 10)
+
+
+def test_no_page_turns_no_one_more(make_book, admin_user, client: TestClient, db: Session):
+    user, _ = admin_user
+    b = _book(make_book, "The Glass Orchard")
+    _read_evenings(db, user.id, b.id, datetime(Y, 3, 3, 23, 0), 12, secs=7200)
+    data = _get(client)
+    assert data["night"] and data["one_more"] is None
+    # Page turns of another year do not count for this one.
+    _late_nights(make_book, db, user.id)
+    assert _get(client, year=Y - 1)["one_more"] is None
 
 
 # ── Rule 7: fastest and longest ──────────────────────────────────────────────

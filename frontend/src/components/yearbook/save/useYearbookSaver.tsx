@@ -36,6 +36,7 @@ export const PAGE_NAMES: Record<PageId, MessageDescriptor> = {
   binge: msg`Biggest binge`,
   comeback: msg`The way back`,
   night: msg`Latest night`,
+  onemore: msg`One more chapter`,
   pace: msg`Reading pace`,
   fast: msg`Fastest and longest`,
   days: msg`Days with a book`,

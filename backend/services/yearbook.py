@@ -48,7 +48,8 @@ one place that decides what a block may show, and every block goes through
 it. Their books never enter ``books``; in ``eras`` and ``finished.books``
 (the timelines) they are unnamed ``other`` entries; pages built around one
 book or series (binges, fastest and longest, latest night, the way back,
-favourites, top lists) pick the next visible one.
+favourites, the "one more chapter" record and books, top lists) pick the
+next visible one.
 
 Payload shape
 =============
@@ -97,6 +98,16 @@ data is null.
   ``sittings`` (= totals.sittings), ``after_midnight``, ``after_3``,
   ``after_4`` (night sittings that ended after that clock time); null
   unless the latest night with a visible book ran past midnight.
+- ``one_more``: chapter ends read past after the usual lights-out or the
+  bedtime, from the page turns (``reading_depth``, so the figures equal
+  Stats > Habits for the same range): ``count``, ``nights``,
+  ``reading_nights``, ``past_seconds`` (reading from the first one of a night
+  on), ``record`` {date, count, until ("HH:MM"), book}: the night with the
+  most among those with a visible book, ``books`` [{book, count}] (at most
+  ``ONE_MORE_BOOKS``), ``usual_lights_out`` ("HH:MM", at the end of the
+  range) and ``deep`` {share, seconds, total_seconds, longest {seconds, date,
+  book}} (reading in unbroken stretches of 20 minutes or more). Null under
+  ``ONE_MORE_MIN_COUNT`` or ``ONE_MORE_MIN_NIGHTS``.
 - ``spans``: ``fastest``, ``longest`` {book, days, from, to, words, seconds,
   total_days, read_days}, ``books`` (how many were compared).
 - ``pace``: ``wpm``, ``seconds``, ``dark_wpm``, ``dark_seconds``,
@@ -149,6 +160,7 @@ from backend.models.kosync import ReadingHistory
 from backend.models.tome_sync import ReadingSession
 from backend.models.user import User
 from backend.models.user_book_status import UserBookStatus
+from backend.services import bedtime, reading_depth
 from backend.services import reconciled_reading as rr
 from backend.services.reading_day import DayCtx
 from backend.services.reading_stats import finished_date
@@ -185,6 +197,11 @@ NIGHT_END_BEFORE_HOUR = 11   # and ends before 11:00 the next morning
 # The latest night is told only when it ran past midnight: its end at least
 # this long after noon of its evening (00:00; the reading day still runs to 04:00).
 NIGHT_PAST_MIDNIGHT = timedelta(hours=12)
+
+# One more chapter: told from this many chapter ends on this many nights.
+ONE_MORE_MIN_COUNT = 10
+ONE_MORE_MIN_NIGHTS = 3
+ONE_MORE_BOOKS = 3
 
 # Rule 8: pace in words.
 PACE_MIN_SITTING_SECONDS = 600
@@ -514,6 +531,9 @@ def _nameable(F: SimpleNamespace) -> set[int]:
         ids |= set(b["books"])
     for _rank, m in F.night or []:
         ids |= set(m.book_ids)
+    if F.one_more:
+        ids |= {bid for n in F.one_more.nights for bid in n["books"]}
+        ids |= {bid for _s, _d, bid in F.one_more.longest}
     ids |= {sp["book"] for sp in F.spans}
     if F.comeback:
         ids |= set(F.comeback["books"])
@@ -641,6 +661,7 @@ def _facts(db: Session, user: User, day: DayCtx, year: int, today: date) -> Simp
     F.gaps = _gaps(real, meta, in_year, day)
     F.binges = _binges(real, book_total, meta, in_year, day)
     F.night = _night(merged, day)
+    F.one_more = _one_more(db, user, day, y_first, range_last)
     F.spans = _spans(F.finished_rows if F.basis == "reading" else [], real, meta, day)
     F.pace = _pace(sittings, meta, in_year, day)
     F.comeback = _comeback(units, secs_by_day, meta, y_first, range_last, day)
@@ -916,6 +937,48 @@ def _night(merged: list[_Sitting], day: DayCtx) -> list[tuple]:
         out.append((e_loc - noon, m))
     out.sort(key=lambda r: (r[0], r[1].start), reverse=True)
     return out
+
+
+# ── One more chapter, and deep reading ────────────────────────────────────────
+
+def _one_more(db: Session, user: User, day: DayCtx, first: date, last: Optional[date]) -> Optional[SimpleNamespace]:
+    """The year's "one more chapter" nights and its deep reading, worked out by
+    ``reading_depth`` over the reading days ``first``..``last``. None when they
+    are too few to tell. ``nights`` is by date, each night's ``books`` in the
+    order they came up; ``longest`` is each book's longest stretch."""
+    if last is None:
+        return None
+    data = reading_depth.ReadingDepth(db, user, day)
+    sittings = [s for s in data.sittings if first <= s.day <= last]
+    nights = data.nights(sittings)
+    count = sum(n.count for n in nights.values())
+    if count < ONE_MORE_MIN_COUNT or len(nights) < ONE_MORE_MIN_NIGHTS:
+        return None
+    past = total = deep = 0.0
+    longest: dict[int, tuple[float, date]] = {}
+    for s in sittings:
+        night = nights.get(s.day)
+        if night is not None:
+            past += sum(secs for secs, row in zip(s.read, s.rows) if row[0] >= night.first)
+        for st in s.stretches:
+            total += st.seconds
+            if st.deep:
+                deep += st.seconds
+            if s.book_id not in longest or st.seconds > longest[s.book_id][0]:
+                longest[s.book_id] = (st.seconds, s.day)
+    usual = data.lights_out.usual(last)
+    return SimpleNamespace(
+        count=count,
+        past_seconds=round(past),
+        reading_nights=len({s.day for s in sittings}),
+        nights=[{"date": d.isoformat(), "count": n.count, "books": dict(n.books),
+                 "until": reading_depth.hhmm(day, data.day_end[d])} for d, n in nights.items()],
+        usual_lights_out=bedtime.format_hhmm(int(usual)) if usual is not None else None,
+        deep_seconds=round(deep),
+        total_seconds=round(total),
+        share=round(deep / total, 4) if total else None,
+        longest=[(round(secs), d.isoformat(), bid) for bid, (secs, d) in longest.items()],
+    )
 
 
 # ── Rule 7: fastest and longest book ──────────────────────────────────────────
@@ -1196,6 +1259,38 @@ def _assemble(F: SimpleNamespace, private: PrivateSeries) -> dict:
             "after_4": sum(1 for r in ranks if r >= timedelta(hours=16)),
         }
 
+    # ── One more chapter: counted all, the record and the books are visible ───
+    one_more = None
+    if has_reading and F.one_more:
+        o = F.one_more
+        record = None
+        top = max((n for n in o.nights if any(not hidden(b) for b in n["books"])),
+                  key=lambda n: n["count"], default=None)
+        if top is not None:
+            face = max((b for b in top["books"] if not hidden(b)), key=lambda b: top["books"][b])
+            record = {"date": top["date"], "count": top["count"], "until": top["until"], "book": ref(face)}
+        per_book: dict[int, int] = defaultdict(int)
+        for n in o.nights:
+            for b, c in n["books"].items():
+                if not hidden(b):
+                    per_book[b] += c
+        most = sorted(per_book.items(), key=lambda kv: (-kv[1], kv[0]))[:ONE_MORE_BOOKS]
+        stretch = max((x for x in o.longest if not hidden(x[2])), key=lambda x: (x[0], x[1]), default=None)
+        one_more = {
+            "count": o.count,
+            "nights": len(o.nights),
+            "reading_nights": o.reading_nights,
+            "past_seconds": o.past_seconds,
+            "record": record,
+            "books": [{"book": ref(b), "count": c} for b, c in most],
+            "usual_lights_out": o.usual_lights_out,
+            "deep": {
+                "share": o.share, "seconds": o.deep_seconds, "total_seconds": o.total_seconds,
+                "longest": ({"seconds": stretch[0], "date": stretch[1], "book": ref(stretch[2])}
+                            if stretch else None),
+            },
+        }
+
     # ── Fastest and longest: among visible books ─────────────────────────────
     spans = None
     cand = [s for s in F.spans if not hidden(s["book"])]
@@ -1343,6 +1438,7 @@ def _assemble(F: SimpleNamespace, private: PrivateSeries) -> dict:
         "gaps": gaps,
         "binges": binges,
         "night": night,
+        "one_more": one_more,
         "spans": spans,
         "pace": pace,
         "comeback": comeback,

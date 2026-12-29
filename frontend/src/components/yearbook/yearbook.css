@@ -163,6 +163,9 @@
 .yb-page .binge .strip .cv:not(.blank){font-size:1em}
 /* night */
 .yb-page .clock{width:min(100%,34em);display:block;margin:0 auto;overflow:visible}
+/* one more chapter */
+.yb-page .onemore-cv{width:14em;margin:0 auto}
+.yb-page .nb{white-space:nowrap}
 /* fastest and longest */
 .yb-page .duel{display:grid;grid-template-columns:1fr 1fr;gap:2.5em;align-items:stretch}
 .yb-page .dcard{background:rgba(8,7,6,.5);border:1px solid rgba(255,255,255,.1);border-radius:1em;padding:2em;display:flex;flex-direction:column;gap:1.2em}
@@ -266,6 +269,9 @@
   .yb-page .dcard .lab{font-size:1.3em}.yb-page .dcard h3{font-size:1.8em}.yb-page .dcard p{font-size:1.4em}.yb-page .days i{width:1em;height:1em}
   .yb-page[data-id=fast] .dcard>p.note{display:none}
   .yb-page[data-id=pace] .facts{display:none}
+  /* On a phone two rows fit under the cover above the Save button; the tall image has room for all three. */
+  .yb-stage:not(.export) .yb-page[data-id=onemore] .fact:nth-child(n+3){display:none}
+  .yb-page .onemore-cv{width:15em}
   .yb-page .heatm{font-size:1.3em}
   .yb-page .favs{max-width:31em}
   .yb-page .onestar{gap:1.8em}.yb-page .onestar .lead-cv{width:21em}.yb-page .onestar .also .cv{width:6em}.yb-page .onestar .more{font-size:1.5em}
