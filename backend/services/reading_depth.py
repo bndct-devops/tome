@@ -1,4 +1,624 @@
 """Deep reading and "One more chapter", from the stored page turns.
 
-Filled in on this branch; see the routes in ``backend/api/reading_depth.py``.
+Everything is derived from one pass over the user's ``ko_page_stats`` rows:
+
+- A **sitting** is consecutive rows of one book with at most
+  ``SESSION_GAP_SECONDS`` between a row's end and the next row's start. Only
+  sittings with ``REAL_SITTING_SECONDS`` of reading count.
+- A **break** splits a sitting into **stretches**: a pause of more than
+  ``BREAK_PAUSE_SECONDS``, or a page held much longer than the reader's usual
+  page in that book. The held page counts as one usual page of reading, the
+  rest of its time is break.
+- A stretch of ``DEEP_SECONDS`` or more is **deep**.
+- A **chapter end read past** after the night's threshold (the bedtime in force
+  on that reading day, else the reader's usual lights-out) is "one more chapter".
+
+The usual page time and the usual lights-out always come from the whole history,
+so a short range never changes them. The routes are in
+``backend/api/reading_depth.py``.
 """
+from __future__ import annotations
+
+from bisect import bisect_left, bisect_right
+from calendar import timegm
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
+from statistics import median
+from typing import Iterable, NamedTuple, Optional
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+
+from backend.core.permissions import book_visibility_filter
+from backend.models.book import Book, BookChapter
+from backend.models.chapter_stop import CHOICES, ChapterStop
+from backend.models.user import User
+from backend.services import bedtime
+from backend.services.reading_day import DayCtx, effective_hours
+from backend.services.reconciled_reading import SESSION_GAP_SECONDS
+
+REAL_SITTING_SECONDS = 300
+BREAK_PAUSE_SECONDS = 45
+HELD_FACTOR = 3
+HELD_MIN_SECONDS = 75
+DEEP_SECONDS = 1200
+SETTLING_SECONDS = 180
+FLIP_MIN_ROWS = 4
+FLIP_FACTOR = 0.45
+
+CHAPTER_MIN_FRACTION = 0.004
+CHAPTERS_MIN = 5
+CROSSING_MAX_PAGES = 3
+READ_ON_SECONDS = 180
+STOP_PAGES_BEFORE = 1.5
+STOP_PAGES_AFTER = 1.0
+
+LIGHTS_OUT_FROM = 20 * 60
+USUAL_NIGHTS_MAX = 30
+USUAL_NIGHTS_MIN = 7
+
+BY_NIGHT_MAX = 400
+TOP_BOOKS_MAX = 5
+WINDOW_SITTINGS_MAX = 200
+THRESHOLD_NEAR_SECONDS = 2 * 3600
+TAP_NEAR_SECONDS = 120
+
+# start_time, duration_seconds, page, total_pages
+Row = tuple[int, int, int, int]
+
+
+# ── Sittings, stretches, segments (no database) ──────────────────────────────
+
+class Stretch(NamedTuple):
+    lo: int          # first row
+    hi: int          # one past the last row
+    start: int       # epoch of the first row
+    end: int         # epoch the reading stops (a held last page is trimmed)
+    seconds: float   # reading seconds
+
+    @property
+    def deep(self) -> bool:
+        return self.seconds >= DEEP_SECONDS
+
+
+class Sitting:
+    """One sitting of one book. ``read`` holds each row's reading seconds, with
+    a held page that causes a break trimmed to the usual page time."""
+
+    __slots__ = ("book_id", "rows", "usual", "day", "start", "end", "_split")
+
+    def __init__(self, book_id: int, rows: list[Row], usual: float = 0.0, day: Optional[date] = None):
+        self.book_id = book_id
+        self.rows = rows
+        self.usual = usual
+        self.day = day
+        self.start = rows[0][0]
+        self.end = max(r[0] + r[1] for r in rows)
+        self._split: Optional[tuple[list[Stretch], list[float]]] = None
+
+    @property
+    def stretches(self) -> list[Stretch]:
+        return self._parts()[0]
+
+    @property
+    def read(self) -> list[float]:
+        return self._parts()[1]
+
+    def _parts(self) -> tuple[list[Stretch], list[float]]:
+        if self._split is None:
+            self._split = _split(self.rows, self.usual, self.end)
+        return self._split
+
+
+def split_sittings(rows: list[Row]) -> list[list[Row]]:
+    """One book's rows (by start) as its real sittings."""
+    out: list[list[Row]] = []
+    lo = 0
+    for i in range(1, len(rows) + 1):
+        if i == len(rows) or rows[i][0] - (rows[i - 1][0] + rows[i - 1][1]) > SESSION_GAP_SECONDS:
+            part = rows[lo:i]
+            if sum(r[1] for r in part) >= REAL_SITTING_SECONDS:
+                out.append(part)
+            lo = i
+    return out
+
+
+def _split(rows: list[Row], usual: float, sitting_end: int) -> tuple[list[Stretch], list[float]]:
+    held_from = max(HELD_FACTOR * usual, HELD_MIN_SECONDS)
+    read: list[float] = [r[1] for r in rows]
+    stretches: list[Stretch] = []
+    lo = 0
+    for i in range(1, len(rows)):
+        prev_start, prev_dur = rows[i - 1][0], rows[i - 1][1]
+        nxt = rows[i][0]
+        held = prev_dur >= held_from
+        if not held and nxt - (prev_start + prev_dur) <= BREAK_PAUSE_SECONDS:
+            continue
+        if held:
+            read[i - 1] = usual
+        # Rows of two devices can overlap; a stretch never reaches into the next.
+        end = min(prev_start + int(round(read[i - 1])), nxt)
+        stretches.append(Stretch(lo, i, rows[lo][0], end, sum(read[lo:i])))
+        lo = i
+    stretches.append(Stretch(lo, len(rows), rows[lo][0], sitting_end, sum(read[lo:])))
+    return stretches, read
+
+
+def _flipping_runs(sitting: Sitting, stretch: Stretch) -> list[tuple[int, int]]:
+    """(start, end) epochs of the runs of quickly turned pages in a stretch."""
+    limit = FLIP_FACTOR * sitting.usual
+    rows = sitting.rows
+    out: list[tuple[int, int]] = []
+    lo = stretch.lo
+    for i in range(stretch.lo, stretch.hi + 1):
+        if i < stretch.hi and rows[i][1] < limit:
+            continue
+        if i - lo >= FLIP_MIN_ROWS:
+            out.append((rows[lo][0], rows[i - 1][0] + rows[i - 1][1]))
+        lo = i + 1
+    return out
+
+
+def segments(sitting: Sitting) -> list[tuple[str, int, int]]:
+    """The sitting as (state, start, end), in time order, covering all of it."""
+    out: list[tuple[str, int, int]] = []
+    cursor = sitting.start
+
+    def until(state: str, end: int) -> None:
+        # Each segment starts where the last one ended, so none can overlap.
+        nonlocal cursor
+        if end <= cursor:
+            return
+        if out and out[-1][0] == state:
+            out[-1] = (state, out[-1][1], end)
+        else:
+            out.append((state, cursor, end))
+        cursor = end
+
+    for s in sitting.stretches:
+        until("break", s.start)
+        until("settling", min(s.start + SETTLING_SECONDS, s.end))
+        base = "deep" if s.deep else "reading"
+        for a, b in _flipping_runs(sitting, s):
+            until(base, min(a, s.end))
+            until("flipping", min(b, s.end))
+        until(base, s.end)
+    return out
+
+
+# ── Chapter ends (no database) ───────────────────────────────────────────────
+
+class ChapterMap:
+    """The real chapters of a book; ``starts`` is empty when it has too few."""
+
+    __slots__ = ("starts", "titles")
+
+    def __init__(self, chapters: Iterable[tuple[float, float, Optional[str]]] = ()):
+        self.starts: list[float] = []
+        self.titles: list[Optional[str]] = []   # of the chapter that ends at each start
+        before: Optional[str] = None
+        before_is_long = False
+        for start, end, title in sorted(chapters, key=lambda c: c[0]):
+            long = end - start >= CHAPTER_MIN_FRACTION
+            if long and start > 0:
+                self.starts.append(start)
+                self.titles.append(before)
+            # A divider page between two chapters does not take the title.
+            if long or not before_is_long:
+                before, before_is_long = title or None, long
+        if len(self.starts) < CHAPTERS_MIN:
+            self.starts, self.titles = [], []
+
+
+class ChapterEnd(NamedTuple):
+    at: int
+    row: int
+    title: Optional[str]
+
+
+def chapter_ends(sitting: Sitting, chapters: ChapterMap) -> list[ChapterEnd]:
+    """The chapter ends the reader read straight past in this sitting."""
+    starts = chapters.starts
+    if not starts:
+        return []
+    rows = sitting.rows
+    found: list[ChapterEnd] = []
+    follows = 0.0
+    # Backwards, so the reading that follows each row is at hand.
+    for i in range(len(rows) - 1, 0, -1):
+        follows += sitting.read[i]
+        at, _, page, total = rows[i]
+        _, _, prev_page, prev_total = rows[i - 1]
+        if total <= 0 or total != prev_total or not 0 < page - prev_page <= CROSSING_MAX_PAGES:
+            continue
+        if follows < READ_ON_SECONDS:
+            continue
+        j = bisect_right(starts, prev_page / total)
+        if j < len(starts) and starts[j] <= page / total:
+            found.append(ChapterEnd(at, i, chapters.titles[j]))
+    found.reverse()
+    return found
+
+
+def stops_at_chapter_end(sitting: Sitting, chapters: ChapterMap) -> bool:
+    _, _, page, total = sitting.rows[-1]
+    if total <= 0:
+        return False
+    starts, here = chapters.starts, page / total
+    j = bisect_right(starts, here)
+    eps = 1e-9
+    return (
+        (j < len(starts) and (starts[j] - here) * total <= STOP_PAGES_BEFORE + eps)
+        or (j > 0 and (here - starts[j - 1]) * total <= STOP_PAGES_AFTER + eps)
+    )
+
+
+# ── Nights (no database) ─────────────────────────────────────────────────────
+
+def night_clock(day: DayCtx, epoch: int) -> float:
+    """Local minutes after midnight; a time before 04:00 is after 24:00."""
+    local = day.shifted_epochs([epoch], rollover=False)[0] % 86400
+    minutes = local / 60
+    return minutes + bedtime.DAY_MINUTES if minutes < bedtime.ROLLOVER_MINUTES else minutes
+
+
+def night_instant(day: DayCtx, d: date, minutes: float) -> int:
+    """The epoch at which reading day ``d`` reaches ``minutes`` on its night clock."""
+    local = datetime.combine(d, time.min) + timedelta(minutes=minutes)
+    if day.tz_name:
+        return int(local.replace(tzinfo=ZoneInfo(day.tz_name)).timestamp())
+    return timegm(local.timetuple()) - effective_hours(day.tz_offset_minutes, 0) * 3600
+
+
+def hhmm(day: DayCtx, epoch: int) -> str:
+    return bedtime.format_hhmm(int(night_clock(day, epoch)))
+
+
+class LightsOut:
+    """The night-clock end of each reading day that ended in the evening."""
+
+    def __init__(self, by_day: dict[date, float]):
+        self._days = sorted(d for d, m in by_day.items() if m >= LIGHTS_OUT_FROM)
+        self._minutes = [by_day[d] for d in self._days]
+
+    def usual(self, d: date) -> Optional[float]:
+        """The usual lights-out as of reading day ``d``, from the days before it."""
+        hi = bisect_left(self._days, d)
+        recent = self._minutes[max(0, hi - USUAL_NIGHTS_MAX):hi]
+        return median(recent) if len(recent) >= USUAL_NIGHTS_MIN else None
+
+
+# ── The user's reading ───────────────────────────────────────────────────────
+
+class _Night:
+    """The "one more chapter" events of one reading day."""
+
+    __slots__ = ("count", "books", "first")
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.books: dict[int, int] = defaultdict(int)
+        self.first = 0
+
+    def add(self, book_id: int, at: int) -> None:
+        self.first = at if self.count == 0 else min(self.first, at)
+        self.count += 1
+        self.books[book_id] += 1
+
+
+class ReadingDepth:
+    """One request's view of a user's page turns: loaded once, then derived."""
+
+    def __init__(self, db: Session, user: User, day: DayCtx):
+        self.db, self.user, self.day = db, user, day
+        rows = _load_rows(db, user.id)
+        self.books_with_rows = set(rows)
+        self.sittings: list[Sitting] = []       # by book, then start
+        for book_id, book_rows in rows.items():
+            parts = split_sittings(book_rows)
+            if not parts:
+                continue
+            usual = float(median(r[1] for p in parts for r in p))
+            self.sittings.extend(Sitting(book_id, p, usual, day.py_day(p[0][0])) for p in parts)
+        ends: dict[date, int] = {}
+        for s in self.sittings:
+            ends[s.day] = max(ends.get(s.day, 0), s.end)
+        self.day_end = ends
+        self.lights_out = LightsOut({d: night_clock(day, e) for d, e in ends.items()})
+        self._bedtimes = bedtime.history(db, user.id)
+        self._thresholds: dict[date, Optional[tuple[float, str]]] = {}
+        self._chapters: dict[int, ChapterMap] = {}
+
+    def threshold(self, d: date) -> Optional[tuple[float, str]]:
+        """(night-clock minutes, "bedtime" | "usual") of a reading day, or None."""
+        if d not in self._thresholds:
+            set_time = self._bedtimes.for_day(d)
+            usual = None if set_time is not None else self.lights_out.usual(d)
+            self._thresholds[d] = (
+                (float(bedtime.night_minutes(set_time)), "bedtime") if set_time is not None
+                else (usual, "usual") if usual is not None
+                else None
+            )
+        return self._thresholds[d]
+
+    def is_one_more(self, sitting: Sitting, end: ChapterEnd) -> bool:
+        limit = self.threshold(sitting.day)
+        return limit is not None and night_clock(self.day, end.at) >= limit[0]
+
+    def load_chapters(self, sittings: Iterable[Sitting]) -> None:
+        wanted = {s.book_id for s in sittings} - self._chapters.keys()
+        if not wanted:
+            return
+        by_book: dict[int, list] = defaultdict(list)
+        for book_id, start, end, title in (
+            self.db.query(BookChapter.book_id, BookChapter.start_fraction,
+                          BookChapter.end_fraction, BookChapter.title)
+            .filter(BookChapter.book_id.in_(wanted))
+            .order_by(BookChapter.book_id, BookChapter.idx)
+        ):
+            by_book[book_id].append((start, end, title))
+        for book_id in wanted:
+            self._chapters[book_id] = ChapterMap(by_book.get(book_id, ()))
+
+    def chapters(self, book_id: int) -> ChapterMap:
+        return self._chapters[book_id]
+
+    def nights(self, sittings: list[Sitting]) -> dict[date, _Night]:
+        """Reading day → its events, for the days that have any, oldest first."""
+        self.load_chapters(sittings)
+        out: dict[date, _Night] = defaultdict(_Night)
+        for s in sittings:
+            if self.threshold(s.day) is None:
+                continue
+            for end in chapter_ends(s, self.chapters(s.book_id)):
+                if self.is_one_more(s, end):
+                    out[s.day].add(s.book_id, end.at)
+        return dict(sorted(out.items()))
+
+    def visible_titles(self, book_ids: Iterable[int]) -> dict[int, str]:
+        """book_id → title, only for books the user may see."""
+        ids = set(book_ids)
+        if not ids:
+            return {}
+        return dict(
+            self.db.query(Book.id, Book.title)
+            .filter(Book.id.in_(ids), book_visibility_filter(self.db, self.user))
+            .all()
+        )
+
+
+def _load_rows(db: Session, user_id: int) -> dict[int, list[Row]]:
+    """Every page row of the user, by book and start. Plain DB-API tuples: Row
+    objects cost more than the query for this many rows."""
+    cur = db.connection().connection.cursor()
+    try:
+        fetched = cur.execute(
+            "SELECT book_id, start_time, duration_seconds, page, total_pages "
+            "FROM ko_page_stats WHERE user_id = ? ORDER BY book_id, start_time, page, id",
+            (user_id,),
+        ).fetchall()
+    finally:
+        cur.close()
+    out: dict[int, list[Row]] = {}
+    current, rows = None, []
+    for book_id, start, dur, page, total in fetched:
+        if book_id != current:
+            current, rows = book_id, []
+            out[book_id] = rows
+        rows.append((start, max(dur or 0, 0), page, total or 0))
+    return out
+
+
+def _iso(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, timezone.utc).replace(tzinfo=None).isoformat() + "Z"
+
+
+# ── Answers ──────────────────────────────────────────────────────────────────
+
+def _deep_numbers(sittings: list[Sitting]) -> tuple[dict, Optional[tuple[Stretch, int]]]:
+    """The figures both the page and the book show, and the longest stretch."""
+    total = deep = squares = 0.0
+    count = deep_count = breaks = 0
+    longest: Optional[tuple[Stretch, int]] = None
+    for s in sittings:
+        breaks += len(s.stretches) - 1
+        for st in s.stretches:
+            count += 1
+            total += st.seconds
+            squares += st.seconds * st.seconds
+            if st.deep:
+                deep_count += 1
+                deep += st.seconds
+            if st.seconds > 0 and (longest is None or st.seconds > longest[0].seconds):
+                longest = (st, s.book_id)
+    return {
+        "seconds": round(deep),
+        "total_seconds": round(total),
+        "share": round(deep / total, 4) if total else None,
+        "stretches": count,
+        "deep_stretches": deep_count,
+        "typical_stretch_seconds": round(squares / total) if total else None,
+        "breaks_per_hour": round(breaks / (total / 3600), 2) if total else None,
+    }, longest
+
+
+def _by_hour(sittings: list[Sitting], day: DayCtx) -> list[dict]:
+    """Reading seconds by the local clock hour each page was opened in."""
+    seconds, deep = [0.0] * 24, [0.0] * 24
+    for s in sittings:
+        local = day.shifted_epochs([r[0] for r in s.rows], rollover=False)
+        for st in s.stretches:
+            for i in range(st.lo, st.hi):
+                hour = local[i] % 86400 // 3600
+                seconds[hour] += s.read[i]
+                if st.deep:
+                    deep[hour] += s.read[i]
+    return [{"hour": h, "seconds": round(seconds[h]), "deep_seconds": round(deep[h])} for h in range(24)]
+
+
+def _night_item(day: DayCtx, d: date, count: int, end: int) -> dict:
+    return {"date": d.isoformat(), "count": count, "until": hhmm(day, end)}
+
+
+def depth_payload(db: Session, user: User, day: DayCtx,
+                  first: Optional[date] = None, last: Optional[date] = None) -> dict:
+    """GET /stats/depth for the reading days ``first``..``last`` (inclusive)."""
+    data = ReadingDepth(db, user, day)
+    if not data.books_with_rows:
+        return {"available": False, "deep": None, "one_more": None}
+
+    def in_range(d: date) -> bool:
+        return (first is None or d >= first) and (last is None or d <= last)
+
+    sittings = [s for s in data.sittings if in_range(s.day)]
+    deep, longest = _deep_numbers(sittings)
+
+    nights = data.nights(sittings)
+    past = sum(
+        s.read[i]
+        for s in sittings if s.day in nights
+        for i, row in enumerate(s.rows) if row[0] >= nights[s.day].first
+    )
+    per_book: dict[int, int] = defaultdict(int)
+    for n in nights.values():
+        for book_id, count in n.books.items():
+            per_book[book_id] += count
+    top = sorted(per_book.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP_BOOKS_MAX]
+    record = max(nights.items(), key=lambda kv: kv[1].count, default=None)
+    record_book = max(record[1].books.items(), key=lambda kv: kv[1])[0] if record else None
+
+    with_chapters = [s for s in sittings if data.chapters(s.book_id).starts]
+    stops = sum(stops_at_chapter_end(s, data.chapters(s.book_id)) for s in with_chapters)
+
+    taps = dict.fromkeys(CHOICES, 0)
+    for at, choice in db.query(ChapterStop.at, ChapterStop.choice).filter(ChapterStop.user_id == user.id):
+        if choice in taps and in_range(day.py_day(at)):
+            taps[choice] += 1
+
+    usual = data.lights_out.usual(last or day.today())
+    bedtime_now = bedtime.current(db, user.id)
+    titles = data.visible_titles(
+        [b for b, _ in top] + [b for b in (record_book, longest[1] if longest else None) if b is not None])
+
+    def ref(book_id: int) -> dict:
+        return {"book_id": book_id if book_id in titles else None, "title": titles.get(book_id)}
+
+    return {
+        "available": True,
+        "deep": {
+            **deep,
+            "longest": {
+                "seconds": round(longest[0].seconds), "started_at": _iso(longest[0].start), **ref(longest[1]),
+            } if longest else None,
+            "by_hour": _by_hour(sittings, day),
+        },
+        "one_more": {
+            "count": sum(n.count for n in nights.values()),
+            "nights": len(nights),
+            "reading_nights": len({s.day for s in sittings}),
+            "usual_lights_out": bedtime.format_hhmm(int(usual)) if usual is not None else None,
+            "bedtime": bedtime.format_hhmm(bedtime_now) if bedtime_now is not None else None,
+            "past_seconds": round(past),
+            "record": {
+                **_night_item(day, record[0], record[1].count, data.day_end[record[0]]), **ref(record_book),
+            } if record else None,
+            "by_night": [
+                _night_item(day, d, n.count, data.day_end[d]) for d, n in list(nights.items())[-BY_NIGHT_MAX:]
+            ],
+            "top_books": [{**ref(b), "count": count} for b, count in top],
+            "stops_at_chapter_end_share": round(stops / len(with_chapters), 4) if with_chapters else None,
+            "taps": taps,
+        },
+    }
+
+
+def book_payload(db: Session, user: User, day: DayCtx, book_id: int) -> dict:
+    """GET /stats/depth/book/{id}; the caller has checked the user may see it."""
+    data = ReadingDepth(db, user, day)
+    if book_id not in data.books_with_rows:
+        return {"available": False, "deep": None, "one_more": None}
+    sittings = [s for s in data.sittings if s.book_id == book_id]
+    deep, longest = _deep_numbers(sittings)
+    nights = data.nights(sittings)
+    record = max(nights.items(), key=lambda kv: kv[1].count, default=None)
+    return {
+        "available": True,
+        "deep": {
+            **{k: deep[k] for k in ("seconds", "total_seconds", "share", "breaks_per_hour")},
+            "longest": {
+                "seconds": round(longest[0].seconds), "started_at": _iso(longest[0].start),
+            } if longest else None,
+        },
+        "one_more": {
+            "count": sum(n.count for n in nights.values()),
+            "nights": len(nights),
+            # Until when this book was read that night, not any other.
+            "record": _night_item(day, record[0], record[1].count,
+                                  max(s.end for s in sittings if s.day == record[0])) if record else None,
+        },
+    }
+
+
+def sittings_payload(db: Session, user: User, day: DayCtx, *, on_day: Optional[date] = None,
+                     book_id: Optional[int] = None, limit: int = 8,
+                     window: Optional[tuple[float, float]] = None) -> dict:
+    """GET /stats/depth/sittings: of a reading day, the newest of a book, or
+    those that start inside ``window`` (epoch seconds, both ends included)."""
+    data = ReadingDepth(db, user, day)
+    if book_id is not None:
+        if not data.visible_titles([book_id]):
+            return {"sittings": []}
+        chosen = [s for s in data.sittings if s.book_id == book_id][-limit:][::-1]
+    else:
+        chosen = sorted(
+            (s for s in data.sittings
+             if (s.day == on_day if window is None else window[0] <= s.start <= window[1])),
+            key=lambda s: (s.start, s.book_id),
+        )
+        if window is not None:
+            chosen = chosen[:WINDOW_SITTINGS_MAX]
+    if not chosen:
+        return {"sittings": []}
+
+    data.load_chapters(chosen)
+    titles = data.visible_titles(s.book_id for s in chosen)
+    taps = (
+        db.query(ChapterStop.at, ChapterStop.choice, ChapterStop.book_id)
+        .filter(ChapterStop.user_id == user.id,
+                ChapterStop.at >= min(s.start for s in chosen) - TAP_NEAR_SECONDS,
+                ChapterStop.at <= max(s.end for s in chosen) + TAP_NEAR_SECONDS)
+        .order_by(ChapterStop.at, ChapterStop.id)
+        .all()
+    )
+    return {"sittings": [_sitting_item(data, s, titles, taps) for s in chosen]}
+
+
+def _sitting_item(data: ReadingDepth, s: Sitting, titles: dict[int, str], taps: list) -> dict:
+    visible = s.book_id in titles
+    threshold = None
+    limit = data.threshold(s.day)
+    if limit is not None:
+        at = night_instant(data.day, s.day, limit[0])
+        if s.start - THRESHOLD_NEAR_SECONDS <= at <= s.end + THRESHOLD_NEAR_SECONDS:
+            threshold = {"at": _iso(at), "clock": bedtime.format_hhmm(int(limit[0])), "kind": limit[1]}
+    return {
+        "book_id": s.book_id if visible else None,
+        "title": titles.get(s.book_id),
+        "date": s.day.isoformat(),
+        "started_at": _iso(s.start),
+        "ended_at": _iso(s.end),
+        "seconds": round(sum(st.seconds for st in s.stretches)),
+        "deep_seconds": round(sum(st.seconds for st in s.stretches if st.deep)),
+        "threshold": threshold,
+        "segments": [{"state": state, "start": _iso(a), "seconds": b - a} for state, a, b in segments(s)],
+        "chapter_ends": [
+            # A chapter's title would give a hidden book away.
+            {"at": _iso(e.at), "title": e.title if visible else None, "one_more": data.is_one_more(s, e)}
+            for e in chapter_ends(s, data.chapters(s.book_id))
+        ],
+        "taps": [
+            # Two books read back to back: an answer given in one is not the other's.
+            {"at": _iso(at), "choice": choice} for at, choice, tap_book in taps
+            if s.start - TAP_NEAR_SECONDS <= at <= s.end + TAP_NEAR_SECONDS and tap_book in (None, s.book_id)
+        ],
+    }
