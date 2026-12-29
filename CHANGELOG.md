@@ -36,14 +36,13 @@ All notable changes to Tome are documented here. Format loosely follows
   timing is used for nothing else and adds no reading time.
 - **Deep reading, and a picture of every sitting.** Stats > Habits has a new
   figure: the share of your reading time spent in unbroken stretches of 20
-  minutes or more, with your typical stretch, breaks per hour, your longest
-  stretch and the share for each hour of the day. A break is a pause of more
-  than 45 seconds between page turns or a page left open far longer than usual.
-  A sitting can be opened to its picture on the Calendar's day card, in a
-  book's Sessions and on Stats > Sessions: a track that is solid where you read
-  deep, lighter for shorter stretches and empty for breaks, with a tick for
-  every chapter end, a dot for every one more chapter and a dashed line at
-  your bedtime. These figures need page-turn timing, which KOReader and the
+  minutes or more, with your typical stretch and your breaks per hour. A break
+  is a pause of more than 45 seconds between page turns or a page left open far
+  longer than usual. A sitting can be opened to its picture on the Calendar's
+  day card, in a book's Sessions and on Stats > Sessions: a line that climbs
+  with the pages you read, heavy where you read deep and flat in a break, with
+  a notch at every chapter end (in colour for every one more chapter), a dashed
+  line at your bedtime and the time after it tinted. These figures need page-turn timing, which KOReader and the
   web reader send; the iOS app and Xteink readers do not yet.
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"

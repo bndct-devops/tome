@@ -1271,8 +1271,8 @@ msgid "{dayStr}: {mins}m"
 msgstr "{dayStr}: {mins}m"
 
 #: src/components/stats/depth/charts.tsx
-msgid "{deep} of {all}"
-msgstr "{deep} of {all}"
+#~ msgid "{deep} of {all}"
+#~ msgstr "{deep} of {all}"
 
 #: src/components/stats/depth/HabitsSections.tsx
 #~ msgid "{deep} of {all}."
@@ -2274,22 +2274,21 @@ msgstr "{pages} pages in {dur}"
 msgid "{pc}% read"
 msgstr "{pc}% read"
 
-#: src/components/stats/depth/charts.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "{pct} %"
 msgstr "{pct} %"
 
 #: src/components/stats/depth/charts.tsx
-msgid "{pct} % deep"
-msgstr "{pct} % deep"
+#~ msgid "{pct} % deep"
+#~ msgstr "{pct} % deep"
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{pct} % faster lately"
 msgstr "{pct} % faster lately"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "{pct} % of your reading was in unbroken stretches of 20 minutes or more: {deep} of {all}."
-msgstr "{pct} % of your reading was in unbroken stretches of 20 minutes or more: {deep} of {all}."
+#~ msgid "{pct} % of your reading was in unbroken stretches of 20 minutes or more: {deep} of {all}."
+#~ msgstr "{pct} % of your reading was in unbroken stretches of 20 minutes or more: {deep} of {all}."
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "{pct} % slower lately"
@@ -5916,8 +5915,8 @@ msgid "Deep reading: {deepTime} of {allTime}"
 msgstr "Deep reading: {deepTime} of {allTime}"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Deep share by hour, faint with under an hour read"
-msgstr "Deep share by hour, faint with under an hour read"
+#~ msgid "Deep share by hour, faint with under an hour read"
+#~ msgstr "Deep share by hour, faint with under an hour read"
 
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Deep: 20 minutes or more unbroken"
@@ -7261,8 +7260,8 @@ msgid "Fixed"
 msgstr "Fixed"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Flipping"
-msgstr "Flipping"
+#~ msgid "Flipping"
+#~ msgstr "Flipping"
 
 #: src/pages/DashboardPage.tsx
 #~ msgid "Focus"
@@ -7947,6 +7946,10 @@ msgstr "In the library"
 #: src/pages/BookDetailPage.tsx
 msgid "In this series"
 msgstr "In this series"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "in unbroken stretches of 20 minutes or more: {deep} of {all}"
+msgstr "in unbroken stretches of 20 minutes or more: {deep} of {all}"
 
 #: src/pages/AdminPage.tsx
 msgid "Inactive"
@@ -8659,8 +8662,8 @@ msgstr "Longest streak"
 #~ msgstr "Longest Streak"
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "Longest stretch"
-msgstr "Longest stretch"
+#~ msgid "Longest stretch"
+#~ msgstr "Longest stretch"
 
 #: src/components/SeriesReadingStats.tsx
 msgid "Longest volume"
@@ -9766,7 +9769,6 @@ msgstr "No reader is connected yet."
 msgid "no reading"
 msgstr "no reading"
 
-#: src/components/stats/depth/charts.tsx
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/overview/charts.tsx
 #: src/components/yearbook/charts.tsx
@@ -10384,6 +10386,10 @@ msgstr "of {totalPages} pages"
 #: src/components/goals/figures.ts
 msgid "of the last {n} days"
 msgstr "of the last {n} days"
+
+#: src/components/stats/depth/HabitsSections.tsx
+msgid "of your reading"
+msgstr "of your reading"
 
 #: src/components/stats/depth/HabitsSections.tsx
 #~ msgid "of your reading time was in unbroken stretches of 20 minutes or more."
@@ -13325,8 +13331,8 @@ msgid "Settings sections"
 msgstr "Settings sections"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Settling in"
-msgstr "Settling in"
+#~ msgid "Settling in"
+#~ msgstr "Settling in"
 
 #: src/pages/SetupPage.tsx
 msgid "Setup failed"
@@ -13364,8 +13370,8 @@ msgid "Share links"
 msgstr "Share links"
 
 #: src/components/stats/depth/charts.tsx
-msgid "Share of deep reading by hour, 04:00 to 04:00"
-msgstr "Share of deep reading by hour, 04:00 to 04:00"
+#~ msgid "Share of deep reading by hour, 04:00 to 04:00"
+#~ msgstr "Share of deep reading by hour, 04:00 to 04:00"
 
 #: src/pages/BookDetailPage.tsx
 msgid "Share of the reading time in unbroken stretches of 20 minutes or more, from the page turns of the reading history."
@@ -13459,8 +13465,8 @@ msgid "Short app-specific passwords for OPDS, easier to type on an e-reader than
 msgstr "Short app-specific passwords for OPDS, easier to type on an e-reader than your full password."
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Shorter stretches"
-msgstr "Shorter stretches"
+#~ msgid "Shorter stretches"
+#~ msgstr "Shorter stretches"
 
 #: src/components/home/HomeTab.tsx
 msgid "Show {title} here"
@@ -14429,8 +14435,8 @@ msgstr "The file is cut off or cannot be opened. These files are skipped."
 #~ msgstr "The first three minutes of a stretch."
 
 #: src/components/stats/depth/HabitsSections.tsx
-msgid "The hours appear once reading with page turns arrives."
-msgstr "The hours appear once reading with page turns arrives."
+#~ msgid "The hours appear once reading with page turns arrives."
+#~ msgstr "The hours appear once reading with page turns arrives."
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "The images are ready. Press Share once more."
@@ -14462,6 +14468,10 @@ msgstr "the last 7 reading days against {rangeWords}"
 #: src/components/goals/charts.tsx
 msgid "The last weeks day by day"
 msgstr "The last weeks day by day"
+
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "The line climbs as you read and runs flat in a break."
+msgstr "The line climbs as you read and runs flat in a break."
 
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 msgid "The link only works for people who can reach this server."
