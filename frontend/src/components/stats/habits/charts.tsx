@@ -18,7 +18,7 @@ import { HEAT_GAP, heatRadius, type HourGrid } from '@/components/stats/overview
 import { inWeekOrder } from '@/lib/weekStart'
 import {
   TL_PITCH, TL_PITCH_PHONE, TL_TRACK, TL_TRACK_PHONE, TL_ROWS, MONTH_ROW,
-  monthsHeight, rhythmGeom, timelineHeight, type PaceDay, type PaceDot, type TlBar, type TlRow,
+  DAY_TICKS, dayAxis, monthsHeight, rhythmGeom, timelineHeight, type PaceDay, type PaceDot, type TlBar, type TlRow,
 } from './model'
 
 const LV = ['var(--k-lv0)', 'var(--k-lv1)', 'var(--k-lv2)', 'var(--k-lv3)', 'var(--k-lv4)', 'var(--k-lv5)']
@@ -215,11 +215,8 @@ type TlMark = { row: TlRow; bar?: TlBar }
 export function Timeline({ W, rows, phone, loading }: { W: number; rows: TlRow[]; phone: boolean; loading?: boolean }) {
   const pitch = phone ? TL_PITCH_PHONE : TL_PITCH
   const trackH = phone ? TL_TRACK_PHONE : TL_TRACK
-  const labelW = phone ? 46 : 56
-  const totalW = phone ? 54 : 64
-  const x0 = labelW, tw = W - totalW - x0
+  const { x0, w: tw, x: xm } = dayAxis(W, phone)
   const H = timelineHeight(phone)
-  const xm = (m: number) => x0 + (m / 1440) * tw
   const yTrack = (i: number) => i * pitch + Math.round((pitch - trackH) / 2) - (pitch - trackH > 8 ? 2 : 0)
   const yb = yTrack(TL_ROWS - 1) + trackH
   const fontSize = 12
@@ -253,7 +250,7 @@ export function Timeline({ W, rows, phone, loading }: { W: number; rows: TlRow[]
         if (!r) {
           return (
             <g key={i}>
-              <rect x={0} y={y + trackH / 2 - 7} width={labelW - 16} height={14} rx={4} fill="var(--muted)" />
+              <rect x={0} y={y + trackH / 2 - 7} width={x0 - 16} height={14} rx={4} fill="var(--muted)" />
               <rect x={x0} y={y} width={tw} height={trackH} rx={3} fill={LV[0]} />
               <rect x={W - 40} y={y + trackH / 2 - 7} width={40} height={14} rx={4} fill="var(--muted)" />
             </g>
@@ -293,9 +290,7 @@ export function Timeline({ W, rows, phone, loading }: { W: number; rows: TlRow[]
         const x = Math.round(xm(h * 60)) + 0.5
         return <line key={h} className="k-nohit" x1={x} x2={x} y1={yTrack(0)} y2={yb} stroke="var(--background)" shapeRendering="crispEdges" />
       })}
-      {[0, 6, 12, 18, 24].map((h) => (
-        <text key={h} x={Math.round(xm(h * 60))} y={yb + 14} textAnchor={h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}>{(h + 4) % 24}</text>
-      ))}
+      {DAY_TICKS.map((k) => <text key={k.m} x={Math.round(xm(k.m))} y={yb + 14} textAnchor={k.anchor}>{k.label}</text>)}
     </svg>
   )
 }

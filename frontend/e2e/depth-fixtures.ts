@@ -123,8 +123,8 @@ export async function mockSittings(page: Page, sittings: Sitting[]) {
 export const mockBook = (page: Page, answer: BookDepthAnswer) => page.route(/\/api\/stats\/depth\/book\/\d+/, (route) => json(route, answer))
 
 /** One November day on the calendar with the two sittings above. */
-export async function mockCalendar(page: Page, bookId: number) {
-  const ref = { book_id: bookId, title: 'The Glass Orchard', author: 'Ada Fenn', series: null, series_index: null, has_cover: false }
+export async function mockCalendar(page: Page, bookId: number, cover = false) {
+  const ref = { book_id: bookId, title: 'The Glass Orchard', author: 'Ada Fenn', series: null, series_index: null, has_cover: cover }
   const night = nightSitting('2026-11-20', bookId, ref.title), day = daySitting('2026-11-20', bookId, ref.title)
   const seconds = night.seconds + day.seconds
   const streaks = { current_days: 0, current_start: null, longest_days: 9, longest_start: '2026-11-12', longest_end: '2026-11-20', current_weeks: 0, current_weeks_start: null, longest_weeks: 2, longest_weeks_start: null, longest_weeks_end: null }
@@ -143,7 +143,9 @@ export async function mockCalendar(page: Page, bookId: number) {
       sittings: empty ? [] : [span(day), span(night)],
     })
   })
-  await page.route(/\/api\/stats\/depth\/sittings\?/, (route) => json(route, { sittings: new URL(route.request().url()).searchParams.get('day') === '2026-11-20' ? [day, night] : [] }))
+  await page.route(/\/api\/stats\/depth\/sittings\?/, (route) => json(route, new URL(route.request().url()).searchParams.get('day') === '2026-11-20'
+    ? { sittings: [day, night], day: { one_more: 5, until: '00:58', deep_seconds: night.deep_seconds, seconds } }
+    : { sittings: [], day: { one_more: 0, until: null, deep_seconds: 0, seconds: 0 } }))
 }
 
 /** A Sessions page of three rows: the night's import, a web session, the afternoon's import. */

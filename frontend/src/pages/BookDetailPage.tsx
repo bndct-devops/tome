@@ -34,8 +34,9 @@ import { NamedIcon } from '@/lib/icons'
 import { coverSrc } from '@/lib/covers'
 import { isPlainClick, readPreview } from '@/lib/coverTransition'
 import { SessionLog, SessionLogHint } from '@/components/stats/SessionLog'
-import { BookDepth } from '@/components/stats/depth/BookDepth'
-import type { BookDepthSeed } from '@/components/stats/depth/types'
+import { num } from '@/components/stats/kit/tokens'
+import { wholePct } from '@/components/stats/depth/model'
+import type { BookDepthAnswer } from '@/components/stats/depth/types'
 import { InfoHint } from '@/components/InfoHint'
 import { api } from '@/lib/api'
 import type { BookDetail, BookFile, Library as LibraryType, BookStatus, ReadingStatus } from '@/lib/books'
@@ -551,7 +552,7 @@ function BookDetailView({ id, seed, next }: {
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
   const [readingStats, setReadingStats] = useState<ReadingStatsResponse | null>(() => seeded<ReadingStatsResponse>('stats') ?? null)
-  const [depth, setDepth] = useState<BookDepthSeed | null>(() => seeded<BookDepthSeed>('depth') ?? null)
+  const [depth, setDepth] = useState<BookDepthAnswer | null>(() => seeded<BookDepthAnswer>('depth') ?? null)
   const [estimate, setEstimate] = useState<BookEstimate | null>(() => { const e = seeded<BookEstimate>('estimate'); if (e) lastPace = { token: currentToken(), value: e.pace }; return e ?? null })
   // The late answers: the sections under the hero wait for them (or REVEAL_CAP_MS)
   // and arrive together, so none of them lands later and pushes the others.
@@ -769,7 +770,7 @@ function BookDetailView({ id, seed, next }: {
       .catch(() => {})  // KOSync is optional - silent fail is fine
     load<Annotation[]>('annotations')?.then(setAnnotations).catch(() => {}).finally(() => settle('annotations'))
     load<ReadingStatsResponse>('stats')?.then(setReadingStats).catch(() => {}).finally(() => settle('stats'))
-    if (!known('depth')) ((seed?.pending.depth as Promise<BookDepthSeed> | undefined) ?? fetchBookDepth(id)).then(setDepth).catch(() => {}).finally(() => settle('depth'))
+    if (!known('depth')) ((seed?.pending.depth as Promise<BookDepthAnswer> | undefined) ?? fetchBookDepth(id)).then(setDepth).catch(() => {}).finally(() => settle('depth'))
     const paceToken = currentToken()
     load<BookEstimate>('estimate')?.then(e => { lastPace = { token: paceToken, value: e.pace }; setEstimate(e) }).catch(() => {}).finally(() => settle('estimate'))
     const cap = setTimeout(() => setCapped(true), REVEAL_CAP_MS)
@@ -1858,7 +1859,7 @@ function BookDetailView({ id, seed, next }: {
         <Trans>Reading</Trans>
       </SectionTitle>
       {hasSessions && own ? (
-        <ReadingBody own={own} aggregate={readingStats.aggregate} bookId={Number(id)} onChange={refreshStats} />
+        <ReadingBody own={own} depth={depth} aggregate={readingStats.aggregate} bookId={Number(id)} onChange={refreshStats} />
       ) : (
         // No history yet: the manual-tracking entry point (paper / un-synced device).
         <div className="mt-3 flex flex-col items-start gap-3">
@@ -1885,7 +1886,7 @@ function BookDetailView({ id, seed, next }: {
       </div>
       <Unfold open={sessionsOpen}>
         <div className="pt-4">
-          <SessionLog bookId={Number(id)} onChange={refreshStats} expected={own.sessions} />
+          <SessionLog bookId={Number(id)} onChange={refreshStats} expected={own.sessions} pictures={!!depth?.available} />
         </div>
       </Unfold>
     </section>
@@ -2057,7 +2058,6 @@ function BookDetailView({ id, seed, next }: {
                 {statsIn && readingStats?.chapters && readingStats.chapters.length > 0 && (
                   <ChapterTimesBlock chapters={readingStats.chapters} />
                 )}
-                {depthIn && depth?.depth.available && <BookDepth data={depth} />}
                 {depthIn && sessionsSection}
                 {notesIn && highlightsSection}
                 {notesIn && seriesSection}
@@ -2639,14 +2639,14 @@ function MomentumChip({ momentum }: { momentum: NonNullable<BookReadingStats['mo
 
 /** The Reading section's body: the numbers as a bare strip, the existing
  *  charts as they are, the dates as fields, then the manual log. */
-function ReadingBody({ own, aggregate, bookId, onChange }: StatsLayoutProps) {
+function ReadingBody({ own, depth, aggregate, bookId, onChange }: StatsLayoutProps & { depth: BookDepthAnswer | null }) {
   const { t } = useLingui()
   const h = Math.floor(own.total_seconds / 3600)
   const m = Math.round((own.total_seconds % 3600) / 60)
   const pace = own.pace_pages_per_min
   const hours = (n: number) => { const h = Math.round(n); return t`${h}h` }
 
-  const dates: { label: string; value: string }[] = []
+  const dates: { label: string; value: string; hint?: string }[] = []
   if (own.first_read) dates.push({ label: t`First read`, value: formatDate(own.first_read.slice(0, 10)) })
   if (own.last_read) dates.push({ label: t`Last read`, value: formatDate(own.last_read.slice(0, 10)) })
   if (own.finished_at) dates.push({ label: t({ message: 'Finished', context: 'reading' }), value: formatDate(own.finished_at.slice(0, 10)) })
@@ -2657,6 +2657,13 @@ function ReadingBody({ own, aggregate, bookId, onChange }: StatsLayoutProps) {
   // Date at your recent per-day rate on this book; absent when it's paused.
   if (own.status === 'reading' && own.estimated_finish_date) {
     dates.push({ label: t`Est. finish`, value: formatDate(own.estimated_finish_date) })
+  }
+  if (depth?.available) {
+    if (depth.deep?.share != null) {
+      const pct = wholePct(depth.deep.share)
+      dates.push({ label: t`Deep reading`, value: t`${pct} %`, hint: t`Share of the reading time in unbroken stretches of 20 minutes or more, from the page turns of the reading history.` })
+    }
+    if (depth.one_more) dates.push({ label: t`One more chapter`, value: num(depth.one_more.count), hint: t`Chapter ends you read past after your bedtime or your usual lights-out.` })
   }
 
   return (
@@ -2699,8 +2706,9 @@ function ReadingBody({ own, aggregate, bookId, onChange }: StatsLayoutProps) {
       </div>
 
       {dates.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
-          {dates.map(d => <Field key={d.label} label={d.label} value={<span className="tabular-nums">{d.value}</span>} />)}
+        // Seven facts (a book being read, with page turns) keep to one line on a wide page.
+        <div className={cn('grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3', dates.length > 6 ? 'xl:grid-cols-[repeat(7,auto)]' : 'xl:grid-cols-6')}>
+          {dates.map(d => <Field key={d.label} label={d.hint ? <span title={d.hint}>{d.label}</span> : d.label} value={<span title={d.hint} className="tabular-nums">{d.value}</span>} />)}
         </div>
       )}
 

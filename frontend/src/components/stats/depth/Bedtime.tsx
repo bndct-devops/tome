@@ -25,7 +25,7 @@ export function Bedtime({ bedtime, usual, desktop, onSaved }: { bedtime: string 
   // eslint-disable-next-line lingui/no-unlocalized-strings -- class names
   const link = 'rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
   return (
-    <div data-box="bedtime" className={cn('mt-3 flex items-center text-[14px] leading-[1.4] text-muted-foreground', desktop ? 'min-h-[40px]' : 'min-h-[60px]')}>
+    <div data-box="bedtime" className={cn('mt-2 flex items-center text-[14px] leading-[1.4] text-muted-foreground', desktop ? 'min-h-[40px]' : 'min-h-[60px]')}>
       {draft == null ? (
         <p>
           {bedtime
