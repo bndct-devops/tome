@@ -383,9 +383,18 @@ def merge_duplicates(
                 db.delete(remove_status)
 
         db.flush()
+        from backend.services.fts import unindex_book
+        unindex_book(db, remove.id)
         db.delete(remove)
         db.flush()
         merged_count += 1
+
+    # The kept book took over tags: index it again. The tags were added by
+    # book_id, so the loaded collection is reloaded first.
+    from backend.services.fts import index_book
+    db.flush()
+    db.expire(keep, ["tags"])
+    index_book(db, keep)
 
     db.commit()
     db.refresh(keep)

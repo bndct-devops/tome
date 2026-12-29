@@ -851,9 +851,13 @@ async def _run_auto_import() -> None:
                 book.book_type_id = auto_type.id
 
             # Genre tags from ComicInfo
-            if meta.get("_genres"):
-                for genre in meta["_genres"]:
-                    db.add(BookTag(book_id=book.id, tag=genre, source="comic_info"))
+            genres = [g for g in (meta.get("_genres") or []) if g]
+            for genre in genres:
+                db.add(BookTag(book_id=book.id, tag=genre, source="comic_info"))
+
+            # Search index, in the same transaction as the book (#372)
+            from backend.services.fts import index_book
+            index_book(db, book, tags=genres)
 
             db.commit()
 
@@ -899,6 +903,13 @@ async def _run_auto_import() -> None:
     # Phase 2 helper — apply metadata + cover (sync, in thread)
     # ------------------------------------------------------------------
 
+    def _reindex(db, book) -> None:
+        """Bring the search index in line with the changed fields and tags."""
+        from backend.services.fts import index_book
+        db.flush()
+        db.expire(book, ["tags"])
+        index_book(db, book)
+
     def _apply_metadata(book_id: int, best, content_hash: str) -> None:
         from backend.services.metadata_rank import ScoreContext, score_candidate
         from backend.services.sibling_match import apply_tier
@@ -940,6 +951,7 @@ async def _run_auto_import() -> None:
             if best.year and not book.year:
                 book.year = best.year
             if tier != "full":
+                _reindex(db, book)
                 db.commit()
                 return
             if best.isbn and not book.isbn:
@@ -972,6 +984,7 @@ async def _run_auto_import() -> None:
                         tag=tag_str,
                         source=best.source,
                     ))
+            _reindex(db, book)
             db.commit()
             logger.info(
                 "Auto-import: applied metadata from %s for book #%d '%s'",

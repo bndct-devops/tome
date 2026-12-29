@@ -538,10 +538,13 @@ def _accept_files(
                 book.page_count = meta.get("page_count")
 
             # Create tag records
-            for tag_str in item.tags:
-                tag_str = tag_str.strip()
-                if tag_str:
-                    db.add(BookTag(book_id=book.id, tag=tag_str, source="bindery"))
+            tags = [t.strip() for t in item.tags if t.strip()]
+            for tag_str in tags:
+                db.add(BookTag(book_id=book.id, tag=tag_str, source="bindery"))
+
+            # Search index, in the same transaction as the book (#372)
+            from backend.services.fts import index_book
+            index_book(db, book, tags=tags)
 
             db.commit()
 
