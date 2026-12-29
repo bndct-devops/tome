@@ -25,3 +25,19 @@ export function Figures({ box, figs, desktop }: { box: string; figs: Figure[]; d
     </div>
   )
 }
+
+/** Desktop, under a chart: the same figures side by side in equal columns. The rows are shared,
+ *  so a label or note that wraps in one column keeps the numbers of all on one line. */
+export function FigureStrip({ box, figs }: { box: string; figs: Figure[] }) {
+  return (
+    <div className="grid grid-rows-[auto_auto_auto]" style={{ gridTemplateColumns: `repeat(${figs.length}, minmax(0, 1fr))` }}>
+      {figs.map((f, i) => (
+        <div key={f.key} data-box={`${box}-${f.key}`} className={cn('row-span-3 grid min-w-0 grid-rows-subgrid', i > 0 && cn('border-l pl-4', HAIR), i === 0 ? 'pr-1' : i < figs.length - 1 && 'pr-3')}>
+          <div className="text-[14px] text-muted-foreground">{f.label}</div>
+          <div className="mt-1.5 font-display text-[28px] font-bold leading-none tabular-nums text-foreground">{f.value}</div>
+          <div className="mt-1.5 min-w-0 text-[14px] leading-[1.4] text-muted-foreground tabular-nums">{f.foot}</div>
+        </div>
+      ))}
+    </div>
+  )
+}

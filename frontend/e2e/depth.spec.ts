@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { seed, login, apiGet, apiToken } from './helpers'
 import { boxes, forgetStats, gate, moved } from './stats-helpers'
-import { BOOK_DEPTH, NO_PAGES, depthAnswer, mockBook, mockCalendar, mockDepth, mockSessions } from './depth-fixtures'
+import { BOOK_DEPTH, EMPTY_RANGE, NO_PAGES, depthAnswer, mockBook, mockCalendar, mockDepth, mockSessions } from './depth-fixtures'
 
 // Deep reading and "One more chapter": Stats > Habits, the calendar's day card,
 // Stats > Sessions and the book page. The page-turn answers are mocked; the rest
@@ -25,7 +25,7 @@ test.describe('with reading in Tome', () => {
     id = await twinId(page)
   })
 
-  test('Habits: two rows like the others, their figures, and a range change', async ({ page }) => {
+  test('Habits: one row of two sections, their figures, and a range change', async ({ page }) => {
     await mockDepth(page, id)
     await page.goto('/stats')
     await habits(page)
@@ -37,33 +37,30 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'one-more-mid')).toContainText('82 %')
     await expect(section(page, 'one-more-asked')).toHaveCount(0) // the reader never asked
     await expect(more.getByText('Chapters per night')).toBeVisible()
-    await expect(section(page, 'deep-lead')).toHaveText(/^\d+ % of your reading was in unbroken stretches of 20 minutes or more: \d+h of \d+h\.$/)
+    await expect(section(page, 'deep-lead')).toHaveText(/\d+ %\s*of your reading\s*in unbroken stretches of 20 minutes or more: \d+h of \d+h$/)
     await expect(section(page, 'deep-typical')).toContainText('57m')
     await expect(section(page, 'deep-breaks')).toContainText('1.9')
-    await expect(section(page, 'deep-longest')).toContainText('3h 6m')
-    await expect(section(page, 'deep-longest').getByRole('link', { name: 'The Glass Orchard' })).toHaveAttribute('href', `/books/${id}`)
-    await expect(section(page, 'deep-chart').locator('[data-tip-i]')).toHaveCount(24)
 
-    // Between Session length and Pace, on the page's two columns.
+    // One row between Session length and Pace, on the page's two columns, level at both ends.
     const b = await boxes(page)
-    expect(b['one-more'].y).toBeGreaterThan(b['lengths'].y)
-    expect(b['deep'].y).toBeGreaterThan(b['one-more'].y)
-    expect(b['pace'].y).toBeGreaterThan(b['deep'].y)
-    for (const row of ['one-more', 'deep']) {
-      expect(b[row].x).toBe(b['days'].x)
-      expect(b[`${row}-figs`].x).toBe(b['sessions'].x)
-    }
+    expect(b['row-depth'].y).toBeGreaterThan(b['lengths'].y)
+    expect(b['pace'].y).toBeGreaterThan(b['row-depth'].y)
+    expect(b['one-more'].x).toBe(b['days'].x)
+    expect(b['deep'].x).toBe(b['sessions'].x)
+    expect(b['deep'].y).toBe(b['one-more'].y)
+    const bottom = async (l: Locator) => { const r = (await l.boundingBox())!; return r.y + r.height }
+    expect(Math.abs(await bottom(more) - await bottom(deep))).toBeLessThanOrEqual(24)
+    // The figures side by side under the chart.
+    expect(b['one-more-record'].y).toBeGreaterThan(b['one-more-chart'].y)
+    expect(b['one-more-past'].y).toBe(b['one-more-record'].y)
+    expect(b['one-more-mid'].y).toBe(b['one-more-record'].y)
 
-    // The hours sit where Last 14 days has them.
-    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-      await page.setViewportSize(size)
-      await page.waitForTimeout(300)
-      const ticks = (box: string) => section(page, box).locator('svg > text').evaluateAll((els) =>
-        els.filter((el) => /^\d+$/.test(el.textContent ?? '')).map((el) => `${el.textContent}@${Math.round(el.getBoundingClientRect().x)}`))
-      const hours = await ticks('deep-chart')
-      expect(hours).toHaveLength(5)
-      expect(hours).toEqual(await ticks('days-chart'))
-    }
+    // On a phone the sections stack.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(section(page, 'row-depth')).toHaveCount(0)
+    const ph = await boxes(page)
+    expect(ph['deep'].x).toBe(ph['one-more'].x)
+    expect(ph['deep'].y).toBeGreaterThan(ph['one-more-mid'].y)
 
     // A year at this width is a bar a week, and says so.
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -80,6 +77,17 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'one-more-asked')).toContainText('Asked by your reader')
     await expect(section(page, 'one-more-asked')).toContainText('20')
     await expect(section(page, 'one-more-asked')).toContainText('Good night 12, One more chapter 7')
+    // Four figures still fit their strip.
+    const over = await section(page, 'one-more-figs').locator('[data-box]').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.getAttribute('data-box')))
+    expect(over).toEqual([])
+  })
+
+  test('Habits: page turns, but none in this range', async ({ page }) => {
+    await mockDepth(page, id, EMPTY_RANGE)
+    await page.goto('/stats')
+    await habits(page)
+    await expect(section(page, 'deep-lead')).toHaveText('No reading with page turns in this range.')
+    await expect(section(page, 'one-more-lead')).toBeVisible()
   })
 
   test('Habits: setting, changing and clearing the bedtime', async ({ page }) => {
@@ -113,7 +121,7 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'bedtime').getByLabel('Bedtime')).toBeVisible()
   })
 
-  test('Habits: without page turns, one sentence and a link in place of both rows', async ({ page }) => {
+  test('Habits: without page turns, one sentence and a link in place of both sections', async ({ page }) => {
     await mockDepth(page, id, NO_PAGES)
     await page.goto('/stats')
     await habits(page)
@@ -133,9 +141,11 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'one-more')).toHaveCount(0)
   })
 
-  for (const first of [true, false]) {
-    test(`Habits: nothing drawn moves when the answers land (${first ? 'first' : 'later'} visit)`, async ({ page }) => {
-      const server = await mockDepth(page, id)
+  for (const [visit, first, asked] of [['first visit', true, false], ['later visit', false, false], ['later visit, four figures', false, true]] as const) {
+    test(`Habits: nothing drawn moves when the answers land (${visit})`, async ({ page }) => {
+      const answer = depthAnswer(30, id)
+      if (asked) answer.one_more!.taps = { more: 7, night: 12, stop: 1 }
+      const server = await mockDepth(page, id, answer)
       await page.goto('/stats')
       await habits(page)
       await expect(section(page, 'bedtime')).toBeVisible()

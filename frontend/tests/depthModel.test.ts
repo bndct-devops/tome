@@ -3,7 +3,7 @@
 //   npm run test:unit
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hourCols, matchSitting, mayHavePages, nightChart, nightSpan, sittingWindows, wholePct } from '../src/components/stats/depth/model.ts'
+import { matchSitting, mayHavePages, nightChart, nightSpan, sittingWindows, wholePct } from '../src/components/stats/depth/model.ts'
 import type { Sitting } from '../src/components/stats/depth/types.ts'
 
 const sitting = (over: Partial<Sitting>): Sitting => ({
@@ -18,15 +18,6 @@ test('a share never rounds to all or to nothing when it is neither', () => {
   assert.equal(wholePct(0.001), 1)
   assert.equal(wholePct(1), 100)
   assert.equal(wholePct(0), 0)
-})
-
-test('the hours run from 04:00 to 04:00, thin under an hour, no share without reading', () => {
-  const cols = hourCols([{ hour: 3, seconds: 7200, deep_seconds: 3600 }, { hour: 4, seconds: 3599, deep_seconds: 3599 }])
-  assert.equal(cols.length, 24)
-  assert.deepEqual([cols[0].hour, cols[20].hour, cols[23].hour], [4, 0, 3])
-  assert.deepEqual(cols[23], { hour: 3, seconds: 7200, deep: 3600, share: 0.5, thin: false })
-  assert.equal(cols[0].thin, true)
-  assert.equal(cols[1].share, null)
 })
 
 test('the span is the range up to today, or for all time from the first night', () => {

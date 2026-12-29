@@ -148,10 +148,15 @@ export function HabitsPage({ stats, pending, days, custom, requested }: Designed
               {side}
             </>
           )}
-          {!holdDepth && !hideDepth && (noPages ? <NoPageTurns /> : (
+          {!holdDepth && !hideDepth && (noPages ? <NoPageTurns /> : desktop ? (
+            <div data-box="row-depth" className="grid items-start" style={cols}>
+              <OneMoreChapter data={depth} width={left} desktop dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
+              <DeepReading data={depth} desktop dim={depthDim} sig={sigDepth} />
+            </div>
+          ) : (
             <>
-              <OneMoreChapter data={depth} width={desktop ? left : width} cols={desktop ? cols : null} dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
-              <DeepReading data={depth} width={desktop ? left : width} cols={desktop ? cols : null} dim={depthDim} sig={sigDepth} />
+              <OneMoreChapter data={depth} width={width} desktop={false} dim={depthDim} sig={sigDepth} days={days} custom={custom} onBedtime={onBedtime} />
+              <DeepReading data={depth} desktop={false} dim={depthDim} sig={sigDepth} />
             </>
           ))}
           {holdDepth ? null : desktop ? (
