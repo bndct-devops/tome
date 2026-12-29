@@ -75,7 +75,8 @@ export function SittingPicture({ sitting, compact = false, legend = false, class
   }
   const hasFlipping = blocks.some((b) => b.state === 'flipping')
   const thr = sitting.threshold
-  const thrClock = thr?.clock ?? ''
+  // The threshold's time in the viewer's own clock format, like the axis under it.
+  const thrClock = thr ? clock(ms(thr.at)) : ''
   const thrLabel = thr ? (thr.kind === 'bedtime' ? t`Bedtime ${thrClock}` : t`Usual lights-out ${thrClock}`) : ''
   const oneMore = sitting.chapter_ends.filter((c) => c.one_more).length
 

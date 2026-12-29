@@ -5,10 +5,10 @@
   --sp-ground: var(--heat-empty);
   --sp-line: color-mix(in oklab, var(--foreground) 55%, var(--background));
   --sp-mark: color-mix(in oklab, var(--foreground) 38%, var(--background));
-  --sp-settling: color-mix(in oklab, var(--chart-accent) 13%, var(--background));
-  --sp-reading: color-mix(in oklab, var(--chart-accent) 24%, var(--background));
-  --sp-deep: color-mix(in oklab, var(--chart-accent) 42%, var(--background));
-  --sp-flipping: color-mix(in oklab, var(--chart-accent) 8%, var(--background));
+  --sp-settling: color-mix(in oklab, var(--chart-accent) 17%, var(--background));
+  --sp-reading: color-mix(in oklab, var(--chart-accent) 29%, var(--background));
+  --sp-deep: color-mix(in oklab, var(--chart-accent) 45%, var(--background));
+  --sp-flipping: color-mix(in oklab, var(--chart-accent) 10%, var(--background));
   width: 100%;
   min-width: 0;
 }
