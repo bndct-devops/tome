@@ -5920,8 +5920,12 @@ msgid "Deep share by hour, faint with under an hour read"
 msgstr "Deep share by hour, faint with under an hour read"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "Deep: 20 minutes or more without a break"
-msgstr "Deep: 20 minutes or more without a break"
+msgid "Deep: 20 minutes or more unbroken"
+msgstr "Deep: 20 minutes or more unbroken"
+
+#: src/components/stats/depth/SittingPicture.tsx
+#~ msgid "Deep: 20 minutes or more without a break"
+#~ msgstr "Deep: 20 minutes or more without a break"
 
 #: src/pages/ReaderPage.tsx
 msgid "Default"
@@ -10558,12 +10562,12 @@ msgid "One more chapter"
 msgstr "One more chapter"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "One more chapter, after your bedtime"
-msgstr "One more chapter, after your bedtime"
+#~ msgid "One more chapter, after your bedtime"
+#~ msgstr "One more chapter, after your bedtime"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "One more chapter, after your usual lights-out"
-msgstr "One more chapter, after your usual lights-out"
+#~ msgid "One more chapter, after your usual lights-out"
+#~ msgstr "One more chapter, after your usual lights-out"
 
 #: src/components/reader/ChapterEndCard.tsx
 msgid "One more chapter: {more} so far tonight"

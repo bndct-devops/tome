@@ -148,11 +148,11 @@ export function SittingPicture({ sitting, compact = false, legend = false, class
 
       {legend && !compact && (
         <ul className="sp-legend">
-          <li><i className="sp-sw sp-deep" />{t`Deep: 20 minutes or more without a break`}</li>
+          <li><i className="sp-sw sp-deep" />{t`Deep: 20 minutes or more unbroken`}</li>
           <li><i className="sp-sw sp-light" />{t`Shorter stretches`}</li>
           <li><i className="sp-sw sp-track" />{t`Break`}</li>
           {sitting.chapter_ends.length > oneMore && <li><i className="sp-sw-tick" />{t`Chapter end`}</li>}
-          {oneMore > 0 && <li><i className="sp-sw-dot" />{thr?.kind === 'bedtime' ? t`One more chapter, after your bedtime` : t`One more chapter, after your usual lights-out`}</li>}
+          {oneMore > 0 && <li><i className="sp-sw-dot" />{t`One more chapter`}</li>}
         </ul>
       )}
     </div>
