@@ -33,7 +33,7 @@ function timeTicks(t0: number, t1: number, x: (t: number) => number, labelW: num
   first.setMinutes(0, 0, 0)
   for (const minutes of [5, 10, 15, 30, 60, 120, 180, 360]) {
     const step = minutes * 60000
-    if (x(t0 + step) - x(t0) < labelW + 14) continue
+    if (x(t0 + step) - x(t0) < labelW * 2 + 20) continue
     const out: number[] = []
     for (let t = first.getTime(); t < t1; t += step) {
       if (t <= t0) continue
