@@ -2345,6 +2345,8 @@ local BedtimeCard = {
     SITTING_GAP  = 1800,      -- a longer pause starts a new sitting
     QUEUE_CAP    = 200,       -- answers kept while offline; also one request
     PULL_EVERY   = 600,       -- seconds between two looks at Tome's bedtime
+    PACE_PAGES   = 10,        -- pages turned before the next chapter gets an estimate
+    PACE_CAP     = 300,       -- the most one page counts for in that estimate
     RETRY_ROUTES = 24 * 3600, -- a Tome without these routes is left alone
 }
 do  -- keeps the names below out of the plugin's own (Lua allows 200 per file)
@@ -2389,14 +2391,6 @@ end
 
 function BedtimeCard.clock(now)
     return require("datetime").secondsToHour(now, G_reader_settings:isTrue("twelve_hour_clock"))
-end
-
-function BedtimeCard.duration(seconds)
-    local minutes = math.floor(seconds / 60)
-    if minutes < 60 then return minutes .. " min" end
-    local rest = minutes % 60
-    if rest == 0 then return math.floor(minutes / 60) .. " h" end
-    return math.floor(minutes / 60) .. " h " .. rest .. " min"
 end
 
 -- ── Bedtime card: when to ask ───────────────────────────────────────────────
@@ -2476,7 +2470,10 @@ function BedtimeCard.checkTurn(plugin, pageno)
         run.file = doc.file
         run.sitting_start = now
         run.armed = nil
+        run.read_seconds, run.pages_turned = 0, 0
+        run.last_turn = now
     end
+    local gap = now - run.last_turn
     run.last_turn = now
 
     -- What the page number was before, and whether it still counts the same
@@ -2489,6 +2486,10 @@ function BedtimeCard.checkTurn(plugin, pageno)
     if not before or before.file ~= doc.file or before.page == pageno
             or before.pages ~= pages or before.jumps ~= jumps then
         return
+    end
+    if pageno > before.page and pageno - before.page <= 3 then
+        run.pages_turned = run.pages_turned + pageno - before.page
+        run.read_seconds = run.read_seconds + math.max(0, math.min(gap, BedtimeCard.PACE_CAP))
     end
 
     -- A part title is a page of its own right after the chapter: the turn
@@ -2514,122 +2515,294 @@ function BedtimeCard.checkTurn(plugin, pageno)
         chapter  = ended.title,
         fraction = pages > 0 and math.min((ended.start - 1) / pages, 1) or nil,
         sitting  = now - run.sitting_start,
+        next_minutes = BedtimeCard.nextMinutes(ui, ended.start),
     })
+end
+
+-- How long the chapter that begins on page `start` takes at the pace of this
+-- sitting; nil after too few pages. A part title of one page is no chapter.
+function BedtimeCard.nextMinutes(ui, start)
+    if run.pages_turned < BedtimeCard.PACE_PAGES then return nil end
+    local pages = ui.toc.getChapterPageCount and ui.toc:getChapterPageCount(start)
+    if type(pages) ~= "number" or pages < 2 then return nil end
+    return math.max(1, math.floor(pages * run.read_seconds / run.pages_turned / 60 + 0.5))
 end
 
 -- ── Bedtime card: the card ──────────────────────────────────────────────────
 
--- Heading, and at most three short lines below it.
-function BedtimeCard.texts(ask)
-    local lines = { "Chapter done" }
-    if type(ask.chapter) == "string" and ask.chapter:find("%S") then
-        lines[1] = "Chapter done: " .. ask.chapter:gsub("%s+", " ")
+-- What the card says, apart from how it is drawn: the time, the label beside
+-- it, the chapter's title (nil when it has none) and up to three numbers, each
+-- { parts, label } with the parts as { text, big }.
+function BedtimeCard.words(ask)
+    local function duration(minutes)
+        local parts = {}
+        if minutes >= 60 then
+            table.insert(parts, { tostring(math.floor(minutes / 60)), true })
+            table.insert(parts, { " h", false })
+            minutes = minutes % 60
+            if minutes == 0 then return parts end
+            table.insert(parts, { " " .. minutes, true })
+            table.insert(parts, { " m", false })
+            return parts
+        end
+        return { { tostring(minutes), true }, { " min", false } }
     end
+    local cells = {}
     if ask.sitting >= 60 then
-        table.insert(lines, BedtimeCard.duration(ask.sitting) .. " this sitting")
+        table.insert(cells, { duration(math.floor(ask.sitting / 60)), "this sitting" })
     end
     local more = BedtimeCard.moreTonight(ask.now)
-    if more > 0 then
-        table.insert(lines, "One more chapter: " .. more .. " so far tonight")
+    if more > 0 then table.insert(cells, { { { tostring(more), true } }, "more tonight" }) end
+    if ask.next_minutes then table.insert(cells, { duration(ask.next_minutes), "next chapter" }) end
+    local title
+    if type(ask.chapter) == "string" and ask.chapter:find("%S") then
+        title = ask.chapter:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     end
-    return BedtimeCard.clock(ask.now), lines
+    return {
+        time  = BedtimeCard.clock(ask.now),
+        label = ask.armed and "STOP AFTER THIS CHAPTER" or "BEDTIME " .. BedtimeCard.clockLabel(),
+        title = title,
+        cells = cells,
+        yes   = ask.armed and "Keep reading" or "One more chapter",
+    }
 end
 
-function BedtimeCard.show(plugin, ask)
-    local Blitbuffer      = require("ffi/blitbuffer")
-    local ButtonTable     = require("ui/widget/buttontable")
-    local CenterContainer = require("ui/widget/container/centercontainer")
-    local Device          = require("device")
-    local FocusManager    = require("ui/widget/focusmanager")
-    local Font            = require("ui/font")
-    local FrameContainer  = require("ui/widget/container/framecontainer")
-    local Geom            = require("ui/geometry")
-    local LineWidget      = require("ui/widget/linewidget")
-    local Size            = require("ui/size")
-    local TextWidget      = require("ui/widget/textwidget")
-    local UIManager       = require("ui/uimanager")
-    local VerticalGroup   = require("ui/widget/verticalgroup")
-    local VerticalSpan    = require("ui/widget/verticalspan")
-    local Screen          = Device.screen
+-- Sizes in pixels of a 1236 x 1648 page at 300 ppi; the type is a line of
+-- { size, line height }.
+local SHEET = {
+    MARGIN = 60, RADIUS = 24, EDGE = 10, LINE = 2,
+    GRIP_TOP = 16, GRIP_W = 80, GRIP_H = 8,
+    TIME = { 64, 72 }, CAPS = { 26, 34 }, TITLE = { 44, 52 }, NUMBER = { 44, 50 }, UNIT = 28,
+    LABEL = { 30, 40 }, BUTTON = 32,
+    CAPS_SPACING = 0.12,
+    TIME_TOP = 36, BAND_BOTTOM = 22, BODY_TOP = 32, CAPS_GAP = 6, BOX_GAP = 28,
+    BOX_PAD = 14, CELL_PAD = 24, BOX_RADIUS = 12, SHADOW_X = 5, SHADOW_Y = 8,
+    BUTTONS_GAP = 40, PILL_H = 88, PILL_GAP = 24, BOTTOM = 44,
+}
 
-    -- Built like KOReader's own dialogs (ButtonDialog can hold more than a
-    -- title only since v2025.08). Taps beside the card do nothing: the finger
-    -- that turned the page must not answer the question.
-    local card = FocusManager:new{}
-    local width = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.84)
-    local buttons = ButtonTable:new{
-        width = width,
-        show_parent = card,
-        buttons = {{
-            {
-                text = "Good night",
-                height = Screen:scaleBySize(46),
-                callback = function()
-                    BedtimeCard.close()
-                    run.just_asked = true
-                    BedtimeCard.record(plugin, ask, ask.armed and "stop" or "night")
-                    BedtimeCard.sleep()
-                end,
-            },
-            {
-                text = ask.armed and "Keep reading" or "One more chapter",
-                height = Screen:scaleBySize(46),
-                callback = function()
-                    BedtimeCard.close()
-                    run.just_asked = true
-                    if not ask.armed then BedtimeCard.record(plugin, ask, "more") end
-                end,
-            },
-        }},
+-- The sheet rising from the bottom edge. pick(1) = Good night, pick(2) = the
+-- other button. Drawn directly: KOReader has no widget for most of its parts.
+function BedtimeCard.sheet(words, pick)
+    local Blitbuffer     = require("ffi/blitbuffer")
+    local Device         = require("device")
+    local Font           = require("ui/font")
+    local Geom           = require("ui/geometry")
+    local GestureRange   = require("ui/gesturerange")
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local RenderText     = require("ui/rendertext")
+    local TextBoxWidget  = require("ui/widget/textboxwidget")
+    local TextWidget     = require("ui/widget/textwidget")
+    local UIManager      = require("ui/uimanager")
+    local Screen         = Device.screen
+    local floor, max     = math.floor, math.max
+
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    -- As large in the hand on every screen, but always 1000 design px wide.
+    local k = math.min(Screen:getDPI() / 300, math.min(W, H) / 1000)
+    local function S(v) return max(1, floor(v * k + 0.5)) end
+    local per_size = Screen:scaleBySize(1000) / 1000
+    local function face(bold, px) return Font:getFace(bold and "tfont" or "infofont", px * k / per_size) end
+
+    local INK, GREY = Blitbuffer.Color8(0x11), Blitbuffer.Color8(0x44)
+    local ON_BAND, HAIR = Blitbuffer.Color8(0xc8), Blitbuffer.Color8(0xcf)
+    local SHADOW, EDGE, WHITE = Blitbuffer.Color8(0xb4), Blitbuffer.Color8(0x2e), Blitbuffer.Color8(0xff)
+
+    local x0, inner = S(SHEET.MARGIN), W - 2 * S(SHEET.MARGIN)
+    local title = words.title and TextBoxWidget:new{
+        text = words.title,
+        face = face(true, SHEET.TITLE[1]),
+        width = inner,
+        line_height = SHEET.TITLE[2] / SHEET.TITLE[1] - 1,
+        fgcolor = INK,
+        auto_para_direction = true,
+        height = S(2 * SHEET.TITLE[2] + 4),
+        height_adjust = true,
+        height_overflow_show_ellipsis = true,
     }
-    local heading, lines = BedtimeCard.texts(ask)
-    local text_width = width - 2 * Screen:scaleBySize(20)
-    local function gap(size) return VerticalSpan:new{ width = Screen:scaleBySize(size) } end
-    local content = VerticalGroup:new{
-        align = "center",
-        gap(30),
-        TextWidget:new{ text = heading, face = Font:getFace("tfont", 30), max_width = text_width },
-        gap(12),
+
+    -- From the sheet's top edge down.
+    local band_h = S(SHEET.TIME_TOP) + S(SHEET.TIME[2]) + S(SHEET.BAND_BOTTOM)
+    local caps_y = band_h + S(SHEET.BODY_TOP)
+    local y = caps_y + S(SHEET.CAPS[2])
+    local title_y = y + S(SHEET.CAPS_GAP)
+    if title then y = title_y + title:getSize().h end
+    local box_y, box_h = y + S(SHEET.BOX_GAP), 2 * S(SHEET.BOX_PAD) + S(SHEET.NUMBER[2]) + S(SHEET.LABEL[2])
+    if #words.cells > 0 then y = box_y + box_h end
+    local pill_y, pill_h = y + S(SHEET.BUTTONS_GAP), S(SHEET.PILL_H)
+    local height = pill_y + pill_h + S(SHEET.BOTTOM)
+    local top = H - height
+
+    local pill_w = floor((inner - S(SHEET.PILL_GAP)) / 2)
+    local pills = {
+        { text = "Good night", x = x0, filled = true },
+        { text = words.yes, x = x0 + inner - pill_w },
     }
-    for _, line in ipairs(lines) do
-        table.insert(content, gap(6))
-        table.insert(content, TextWidget:new{
-            text = line, face = Font:getFace("infofont", 20), max_width = text_width })
+
+    -- One number alone gets a box as wide as a button, not a row of empty space.
+    local box_w = #words.cells == 1 and pill_w or inner
+
+    local card = InputContainer:new{ dimen = Geom:new{ x = 0, y = 0, w = W, h = H } }
+    card.region = Geom:new{ x = 0, y = top - S(SHEET.EDGE), w = W, h = height + S(SHEET.EDGE) }
+    card.pick = pick
+
+    -- One line of text centred in a line box; returns its width.
+    local function text(bb, x, line_top, line_h, str, font, color, max_width)
+        local widget = TextWidget:new{ text = str, face = font, fgcolor = color, padding = 0, max_width = max_width }
+        if bb then widget:paintTo(bb, x, line_top + floor((line_h - widget:getSize().h) / 2)) end
+        local width = widget:getWidth()
+        widget:free()
+        return width
     end
-    table.insert(content, gap(32))
-    table.insert(content, LineWidget:new{
-        background = Blitbuffer.COLOR_GRAY,
-        dimen = Geom:new{ w = width, h = Size.line.medium },
-    })
-    table.insert(content, buttons)
-    local frame = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE,
-        bordersize = Size.border.window,
-        radius     = Size.radius.window,
-        padding    = Size.padding.button,  -- keeps the buttons off the round corners
-        content,
-    }
-    card[1] = CenterContainer:new{ dimen = Screen:getSize(), frame }
-    -- Readers with keys: move between the buttons; Back closes without an answer.
-    card.layout = buttons.layout
-    buttons.layout = nil
+    -- Small letter-spaced capitals; right-aligned when `right` is given.
+    local function caps(bb, x, base, str, color, right)
+        local font, spacing = face(true, SHEET.CAPS[1]), SHEET.CAPS_SPACING * SHEET.CAPS[1] * k
+        local pads = {}
+        for i = 1, #str do pads[i] = spacing end
+        if right then
+            x = right - floor(RenderText:sizeUtf8Text(0, W * 2, font, str, true, false).x + spacing * (#str - 1))
+        end
+        RenderText:renderUtf8Text(bb, x, base, font, str, true, false, color, nil, pads)
+    end
+    -- Where letters stand in a line box (Noto Sans: 1.069 em above, 0.293 below).
+    local function baseline(line_top, line) return line_top + floor((line[2] / 2 + line[1] * 0.388) * k + 0.5) end
+
+    local function paintBand(bb, sheet_y)
+        -- Night mode inverts the page. A black band would light up white, so
+        -- there the sheet stays plain and comes out dark from top to bottom.
+        local night = Screen.night_mode
+        local ink = night and INK or WHITE
+        bb:paintRoundedRect(0, sheet_y - S(SHEET.EDGE), W, S(100), SHADOW, S(SHEET.RADIUS))
+        bb:paintRoundedRect(0, sheet_y, W, S(100), INK, S(SHEET.RADIUS))
+        if night then
+            bb:paintRoundedRect(0, sheet_y + S(SHEET.LINE), W, S(100), WHITE, S(SHEET.RADIUS))
+            bb:paintRect(0, sheet_y + S(60), W, height - S(60), WHITE)
+            bb:paintRect(x0, sheet_y + band_h - S(SHEET.LINE), inner, S(SHEET.LINE), INK)
+        else
+            bb:paintRect(0, sheet_y + S(60), W, band_h - S(60), INK)
+            bb:paintRect(0, sheet_y + band_h, W, height - band_h, WHITE)
+        end
+        bb:paintRoundedRect(floor((W - S(SHEET.GRIP_W)) / 2), sheet_y + S(SHEET.GRIP_TOP),
+            S(SHEET.GRIP_W), S(SHEET.GRIP_H), ink, S(SHEET.GRIP_H / 2))
+        local time_y = sheet_y + S(SHEET.TIME_TOP)
+        text(bb, x0, time_y, S(SHEET.TIME[2]), words.time, face(true, SHEET.TIME[1]), ink)
+        caps(bb, nil, baseline(time_y, SHEET.TIME), words.label, night and GREY or ON_BAND, x0 + inner)
+    end
+
+    local function paintBox(bb, by)
+        local r = S(SHEET.BOX_RADIUS)
+        bb:paintRoundedRect(x0 + S(SHEET.SHADOW_X), by + S(SHEET.SHADOW_Y), box_w, box_h, SHADOW, r)
+        bb:paintRoundedRect(x0 - 1, by - 1, box_w + 2, box_h + 2, EDGE, r + 1)
+        bb:paintRoundedRect(x0, by, box_w, box_h, WHITE, r)
+        local cell_w, pad = box_w / #words.cells, S(SHEET.BOX_PAD)
+        for i, cell in ipairs(words.cells) do
+            local cx = x0 + floor((i - 1) * cell_w)
+            if i > 1 then bb:paintRect(cx, by + pad, S(SHEET.LINE), box_h - 2 * pad, HAIR) end
+            cx = cx + S(SHEET.CELL_PAD)
+            local px, base = cx, baseline(by + pad, SHEET.NUMBER)
+            for _, part in ipairs(cell[1]) do
+                local widget = TextWidget:new{ text = part[1], fgcolor = INK, padding = 0,
+                    face = face(true, part[2] and SHEET.NUMBER[1] or SHEET.UNIT) }
+                widget:paintTo(bb, px, base - widget:getBaseline())
+                px = px + widget:getWidth()
+                widget:free()
+            end
+            text(bb, cx, by + pad + S(SHEET.NUMBER[2]), S(SHEET.LABEL[2]), cell[2], face(false, SHEET.LABEL[1]),
+                GREY, floor(cell_w) - 2 * S(SHEET.CELL_PAD))
+        end
+    end
+
+    local function paintPill(bb, py, pill, focused)
+        local r, line = floor(pill_h / 2), S(SHEET.LINE)
+        if focused then  -- moved to with the keys: a ring around it
+            local out = 3 * line
+            bb:paintRoundedRect(pill.x - out, py - out, pill_w + 2 * out, pill_h + 2 * out, INK, r + out)
+            bb:paintRoundedRect(pill.x - 2 * line, py - 2 * line, pill_w + 4 * line, pill_h + 4 * line, WHITE, r + 2 * line)
+        end
+        bb:paintRoundedRect(pill.x, py, pill_w, pill_h, INK, r)
+        if not pill.filled then
+            bb:paintRoundedRect(pill.x + line, py + line, pill_w - 2 * line, pill_h - 2 * line, WHITE, r - line)
+        end
+        local font = face(true, SHEET.BUTTON)
+        local room = pill_w - 2 * S(SHEET.CELL_PAD)
+        local width = text(nil, 0, 0, 0, pill.text, font, INK, room)
+        text(bb, pill.x + floor((pill_w - width) / 2), py, pill_h, pill.text, font, pill.filled and WHITE or INK, room)
+    end
+
+    function card:paintTo(bb, _, oy)
+        local sheet_y = oy + top
+        paintBand(bb, sheet_y)
+        caps(bb, x0, baseline(sheet_y + caps_y, SHEET.CAPS), "CHAPTER DONE", GREY)
+        if title then title:paintTo(bb, x0, sheet_y + title_y) end
+        if #words.cells > 0 then paintBox(bb, sheet_y + box_y) end
+        for i, pill in ipairs(pills) do paintPill(bb, sheet_y + pill_y, pill, self.focused == i) end
+    end
+
+    -- Taps beside the buttons do nothing: the finger that turned the page must
+    -- not answer the question.
+    if Device:isTouchDevice() then
+        card.ges_events.Tap = { GestureRange:new{ ges = "tap", range = card.dimen } }
+    end
+    function card:onTap(_, ges)
+        local reach = floor(S(SHEET.PILL_GAP) / 2)
+        for i, pill in ipairs(pills) do
+            if ges.pos.x >= pill.x - reach and ges.pos.x < pill.x + pill_w + reach
+                    and ges.pos.y >= top + pill_y - reach and ges.pos.y < top + pill_y + pill_h + reach then
+                pick(i)
+                break
+            end
+        end
+        return true
+    end
+
+    -- Readers with keys: left and right choose, the middle key presses, Back
+    -- closes the card without an answer.
     if Device:hasKeys() then
         card.key_events.Close = { { Device.input.group.Back } }
+        card.key_events.Choose1 = { { "Left" }, event = "Choose", args = 1 }
+        card.key_events.Choose2 = { { "Right" }, event = "Choose", args = 2 }
+        card.key_events.Press = { { "Press" } }
+        if Device.hasDPad and Device:hasDPad() then card.focused = 1 end
+    end
+    function card:onChoose(i)
+        self.focused = i
+        UIManager:setDirty(self, function() return "ui", self.region end)
+        return true
+    end
+    function card:onPress()
+        if self.focused then pick(self.focused) end
+        return true
     end
     function card:onClose()
         BedtimeCard.close()
         return true
     end
     function card:onShow()
-        UIManager:setDirty(self, function() return "ui", frame.dimen end)
+        UIManager:setDirty(self, function() return "ui", self.region end)
     end
     function card:onCloseWidget()
-        UIManager:setDirty(nil, function() return "ui", frame.dimen end)
+        -- A full flash: the black band would leave a ghost on the page.
+        UIManager:setDirty(nil, function() return "flashui", self.region end)
+        if title then title:free() end
     end
+    return card
+end
+
+function BedtimeCard.show(plugin, ask)
+    local card = BedtimeCard.sheet(BedtimeCard.words(ask), function(i)
+        BedtimeCard.close()
+        run.just_asked = true
+        if i == 1 then
+            BedtimeCard.record(plugin, ask, ask.armed and "stop" or "night")
+            BedtimeCard.sleep()
+        elseif not ask.armed then
+            BedtimeCard.record(plugin, ask, "more")
+        end
+    end)
     run.card = card
-    UIManager:show(card)
+    require("ui/uimanager"):show(card)
     -- Drop taps made before the card is really on the screen.
-    if Device.input.inhibitInputUntil then Device.input:inhibitInputUntil(true) end
+    local input = require("device").input
+    if input.inhibitInputUntil then input:inhibitInputUntil(true) end
 end
 
 function BedtimeCard.close()

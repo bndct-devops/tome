@@ -50,18 +50,26 @@ package.loaded["ui/uimanager"] = UIManager
 package.loaded["device"] = {
     screen = {
         scaleBySize = function(_, n) return n end, getSize = function() return {} end,
-        getWidth = function() return 600 end, getHeight = function() return 800 end,
+        getDPI = function() return 300 end,
+        getWidth = function() return 1236 end, getHeight = function() return 1648 end,
     }, input = {},
     canSuspend = function() return can_suspend end, hasKeys = function() return false end,
+    isTouchDevice = function() return true end,
 }
 package.loaded["ui/font"] = { getFace = function() return {} end }
-for _, name in ipairs({ "ui/widget/buttontable", "ui/widget/container/centercontainer", "ui/widget/focusmanager",
-        "ui/widget/container/framecontainer", "ui/geometry", "ui/widget/linewidget", "ui/widget/textwidget",
-        "ui/widget/verticalgroup", "ui/widget/verticalspan" }) do
-    package.loaded[name] = widget()
-end
-package.loaded["ffi/blitbuffer"] = {}
-package.loaded["ui/size"] = { line = {}, border = {}, radius = {}, padding = {} }
+package.loaded["ui/widget/textwidget"] = widget()
+package.loaded["ui/geometry"] = widget()
+package.loaded["ui/gesturerange"] = widget()
+package.loaded["ui/rendertext"] = {}
+package.loaded["ui/widget/container/inputcontainer"] = { new = function(_, t)
+    t.ges_events, t.key_events = {}, {}
+    return t
+end }
+package.loaded["ui/widget/textboxwidget"] = { new = function(_, t)
+    t.getSize = function() return { h = 52 } end
+    return t
+end }
+package.loaded["ffi/blitbuffer"] = { Color8 = function(v) return v end }
 package.loaded["ui/widget/notification"] = { new = function(_, t) t.toast = true; return t end }
 package.loaded["datetime"] = { secondsToHour = function(s) return os.date("%H:%M", s) end }
 package.loaded["logger"] = { info = function() end, warn = function(...)
@@ -106,6 +114,7 @@ local function open(file, entries)
                 for _, e in ipairs(entries) do if e.page - 1 == page then return true end end
                 return false
             end,
+            getChapterPageCount = function(self, page) return (self:getNextChapter(page) or 101) - page end,
             getNextChapter = function(_, page)
                 for _, e in ipairs(entries) do if e.page > page then return e.page end end
             end,
@@ -121,15 +130,24 @@ local function turn(p, ...)
         BedtimeCard.onTurn(p, page)
     end
 end
-local function content(card) return card[1][1][1] end
-local function buttons(card) local c = content(card); return c[#c].buttons[1] end
-local function press(n) buttons(shown[#shown])[n].callback() end
+-- What each card said, next to what it drew.
+BedtimeCard.sheet = (function(real) return function(words, pick)
+    local card = real(words, pick)
+    card.words = words
+    return card
+end end)(BedtimeCard.sheet)
+local function press(n) shown[#shown].pick(n) end
 local function lines(card)
-    local out = {}
-    for _, w in ipairs(content(card)) do if w.text then out[#out + 1] = w.text end end
+    local w = card.words
+    local out = { w.time, w.label, w.title }
+    for _, cell in ipairs(w.cells) do
+        local figure = ""
+        for _, part in ipairs(cell[1]) do figure = figure .. part[1] end
+        out[#out + 1] = figure .. " " .. cell[2]
+    end
     return table.concat(out, " / ")
 end
-local function labels(card) return buttons(card)[1].text .. " | " .. buttons(card)[2].text end
+local function tap(card, x, y) card:onTap(nil, { pos = { x = x, y = y } }) end
 local function eq(got, want, label)
     if got ~= want then
         error(string.format("%s: got %s, want %s", label, tostring(got), tostring(want)), 2)
@@ -167,8 +185,8 @@ def test_asks_at_the_chapter_end_after_bedtime():
         eq(#shown, 0, "inside the chapter")
         turn(p, 21)
         eq(#shown, 1, "chapter end")
-        eq(lines(shown[1]), "23:43 / Chapter done: The Gate / 2 min this sitting", "text")
-        eq(labels(shown[1]), "Good night | One more chapter", "buttons")
+        eq(lines(shown[1]), "23:43 / BEDTIME 23:30 / The Gate / 2 min this sitting", "text")
+        eq(shown[1].words.yes, "One more chapter", "button")
         press(2)
         turn(p, 20, 21)
         eq(#shown, 1, "the same chapter end again")
@@ -176,10 +194,50 @@ def test_asks_at_the_chapter_end_after_bedtime():
 
 
 @needs_luajit
-def test_a_chapter_without_a_title():
+def test_what_the_card_leaves_out():
     _run(r"""
-        local _, text = BedtimeCard.texts({ now = clock, sitting = 5160, chapter = " " })
-        eq(table.concat(text, " / "), "Chapter done / 1 h 26 min this sitting", "text")
+        settings.tomesync_bedtime = 30
+        local function said(ask) return lines({ words = BedtimeCard.words(ask) }) end
+        eq(said({ now = clock, sitting = 5160, chapter = " " }), "23:40 / BEDTIME 00:30 / 1 h 26 m this sitting", "no title")
+        eq(said({ now = clock, sitting = 7200, chapter = " A \n B " }), "23:40 / BEDTIME 00:30 / A B / 2 h this sitting", "full hours")
+        eq(said({ now = clock, sitting = 59, chapter = "A", next_minutes = 61 }), "23:40 / BEDTIME 00:30 / A / 1 h 1 m next chapter", "under a minute")
+    """)
+
+
+@needs_luajit
+def test_the_next_chapter_is_estimated_at_the_pace_of_this_sitting():
+    _run(r"""
+        settings.tomesync_bedtime = 23 * 60 + 30
+        local p = open()
+        turn(p, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)       -- nothing ended before page 11
+        turn(p, 60, 19)                                   -- jumps are no pages read
+        clock = clock + 1200                              -- a pause counts as five minutes
+        turn(p, 20, 21)
+        -- 12 pages: 11 at a minute, one at five; ten pages to come
+        assert(lines(shown[1]):find("13 min next chapter", 1, true), lines(shown[1]))
+        press(2); turn(p, 30, 31)
+        assert(not lines(shown[2]):find("next chapter", 1, true), "a part title is no chapter")
+        press(2)
+        local short = open("/books/second.epub")
+        turn(short, 19, 20, 21)
+        assert(not lines(shown[3]):find("next chapter", 1, true), "too few pages")
+    """)
+
+
+@needs_luajit
+def test_taps_count_only_on_the_buttons():
+    _run(r"""
+        settings.tomesync_bedtime = 23 * 60 + 30
+        local p = open()
+        turn(p, 20, 21)
+        local card = shown[1]
+        eq(card.region.y + card.region.h, 1648, "stands on the bottom edge"); eq(card.region.w, 1236, "full width")
+        tap(card, 300, 300); tap(card, 300, card.region.y + 60); tap(card, 1230, 1560)
+        eq(#stack, 2, "still open"); eq(settings.tomesync_chapter_stops, nil, "no answer")
+        tap(card, 900, 1560)
+        eq(#stack, 1, "closed"); eq(settings.tomesync_chapter_stops[1].choice, "more", "the right button")
+        turn(p, 9, 30, 31); tap(shown[2], 300, 1560)
+        eq(settings.tomesync_chapter_stops[2].choice, "night", "the left button")
     """)
 
 
@@ -286,8 +344,8 @@ def test_stop_after_this_chapter_fires_once_at_any_time():
         eq(BedtimeCard.isArmed(p), true, "armed")
         turn(p, 13, 20, 21)
         eq(#shown, 1, "card")
-        eq(lines(shown[1]), "23:44 / Chapter done: The Gate / 3 min this sitting", "text")
-        eq(labels(shown[1]), "Good night | Keep reading", "buttons")
+        eq(lines(shown[1]), "23:44 / STOP AFTER THIS CHAPTER / The Gate / 3 min this sitting", "text")
+        eq(shown[1].words.yes, "Keep reading", "button")
         eq(BedtimeCard.isArmed(p), false, "disarmed")
         press(2)
         eq(settings.tomesync_chapter_stops, nil, "Keep reading is not recorded")
@@ -323,12 +381,12 @@ def test_answers_are_kept_and_the_count_is_shown():
         local p = open()
         turn(p, 20, 21); press(2)
         turn(p, 30, 31)
-        assert(lines(shown[2]):find("One more chapter: 1 so far tonight", 1, true), lines(shown[2]))
+        assert(lines(shown[2]):find("1 more tonight", 1, true), lines(shown[2]))
         press(2)
         turn(p, 10, 11, 20, 21)
         local other = open("/books/second.epub")
         turn(other, 20, 21)
-        assert(lines(shown[3]):find("One more chapter: 2 so far tonight", 1, true), lines(shown[3]))
+        assert(lines(shown[3]):find("2 more tonight", 1, true), lines(shown[3]))
         press(1)
         local q = settings.tomesync_chapter_stops
         eq(#q, 3, "queue"); eq(q[1].choice, "more", "first"); eq(q[3].choice, "night", "last")
