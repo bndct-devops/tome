@@ -48,19 +48,21 @@ local function widget() return { new = function(_, t) return t end } end
 local can_suspend = true
 package.loaded["ui/uimanager"] = UIManager
 package.loaded["device"] = {
-    screen = { scaleBySize = function(_, n) return n end }, input = {},
+    screen = {
+        scaleBySize = function(_, n) return n end, getSize = function() return {} end,
+        getWidth = function() return 600 end, getHeight = function() return 800 end,
+    }, input = {},
     canSuspend = function() return can_suspend end, hasKeys = function() return false end,
 }
 package.loaded["ui/font"] = { getFace = function() return {} end }
-package.loaded["ui/widget/textwidget"] = widget()
-package.loaded["ui/widget/verticalgroup"] = widget()
-package.loaded["ui/widget/verticalspan"] = widget()
+for _, name in ipairs({ "ui/widget/buttontable", "ui/widget/container/centercontainer", "ui/widget/focusmanager",
+        "ui/widget/container/framecontainer", "ui/geometry", "ui/widget/linewidget", "ui/widget/textwidget",
+        "ui/widget/verticalgroup", "ui/widget/verticalspan" }) do
+    package.loaded[name] = widget()
+end
+package.loaded["ffi/blitbuffer"] = {}
+package.loaded["ui/size"] = { line = {}, border = {}, radius = {}, padding = {} }
 package.loaded["ui/widget/notification"] = { new = function(_, t) t.toast = true; return t end }
-package.loaded["ui/widget/buttondialog"] = { new = function(_, t)
-    t.getAddedWidgetAvailableWidth = function() return 500 end
-    t.addWidget = function(self, w) self.text = w end
-    return t
-end }
 package.loaded["datetime"] = { secondsToHour = function(s) return os.date("%H:%M", s) end }
 package.loaded["logger"] = { info = function() end, warn = function(...)
     io.stderr:write(table.concat({...}, " ")); os.exit(1)
@@ -119,13 +121,15 @@ local function turn(p, ...)
         BedtimeCard.onTurn(p, page)
     end
 end
-local function press(n) shown[#shown].buttons[1][n].callback() end
+local function content(card) return card[1][1][1] end
+local function buttons(card) local c = content(card); return c[#c].buttons[1] end
+local function press(n) buttons(shown[#shown])[n].callback() end
 local function lines(card)
     local out = {}
-    for _, w in ipairs(card.text) do if w.text then out[#out + 1] = w.text end end
+    for _, w in ipairs(content(card)) do if w.text then out[#out + 1] = w.text end end
     return table.concat(out, " / ")
 end
-local function labels(card) return card.buttons[1][1].text .. " | " .. card.buttons[1][2].text end
+local function labels(card) return buttons(card)[1].text .. " | " .. buttons(card)[2].text end
 local function eq(got, want, label)
     if got ~= want then
         error(string.format("%s: got %s, want %s", label, tostring(got), tostring(want)), 2)
@@ -248,6 +252,18 @@ def test_two_pages_side_by_side():
         turn(p, 9, 11); eq(#shown, 0, "nothing ended before the first chapter")
         turn(p, 19, 21); eq(#shown, 1, "chapter ended on the right page"); press(2)
         turn(p, 25, 29); eq(#shown, 1, "two spreads are a jump")
+    """)
+
+
+@needs_luajit
+def test_scrolling_past_a_short_page():
+    _run(r"""
+        settings.tomesync_bedtime = 23 * 60 + 30
+        local p = open()
+        p.ui.view = { view_mode = "scroll" }
+        turn(p, 15, 19); eq(#shown, 0, "nothing ended")
+        turn(p, 22); eq(#shown, 1, "three pages on one screen"); press(2)
+        turn(p, 27, 32); eq(#shown, 1, "a jump")
     """)
 
 

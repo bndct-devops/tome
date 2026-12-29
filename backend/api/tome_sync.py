@@ -2417,11 +2417,14 @@ function BedtimeCard.isBookOnTop(ui)
 end
 
 -- Was going from page `from` to page `to` one turn forward?
-function BedtimeCard.isOneTurn(doc, from, to)
+function BedtimeCard.isOneTurn(ui, from, to)
     if to <= from then return false end
-    -- Two pages side by side turn together.
-    local step = 1
-    if doc.getVisiblePageNumberCount then
+    local doc, step = ui.document, 1
+    if ui.view and ui.view.view_mode == "scroll" then
+        -- A screenful can hold the end of one page and all of a short one.
+        step = 3
+    elseif doc.getVisiblePageNumberCount then
+        -- Two pages side by side turn together.
         step = math.max(doc:getVisiblePageNumberCount() or 1, 1)
     end
     if to - from <= step then return true end
@@ -2494,7 +2497,7 @@ function BedtimeCard.checkTurn(plugin, pageno)
 
     local armed = run.armed == doc.file
     if not armed and (just_asked or not BedtimeCard.isLate(now)) then return end
-    if not ui.toc or not BedtimeCard.isOneTurn(doc, before.page, pageno) then return end
+    if not ui.toc or not BedtimeCard.isOneTurn(ui, before.page, pageno) then return end
     local ended = BedtimeCard.endedChapter(ui, before.page, pageno)
     if not ended or not BedtimeCard.isBookOnTop(ui) then return end
 
@@ -2539,24 +2542,34 @@ function BedtimeCard.texts(ask)
 end
 
 function BedtimeCard.show(plugin, ask)
-    local ButtonDialog  = require("ui/widget/buttondialog")
-    local Device        = require("device")
-    local Font          = require("ui/font")
-    local TextWidget    = require("ui/widget/textwidget")
-    local UIManager     = require("ui/uimanager")
-    local VerticalGroup = require("ui/widget/verticalgroup")
-    local VerticalSpan  = require("ui/widget/verticalspan")
-    local Screen        = Device.screen
+    local Blitbuffer      = require("ffi/blitbuffer")
+    local ButtonTable     = require("ui/widget/buttontable")
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local Device          = require("device")
+    local FocusManager    = require("ui/widget/focusmanager")
+    local Font            = require("ui/font")
+    local FrameContainer  = require("ui/widget/container/framecontainer")
+    local Geom            = require("ui/geometry")
+    local LineWidget      = require("ui/widget/linewidget")
+    local Size            = require("ui/size")
+    local TextWidget      = require("ui/widget/textwidget")
+    local UIManager       = require("ui/uimanager")
+    local VerticalGroup   = require("ui/widget/verticalgroup")
+    local VerticalSpan    = require("ui/widget/verticalspan")
+    local Screen          = Device.screen
 
-    local heading, lines = BedtimeCard.texts(ask)
-    -- Taps beside the card do nothing: the finger that turned the page must
-    -- not answer the question.
-    local card = ButtonDialog:new{
-        dismissable  = false,
-        width_factor = 0.84,
+    -- Built like KOReader's own dialogs (ButtonDialog can hold more than a
+    -- title only since v2025.08). Taps beside the card do nothing: the finger
+    -- that turned the page must not answer the question.
+    local card = FocusManager:new{}
+    local width = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.84)
+    local buttons = ButtonTable:new{
+        width = width,
+        show_parent = card,
         buttons = {{
             {
                 text = "Good night",
+                height = Screen:scaleBySize(46),
                 callback = function()
                     BedtimeCard.close()
                     run.just_asked = true
@@ -2566,6 +2579,7 @@ function BedtimeCard.show(plugin, ask)
             },
             {
                 text = ask.armed and "Keep reading" or "One more chapter",
+                height = Screen:scaleBySize(46),
                 callback = function()
                     BedtimeCard.close()
                     run.just_asked = true
@@ -2574,26 +2588,49 @@ function BedtimeCard.show(plugin, ask)
             },
         }},
     }
-    local width = card:getAddedWidgetAvailableWidth()
+    local heading, lines = BedtimeCard.texts(ask)
+    local text_width = width - 2 * Screen:scaleBySize(20)
     local function gap(size) return VerticalSpan:new{ width = Screen:scaleBySize(size) } end
-    local text = VerticalGroup:new{
+    local content = VerticalGroup:new{
         align = "center",
-        not_focusable = true,
-        gap(26),
-        TextWidget:new{ text = heading, face = Font:getFace("tfont", 30), max_width = width },
-        gap(14),
+        gap(30),
+        TextWidget:new{ text = heading, face = Font:getFace("tfont", 30), max_width = text_width },
+        gap(12),
     }
     for _, line in ipairs(lines) do
-        table.insert(text, gap(5))
-        table.insert(text, TextWidget:new{
-            text = line, face = Font:getFace("infofont", 20), max_width = width })
+        table.insert(content, gap(6))
+        table.insert(content, TextWidget:new{
+            text = line, face = Font:getFace("infofont", 20), max_width = text_width })
     end
-    table.insert(text, gap(28))
-    card:addWidget(text)
+    table.insert(content, gap(32))
+    table.insert(content, LineWidget:new{
+        background = Blitbuffer.COLOR_GRAY,
+        dimen = Geom:new{ w = width, h = Size.line.medium },
+    })
+    table.insert(content, buttons)
+    local frame = FrameContainer:new{
+        background = Blitbuffer.COLOR_WHITE,
+        bordersize = Size.border.window,
+        radius     = Size.radius.window,
+        padding    = Size.padding.button,  -- keeps the buttons off the round corners
+        content,
+    }
+    card[1] = CenterContainer:new{ dimen = Screen:getSize(), frame }
+    -- Readers with keys: move between the buttons; Back closes without an answer.
+    card.layout = buttons.layout
+    buttons.layout = nil
     if Device:hasKeys() then
-        -- The Back key closes the card without an answer.
         card.key_events.Close = { { Device.input.group.Back } }
-        card.tap_close_callback = function() run.card = nil end
+    end
+    function card:onClose()
+        BedtimeCard.close()
+        return true
+    end
+    function card:onShow()
+        UIManager:setDirty(self, function() return "ui", frame.dimen end)
+    end
+    function card:onCloseWidget()
+        UIManager:setDirty(nil, function() return "ui", frame.dimen end)
     end
     run.card = card
     UIManager:show(card)
