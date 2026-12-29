@@ -8,9 +8,11 @@ from backend.models.book import BookChapter
 from backend.models.chapter_stop import ChapterStop, ReadingBedtime
 from backend.models.ko_stats import PageStat
 from backend.models.library import Library
+from backend.models.reader_turn import ReaderTurn
 from backend.models.user import User
 
 FIRST = date(2026, 5, 1)
+NO_READING = {"one_more": 0, "until": None, "deep_seconds": 0, "seconds": 0}
 
 
 def _at(d: date, hour: int, minute: int = 0) -> int:
@@ -23,6 +25,14 @@ def _read(db, user, book, start, pages, *, page=1, secs=60, total=1000):
     for i in range(pages):
         db.add(PageStat(user_id=user.id, book_id=book.id, page=page + i, total_pages=total,
                         start_time=start + i * secs, duration_seconds=secs, device="Reader"))
+    db.flush()
+
+
+def _turns(db, user, book, start, count, *, fraction, screen=0.01, secs=60, source="web"):
+    """``count`` screens read on from ``fraction``."""
+    for i in range(count):
+        db.add(ReaderTurn(user_id=user.id, book_id=book.id, at=start + i * secs, seconds=secs,
+                          fraction=fraction + i * screen, screen=screen, source=source))
     db.flush()
 
 
@@ -71,7 +81,7 @@ def test_no_page_rows(client, make_book):
     book = make_book(title="The Glass Orchard")
     assert _get(client, days=0) == {"available": False, "deep": None, "one_more": None}
     assert _get(client, f"/book/{book.id}") == {"available": False, "deep": None, "one_more": None}
-    assert _get(client, "/sittings", day="2026-05-01") == {"sittings": []}
+    assert _get(client, "/sittings", day="2026-05-01") == {"day": NO_READING, "sittings": []}
 
 
 def test_deep_numbers(client, db, admin_user, make_book):
@@ -226,7 +236,7 @@ def test_a_sitting_across_four_in_the_morning_stays_in_its_night(client, db, adm
     _read(db, admin_user[0], book, _at(FIRST, 27, 30), 60)           # 03:30 to 04:30
     data = _get(client, days=0)
     assert data["one_more"]["reading_nights"] == 1
-    assert _get(client, "/sittings", day="2026-05-02") == {"sittings": []}
+    assert _get(client, "/sittings", day="2026-05-02") == {"day": NO_READING, "sittings": []}
     sitting = _get(client, "/sittings", day="2026-05-01")["sittings"][0]
     assert (sitting["started_at"], sitting["ended_at"]) == ("2026-05-02T03:30:00Z", "2026-05-02T04:30:00Z")
 
@@ -337,6 +347,107 @@ def test_order_and_limit(client, db, admin_user, make_book):
 ])
 def test_sittings_wants_one_question(client, params):
     assert client.get("/api/stats/depth/sittings", params=params).status_code == 422
+
+
+# ── The day's sums ───────────────────────────────────────────────────────────
+
+def test_the_sums_of_a_reading_day(client, db, admin_user, make_book):
+    user, _ = admin_user
+    book, late = make_book(title="The Glass Orchard"), make_book(title="Harbour of Salt")
+    _chapters(db, book)
+    _chapters(db, late)
+    _seven_nights(db, user, book)
+    night = FIRST + timedelta(days=7)
+    _read(db, user, book, _at(night, 14), 10, page=300)               # ten minutes in the afternoon
+    _read(db, user, book, _at(night, 23, 0), 30, page=90)             # page 100 at 23:10
+    _read(db, user, late, _at(night, 25, 0), 70, page=190)            # page 200 at 01:10, to 02:10
+
+    data = _get(client, "/sittings", day="2026-05-08")
+    assert data["day"] == {"one_more": 2, "until": "02:10", "deep_seconds": 6000, "seconds": 6600}
+    assert len(data["sittings"]) == 3
+    assert _get(client, "/sittings", day="2026-05-01")["day"] \
+        == {"one_more": 0, "until": "23:00", "deep_seconds": 0, "seconds": 600}
+
+
+def test_only_a_day_has_sums(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _seven_nights(db, admin_user[0], book)
+    window = {"from": "2026-05-01T00:00:00Z", "to": "2026-05-03T00:00:00Z"}
+    for params in ({"book_id": book.id}, window):
+        assert _get(client, "/sittings", **params).keys() == {"sittings"}
+
+
+# ── Turns of the web reader ──────────────────────────────────────────────────
+
+def test_turns_alone_are_enough(client, db, admin_user, make_book):
+    user, _ = admin_user
+    book = make_book(title="The Glass Orchard")
+    _chapters(db, book)
+    for i in range(7):
+        _turns(db, user, book, _at(FIRST + timedelta(days=i), 22, 50), 10, fraction=0.31, screen=0.001)
+    _turns(db, user, book, _at(FIRST + timedelta(days=7), 23, 0), 30, fraction=0.09, screen=0.001)
+
+    data = _get(client, days=0)
+    assert data["available"] is True
+    assert (data["deep"]["total_seconds"], data["deep"]["seconds"]) == (7 * 600 + 1800, 1800)
+    assert data["one_more"]["usual_lights_out"] == "23:00"
+    assert data["one_more"]["by_night"] == [{"date": "2026-05-08", "count": 1, "until": "23:30"}]
+    assert _get(client, f"/book/{book.id}")["one_more"]["count"] == 1
+
+    answer = _get(client, "/sittings", day="2026-05-08")
+    assert answer["day"] == {"one_more": 1, "until": "23:30", "deep_seconds": 1800, "seconds": 1800}
+    sitting = answer["sittings"][0]
+    assert [(s["state"], s["seconds"]) for s in sitting["segments"]] == [("settling", 180), ("deep", 1620)]
+    assert sitting["chapter_ends"] == [{"at": "2026-05-08T23:10:00Z", "title": "Chapter 1", "one_more": True}]
+
+
+def test_a_sitting_goes_on_from_the_e_reader_to_the_web(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    start = _at(FIRST, 21)
+    _turns(db, admin_user[0], book, start + 900, 45, fraction=0.2, screen=0.002, secs=20)
+    _read(db, admin_user[0], book, start, 15)
+    sitting, = _get(client, "/sittings", book_id=book.id)["sittings"]
+    assert (sitting["started_at"], sitting["ended_at"]) == ("2026-05-01T21:00:00Z", "2026-05-01T21:30:00Z")
+    # 20 s a screen is the web reader's usual page: no flipping, one deep stretch.
+    assert [(s["state"], s["seconds"]) for s in sitting["segments"]] == [("settling", 180), ("deep", 1620)]
+
+
+def test_two_devices_at_once_both_count(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 21), 10)
+    _turns(db, admin_user[0], book, _at(FIRST, 21), 10, fraction=0.2)
+    assert _get(client, days=0)["deep"]["total_seconds"] == 1200
+    sitting, = _get(client, "/sittings", book_id=book.id)["sittings"]
+    assert sum(s["seconds"] for s in sitting["segments"]) == 600
+
+
+def test_the_same_turns_give_the_same_answer_twice(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _chapters(db, book)
+    _turns(db, admin_user[0], book, _at(FIRST, 21), 30, fraction=0.05, screen=0.0021)
+    path = {"path": "/sittings", "day": "2026-05-01"}
+    assert _get(client, **path) == _get(client, **path)
+    assert db.query(ReaderTurn).count() == 30
+    assert db.query(PageStat).count() == 0
+
+
+def test_turns_without_a_screen_size_count_as_time_only(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _chapters(db, book)
+    for i in range(30):
+        db.add(ReaderTurn(user_id=admin_user[0].id, book_id=book.id, at=_at(FIRST, 21) + i * 60, seconds=60,
+                          fraction=0.4 + i / 100, screen=0.0))
+    db.flush()
+    data = _get(client, days=0)
+    assert data["deep"]["seconds"] == 1800
+    assert data["one_more"]["stops_at_chapter_end_share"] == 0
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["chapter_ends"] == []
+
+
+def test_the_turns_of_others_do_not_count(client, db, admin_user, member, make_book):
+    book = make_book(title="The Glass Orchard")
+    _turns(db, admin_user[0], book, _at(FIRST, 22), 30, fraction=0.1)
+    assert _get(client, days=0)["available"] is False
 
 
 # ── Visibility ───────────────────────────────────────────────────────────────
