@@ -19,3 +19,4 @@ from backend.models.device_inventory import DeviceInventory, DeviceBook  # noqa:
 from backend.models.yearbook import YearbookOffer, YearbookPrivateSeries  # noqa: F401
 from backend.models.calibre_import import CalibreImport  # noqa: F401
 from backend.models.chapter_stop import ChapterStop, ReadingBedtime  # noqa: F401
+from backend.models.reader_turn import ReaderTurn  # noqa: F401
