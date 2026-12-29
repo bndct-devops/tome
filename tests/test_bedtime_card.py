@@ -167,11 +167,19 @@ def test_asks_at_the_chapter_end_after_bedtime():
         eq(#shown, 0, "inside the chapter")
         turn(p, 21)
         eq(#shown, 1, "chapter end")
-        eq(lines(shown[1]), "It is 23:43 / Finished: The Gate / This sitting: 2 min", "text")
+        eq(lines(shown[1]), "23:43 / Chapter done: The Gate / 2 min this sitting", "text")
         eq(labels(shown[1]), "Good night | One more chapter", "buttons")
         press(2)
         turn(p, 20, 21)
         eq(#shown, 1, "the same chapter end again")
+    """)
+
+
+@needs_luajit
+def test_a_chapter_without_a_title():
+    _run(r"""
+        local _, text = BedtimeCard.texts({ now = clock, sitting = 5160, chapter = " " })
+        eq(table.concat(text, " / "), "Chapter done / 1 h 26 min this sitting", "text")
     """)
 
 
@@ -278,7 +286,7 @@ def test_stop_after_this_chapter_fires_once_at_any_time():
         eq(BedtimeCard.isArmed(p), true, "armed")
         turn(p, 13, 20, 21)
         eq(#shown, 1, "card")
-        eq(lines(shown[1]), "Chapter done / Finished: The Gate / It is 23:44 / This sitting: 3 min", "text")
+        eq(lines(shown[1]), "23:44 / Chapter done: The Gate / 3 min this sitting", "text")
         eq(labels(shown[1]), "Good night | Keep reading", "buttons")
         eq(BedtimeCard.isArmed(p), false, "disarmed")
         press(2)
@@ -315,12 +323,12 @@ def test_answers_are_kept_and_the_count_is_shown():
         local p = open()
         turn(p, 20, 21); press(2)
         turn(p, 30, 31)
-        assert(lines(shown[2]):find("One more chapter: once tonight", 1, true), lines(shown[2]))
+        assert(lines(shown[2]):find("One more chapter: 1 so far tonight", 1, true), lines(shown[2]))
         press(2)
         turn(p, 10, 11, 20, 21)
         local other = open("/books/second.epub")
         turn(other, 20, 21)
-        assert(lines(shown[3]):find("One more chapter: 2 times tonight", 1, true), lines(shown[3]))
+        assert(lines(shown[3]):find("One more chapter: 2 so far tonight", 1, true), lines(shown[3]))
         press(1)
         local q = settings.tomesync_chapter_stops
         eq(#q, 3, "queue"); eq(q[1].choice, "more", "first"); eq(q[3].choice, "night", "last")
@@ -405,11 +413,28 @@ def test_an_older_tome_is_left_alone(answer):
         BedtimeCard.record(p, {}, "more")
         BedtimeCard.sync(p); BedtimeCard.flush(p)
         eq(#calls, 1, "then none"); eq(#settings.tomesync_chapter_stops, 1, "still owed")
-        clock = clock + 6 * 3600 + 1
+        eq(settings.tomesync_bedtime_no_routes, clock, "kept in the settings, so a restart does not ask")
+        clock = clock + 24 * 3600 - 1
+        BedtimeCard.sync(p); BedtimeCard.flush(p)
+        eq(#calls, 1, "not within a day")
+        clock = clock + 1
         answers.POST = { { stored = 1 }, 200 }
         BedtimeCard.flush(p)
         eq(#calls, 2, "asked again later"); eq(settings.tomesync_chapter_stops, nil, "sent")
     """.replace("ANSWER", answer))
+
+
+@needs_luajit
+def test_sync_now_asks_an_older_tome_again():
+    _run(r"""
+        local p = open()
+        answers.GET = { nil, 404 }
+        BedtimeCard.sync(p)
+        answers.GET = { { bedtime = "23:00" }, 200 }
+        BedtimeCard.sync(p); eq(#calls, 1, "left alone")
+        BedtimeCard.sync(p, true)
+        eq(settings.tomesync_bedtime, 23 * 60, "asked"); eq(settings.tomesync_bedtime_no_routes, nil, "cleared")
+    """)
 
 
 # ── Bedtime on both sides ────────────────────────────────────────────────────
