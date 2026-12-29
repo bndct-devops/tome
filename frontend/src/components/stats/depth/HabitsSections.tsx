@@ -1,7 +1,8 @@
-// "One more chapter" and "Deep reading" on Stats > Habits: two rows built like
-// the page's others, a lead sentence over a chart on the left and a column of
-// figures on the right. Both keep their loaded boxes while loading.
-import { useMemo, type CSSProperties, type ReactNode } from 'react'
+// "One more chapter" and "Deep reading" on Stats > Habits: one row of the page's
+// two columns, built like Pace and Reading speed. On the left a lead sentence, a
+// chart and its figures; on the right one big number over two figures. Both keep
+// their loaded boxes while loading.
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Trans } from '@lingui/react/macro'
 import { t, plural } from '@lingui/core/macro'
 import { BookLink } from '@/components/motion'
@@ -11,20 +12,21 @@ import { CountUp } from '@/components/stats/kit/CountUp'
 import { Heading, Ph } from '@/components/stats/kit/Kit'
 import { useEntryRef } from '@/components/stats/kit/motion'
 import { tipAttrs } from '@/components/stats/kit/tip'
-import { dec1, fmtDay, num } from '@/components/stats/kit/tokens'
+import { HAIR, dec1, fmtDay, num } from '@/components/stats/kit/tokens'
 import { readingDayOf } from '@/components/stats/overview/model'
 import type { CustomRange } from '@/components/stats/range'
 import { ChartEmpty } from '@/components/stats/habits/charts'
-import { Figures, type Figure } from '@/components/stats/habits/Figures'
+import { Figures, FigureStrip, type Figure } from '@/components/stats/habits/Figures'
 import { Bedtime } from './Bedtime'
-import { DeepHours, Nights } from './charts'
-import { hourCols, nightChart, nightSpan, wholePct } from './model'
+import { Nights } from './charts'
+import { nightChart, nightSpan, wholePct } from './model'
 import type { DepthAnswer } from './types'
 
-// Chart heights: on desktop each left column ends level with its three figures.
-const NIGHTS_H = 225
-const HOURS_H = 273
-const H_PHONE = 200
+// The chart's height: on desktop the bedtime line ends level with Deep reading's second figure.
+const NIGHTS_H = 104
+// Beside a lead sentence of two lines the chart gives up part of the second one.
+const NIGHTS_H_WRAPS = 90
+const NIGHTS_H_PHONE = 200
 // Under this width a lead sentence takes two lines.
 const LEAD_WRAPS = 628
 
@@ -32,19 +34,16 @@ const LEAD_WRAPS = 628
    while loading and never read; it only gives each line its loaded width. */
 const PH = {
   more: '000 chapter ends read past after your usual lights-out (00:00), on 00 of 000 nights.',
-  deep: '00 % of your reading was in unbroken stretches of 20 minutes or more: 00h of 000h.',
+  share: '00 %', unit: 'of your reading', deep: 'in unbroken stretches of 20 minutes or more: 000h of 000h',
   caption: 'Chapters per night', bed: 'No bedtime set. With one, your reader asks at chapter ends after it.',
-  count: '00', fig: '000h', small: '0.0', date: 'Sep 20, 2026, until 00:00', day: 'Sep 20, 2026', title: 'The Glass Orchard', short: 'without a break',
-  past: 'past the first chapter end of a night', mid: 'of your sittings end inside a chapter',
+  count: '00', fig: '000h', small: '0.0', date: 'Sep 20, 2026, until 00:00', title: 'The Glass Orchard', short: 'without a break',
+  asked: 'Good night 00, One more chapter 00', past: 'past the first chapter end of a night', mid: 'of your sittings end inside a chapter',
 }
 /* eslint-enable lingui/no-unlocalized-strings */
 
 type Common = {
   data: DepthAnswer | null
-  /** The chart's width: the left column's, on a phone the page's. */
-  width: number
-  /** The page's two columns; null on a phone, where the figures go under the chart. */
-  cols: CSSProperties | null
+  desktop: boolean
   dim: string
   sig: string | null
 }
@@ -57,27 +56,6 @@ const longDur = (s: number) => {
 }
 const DASH = '—'
 const NBSP = '\u00a0'
-
-/** One row of the page: heading, lead sentence, the chart's key line and chart on the left, the figures
- *  on the right, level with the sentence. */
-function Row({ box, enter, dim, cols, width, title, lead, caption, chart, figs, children }: {
-  box: string; enter: (el: Element | null) => void; dim: string; cols: CSSProperties | null; width: number
-  title: ReactNode; lead: ReactNode; caption: ReactNode; chart: ReactNode; figs: Figure[]; children?: ReactNode
-}) {
-  const wraps = width < LEAD_WRAPS
-  return (
-    <section ref={enter} data-box={box} className={cn('min-w-0', dim, cols ? 'grid items-start' : 'flex flex-col gap-6')} style={cols ?? undefined}>
-      <div className="min-w-0">
-        <Heading>{title}</Heading>
-        <p data-box={`${box}-lead`} className={cn('mb-2 text-[15px] leading-[1.45] text-foreground', wraps ? 'min-h-[44px]' : 'truncate')}>{lead}</p>
-        <div className="mb-3 truncate text-[12px] text-muted-foreground">{caption}</div>
-        {chart}
-        {children}
-      </div>
-      <div data-box={`${box}-figs`} className={cn('min-w-0', cols && 'pt-14')}><Figures box={box} figs={figs} desktop={!!cols} /></div>
-    </section>
-  )
-}
 
 /** A date and a book under a figure, as under the longest session. */
 function DateAndBook({ date, id, title }: { date: string; id: number | null; title: string | null }) {
@@ -105,11 +83,22 @@ export function NoPageTurns() {
   )
 }
 
-export function OneMoreChapter({ data, width, cols, dim, sig, days, custom, onBedtime }: Common & { days: number; custom: CustomRange | null; onBedtime: (b: string | null) => void }) {
+// Whether the reader had asked last time: a fourth figure, which the placeholder then keeps a place for.
+const ASKED_KEY = 'tome_stats_habits_asked'
+function rememberedAsked(): boolean {
+  try {
+    return localStorage.getItem(ASKED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function OneMoreChapter({ data, width, desktop, dim, sig, days, custom, onBedtime }: Common & { width: number; days: number; custom: CustomRange | null; onBedtime: (b: string | null) => void }) {
   const [e, enter] = useEntryRef('habits/one-more', sig)
   const m = data?.one_more ?? null
   const chart = useMemo(() => (m ? nightChart(m.by_night, nightSpan(m.by_night, days, custom, readingDayOf(Date.now())), width) : null), [m, days, custom, width])
-  const H = cols ? NIGHTS_H : H_PHONE
+  const wraps = width < LEAD_WRAPS
+  const H = !desktop ? NIGHTS_H_PHONE : wraps ? NIGHTS_H_WRAPS : NIGHTS_H
 
   let lead: ReactNode = <Ph on>{PH.more}</Ph>
   if (m) {
@@ -144,41 +133,52 @@ export function OneMoreChapter({ data, width, cols, dim, sig, days, custom, onBe
   ]
   const taps = m?.taps
   const asked = taps ? taps.more + taps.night + taps.stop : 0
+  const [askedMem] = useState(rememberedAsked)
+  useEffect(() => {
+    if (!m) return
+    try {
+      localStorage.setItem(ASKED_KEY, asked > 0 ? '1' : '0')
+    } catch {
+      // storage unavailable: the placeholder shows three figures
+    }
+  }, [m, asked])
   if (taps && asked > 0) {
     const night = num(taps.night), more = num(taps.more)
     figs.push({ key: 'asked', label: <Trans>Asked by your reader</Trans>, value: <CountUp entry={e} value={asked} format={num} />, foot: t`Good night ${night}, One more chapter ${more}` })
-  }
+  } else if (!m && askedMem) figs.push({ key: 'asked', label: <Trans>Asked by your reader</Trans>, value: <Ph on>{PH.count}</Ph>, foot: <Ph on>{PH.asked}</Ph> })
+  const bed = m
+    ? <Bedtime bedtime={m.bedtime} usual={m.usual_lights_out} desktop={desktop} onSaved={onBedtime} />
+    : <div className={cn('mt-2 flex items-center text-[14px] leading-[1.4]', desktop ? 'min-h-[40px]' : 'min-h-[60px]')}><span><Ph on>{PH.bed}</Ph></span></div>
   return (
-    <Row
-      box="one-more" enter={enter} dim={dim} cols={cols} width={width} title={<Trans>One more chapter</Trans>} lead={lead} figs={figs}
-      caption={!chart ? <Ph on>{PH.caption}</Ph> : chart.unit === 'night' ? <Trans>Chapters per night</Trans> : chart.unit === 'week' ? <Trans>Chapters per week</Trans> : <Trans>Chapters per month</Trans>}
-      chart={
-        <div data-box="one-more-chart" style={{ height: H }}>
-          {m?.count === 0
-            ? <ChartEmpty H={H}>{t`Nothing to draw in this range.`}</ChartEmpty>
-            : <Nights entry={e} W={width} H={H} chart={chart} loading={!m} />}
-        </div>
-      }
-    >
-      {m
-        ? <Bedtime bedtime={m.bedtime} usual={m.usual_lights_out} desktop={!!cols} onSaved={onBedtime} />
-        : <div className={cn('mt-2 flex items-center text-[14px] leading-[1.4]', cols ? 'min-h-[40px]' : 'min-h-[60px]')}><span><Ph on>{PH.bed}</Ph></span></div>}
-    </Row>
+    <section ref={enter} data-box="one-more" className={cn('min-w-0', dim)}>
+      <Heading><Trans>One more chapter</Trans></Heading>
+      <p data-box="one-more-lead" className={cn('mb-2 text-[15px] leading-[1.45] text-foreground', wraps ? 'min-h-[44px]' : 'truncate')}>{lead}</p>
+      <div className="mb-3 truncate text-[12px] text-muted-foreground">
+        {!chart ? <Ph on>{PH.caption}</Ph> : chart.unit === 'night' ? <Trans>Chapters per night</Trans> : chart.unit === 'week' ? <Trans>Chapters per week</Trans> : <Trans>Chapters per month</Trans>}
+      </div>
+      <div data-box="one-more-chart" style={{ height: H }}>
+        {m?.count === 0
+          ? <ChartEmpty H={H}>{t`Nothing to draw in this range.`}</ChartEmpty>
+          : <Nights entry={e} W={width} H={H} chart={chart} loading={!m} />}
+      </div>
+      {!desktop && bed}
+      <div data-box="one-more-figs" className={desktop ? 'mt-4' : 'mt-6'}>
+        {desktop ? <FigureStrip box="one-more" figs={figs} /> : <Figures box="one-more" figs={figs} desktop={false} />}
+      </div>
+      {desktop && bed}
+    </section>
   )
 }
 
-export function DeepReading({ data, width, cols, dim, sig }: Common) {
+export function DeepReading({ data, desktop, dim, sig }: Common) {
   const [e, enter] = useEntryRef('habits/deep', sig)
   const d = data?.deep ?? null
-  const hours = useMemo(() => hourCols(d?.by_hour ?? []), [d])
-  const long = d?.longest ?? null
-  const some = !!d && d.share != null && d.total_seconds > 0
-  const H = cols ? HOURS_H : H_PHONE
-  let lead: ReactNode = <Ph on>{PH.deep}</Ph>
-  if (d && some) {
-    const pct = wholePct(d.share!), deep = longDur(d.seconds), all = longDur(d.total_seconds)
-    lead = t`${pct} % of your reading was in unbroken stretches of 20 minutes or more: ${deep} of ${all}.`
-  } else if (d) lead = t`No reading with page turns in this range.`
+  const none = !!d && (d.share == null || d.total_seconds <= 0)
+  let note: ReactNode = <Ph on>{PH.deep}</Ph>
+  if (d) {
+    const deep = longDur(d.seconds), all = longDur(d.total_seconds)
+    note = t`in unbroken stretches of 20 minutes or more: ${deep} of ${all}`
+  }
   const figs: Figure[] = [
     {
       key: 'typical', label: <Trans>Typical stretch</Trans>,
@@ -190,23 +190,25 @@ export function DeepReading({ data, width, cols, dim, sig }: Common) {
       value: d ? (d.breaks_per_hour != null ? <CountUp entry={e} value={Math.round(d.breaks_per_hour * 10)} format={(n) => dec1(n / 10)} /> : DASH) : <Ph on>{PH.small}</Ph>,
       foot: d ? t`per hour` : <Ph on>{PH.short}</Ph>,
     },
-    {
-      key: 'longest', label: <Trans>Longest stretch</Trans>,
-      value: d ? (long ? <CountUp entry={e} value={long.seconds} format={formatDuration} /> : DASH) : <Ph on>{PH.fig}</Ph>,
-      foot: !d ? twoLines(PH.day, PH.title) : long ? <DateAndBook date={fmtDay(readingDayOf(long.started_at))} id={long.book_id} title={long.title} /> : none2(t`none in this range`),
-    },
   ]
   return (
-    <Row
-      box="deep" enter={enter} dim={dim} cols={cols} width={width} title={<Trans>Deep reading</Trans>} lead={lead} figs={figs}
-      caption={d ? <Trans>Deep share by hour, faint with under an hour read</Trans> : <Ph on>{PH.caption}</Ph>}
-      chart={
-        <div data-box="deep-chart" style={{ height: H }}>
-          {d && !some
-            ? <ChartEmpty H={H}>{t`The hours appear once reading with page turns arrives.`}</ChartEmpty>
-            : <DeepHours entry={e} W={width} H={H} cols={hours} phone={!cols} loading={!d} />}
-        </div>
-      }
-    />
+    <section ref={enter} data-box="deep" className={cn('min-w-0', dim)}>
+      <Heading><Trans>Deep reading</Trans></Heading>
+      {/* As tall without a number as with one: the number and a note of two lines. */}
+      <div data-box="deep-lead" className="min-h-[86px]">
+        {none ? (
+          <p className="text-[15px] leading-[1.45] text-foreground">{t`No reading with page turns in this range.`}</p>
+        ) : (
+          <>
+            <div className="font-display text-[40px] font-bold leading-none tabular-nums text-foreground">
+              {d ? <CountUp entry={e} value={wholePct(d.share!)} format={(n) => { const p = num(n); return t`${p} %` }} /> : <Ph on>{PH.share}</Ph>}
+              <span className="ml-1.5 font-sans text-[16px] font-semibold tracking-normal">{d ? <Trans>of your reading</Trans> : <Ph on>{PH.unit}</Ph>}</span>
+            </div>
+            <p className="mt-1.5 min-h-[2.8em] text-[14px] leading-[1.4] tabular-nums text-muted-foreground">{note}</p>
+          </>
+        )}
+      </div>
+      <div data-box="deep-figs" className={cn('mt-4 border-t pt-4', HAIR)}><Figures box="deep" figs={figs} desktop={desktop} /></div>
+    </section>
   )
 }

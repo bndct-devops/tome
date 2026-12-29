@@ -1,6 +1,6 @@
 // Shapes the /api/stats/depth* answers into what the pages draw. Pure functions,
 // no React and no runtime imports, so the unit tests load this file as it is.
-import type { DepthHour, OneMoreNight, Sitting } from './types'
+import type { OneMoreNight, Sitting } from './types'
 
 const DAY = 86_400_000
 const dayNo = (iso: string) => Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY)
@@ -13,23 +13,6 @@ export function wholePct(share: number): number {
   if (p >= 100 && share < 1) return 99
   if (p <= 0 && share > 0) return 1
   return Math.min(100, Math.max(0, p))
-}
-
-// ── Deep reading by hour ──────────────────────────────────────────────────────
-/** Hours with less reading than this say little: drawn faint. */
-export const THIN_HOUR_S = 3600
-export type HourCol = { hour: number; seconds: number; deep: number; share: number | null; thin: boolean }
-
-/** The 24 local hours from 04:00 to 04:00, as the page's other day axis runs. */
-export function hourCols(rows: DepthHour[]): HourCol[] {
-  const by = new Map(rows.map((r) => [r.hour, r]))
-  return Array.from({ length: 24 }, (_, k) => {
-    const hour = (k + 4) % 24
-    const r = by.get(hour)
-    const seconds = r?.seconds ?? 0
-    const deep = Math.min(r?.deep_seconds ?? 0, seconds)
-    return { hour, seconds, deep, share: seconds > 0 ? deep / seconds : null, thin: seconds < THIN_HOUR_S }
-  })
 }
 
 // ── One more chapter, night by night ──────────────────────────────────────────
