@@ -5,13 +5,13 @@ import { useWidth } from '@/components/stats/kit/tokens'
 import type { DepthState, Sitting } from './types'
 import './picture.css'
 
-/** One sitting drawn as a depth profile: the surface is the top line, every
- *  unbroken stretch hangs below it, deeper the longer it holds. A break is a
- *  gap where the reader came up. Under it, the chapter ends: a tick for each,
- *  a dot where the reader read on past bedtime ("one more chapter").
+/** One sitting drawn as a track, like the app's other time tracks: solid where
+ *  the reader was deep (an unbroken stretch of 20 minutes or more), lighter for
+ *  shorter stretches, empty where they took a break. Under it the chapter ends:
+ *  a tick for each, a dot where the reader read on past bedtime ("one more
+ *  chapter"). A dashed line marks the bedtime.
  *
- *  `compact` is the small form for rows and the day card: the profile and the
- *  dots, no labels. */
+ *  `compact` is the small form for rows: the track and the dots, no labels. */
 export interface SittingPictureProps {
   sitting: Sitting
   compact?: boolean
@@ -19,9 +19,6 @@ export interface SittingPictureProps {
   legend?: boolean
   className?: string
 }
-
-// How far below the surface a state hangs, as a share of the plot's height.
-const DEPTH: Record<DepthState, number> = { break: 0, flipping: 0.18, settling: 0.36, reading: 0.68, deep: 1 }
 
 const ms = (iso: string) => new Date(iso).getTime()
 const clock = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
@@ -73,54 +70,26 @@ export function SittingPicture({ sitting, compact = false, legend = false, class
   const names: Record<DepthState, string> = {
     deep: t`Deep`, reading: t`Reading`, settling: t`Settling in`, flipping: t`Flipping`, break: t`Break`,
   }
-  const hasFlipping = blocks.some((b) => b.state === 'flipping')
   const thr = sitting.threshold
   // The threshold's time in the viewer's own clock format, like the axis under it.
   const thrClock = thr ? clock(ms(thr.at)) : ''
   const thrLabel = thr ? (thr.kind === 'bedtime' ? t`Bedtime ${thrClock}` : t`Usual lights-out ${thrClock}`) : ''
   const oneMore = sitting.chapter_ends.filter((c) => c.one_more).length
 
-  // Geometry. The compact form has no gutter and no labels.
-  const gutter = compact ? 0 : w < 480 ? 62 : 84
-  const top = compact ? 1 : 18
-  const plotH = compact ? 16 : 66
-  const stripH = compact ? 8 : 18
-  const axisH = compact ? 0 : 16
-  const H = top + plotH + stripH + axisH
-  const plotW = Math.max(0, w - gutter - (compact ? 0 : 1))
-  const x = (tt: number) => gutter + ((tt - t0) / (t1 - t0)) * plotW
-  const yOf = (st: DepthState) => top + DEPTH[st] * plotH
+  // Geometry: [bedtime label] track, marks, clock labels. The compact form is the track and the dots.
+  const top = compact ? 0 : thr ? 17 : 2
+  const trackH = compact ? 10 : 24
+  const marksH = compact ? (oneMore > 0 ? 8 : 0) : sitting.chapter_ends.length > 0 ? 14 : 4
+  const axisH = compact ? 0 : 15
+  const H = top + trackH + marksH + axisH
+  const x = (tt: number) => ((tt - t0) / (t1 - t0)) * w
+  const r = trackH / 2 > 6 ? 6 : trackH / 2
+  const clip = `sp-clip-${sitting.started_at}-${compact ? 'c' : 'f'}`.replace(/[^a-zA-Z0-9-]/g, '')
 
-  const ticks = !compact && plotW > 0 ? timeTicks(t0, t1, x, clock(t0).length * 6.4) : []
+  const ticks = !compact && w > 0 ? timeTicks(t0, t1, x, clock(t0).length * 6.4) : []
   const thrX = thr ? x(ms(thr.at)) : null
-  const thrIn = thrX != null && thrX >= gutter - 0.5 && thrX <= gutter + plotW + 0.5
-  const lanes: DepthState[] = ['settling', 'reading', 'deep']
-
-  // The profile's outline: one stepped line per run of blocks between two breaks,
-  // down from the surface, along each block's depth, and back up.
-  const outline = (() => {
-    let d = ''
-    let open = false
-    let lastX = 0
-    blocks.forEach((b) => {
-      if (b.state === 'break') {
-        if (open) { d += ` V${top}`; open = false }
-        return
-      }
-      const xa = x(b.a)
-      const xb = Math.max(x(b.b), xa + 1)
-      const y = Math.max(yOf(b.state), top + 2)
-      if (!open || Math.abs(xa - lastX) > 0.75) {
-        if (open) d += ` V${top}`
-        d += ` M${xa} ${top} V${y}`
-        open = true
-      } else d += ` V${y}`
-      d += ` H${xb}`
-      lastX = xb
-    })
-    if (open) d += ` V${top}`
-    return d.trim()
-  })()
+  const thrIn = thrX != null && thrX >= -0.5 && thrX <= w + 0.5
+  const thrRight = thrIn && thrX! > w - 170
 
   const deepTime = formatDuration(sitting.deep_seconds)
   const allTime = formatDuration(sitting.seconds)
@@ -133,89 +102,58 @@ export function SittingPicture({ sitting, compact = false, legend = false, class
     <div ref={ref} className={`sp ${compact ? 'sp-compact' : ''} ${className ?? ''}`} data-sitting-picture data-compact={compact || undefined}>
       {w > 0 && (
         <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={summary} className="block">
-          {/* What lies past the threshold: a quiet wash, so "after bedtime" reads at once. */}
-          {thrIn && <rect className="sp-late" x={thrX!} y={top} width={Math.max(0, gutter + plotW - thrX!)} height={plotH + stripH} />}
-
-          {!compact && lanes.map((st) => (
-            <g key={st}>
-              <line className="sp-guide" x1={gutter} x2={gutter + plotW} y1={yOf(st)} y2={yOf(st)} />
-              <text className="sp-lane" x={gutter - 10} y={yOf(st)} textAnchor="end" dy={-3}>{names[st]}</text>
-            </g>
-          ))}
-
-          {blocks.filter((b) => b.state !== 'break').map((b, i) => {
-            const xa = x(b.a)
-            const xb = x(b.b)
-            return (
-              <rect key={i} className={`sp-b sp-${b.state}`} x={xa} y={top} width={Math.max(xb - xa, 1)} height={Math.max(yOf(b.state) - top, 2)}>
+          <defs><clipPath id={clip}><rect x={0} y={top} width={w} height={trackH} rx={r} /></clipPath></defs>
+          <g clipPath={`url(#${clip})`}>
+            <rect className="sp-track" x={0} y={top} width={w} height={trackH} />
+            {blocks.filter((b) => b.state !== 'break').map((b, i) => (
+              <rect key={i} className={`sp-b ${b.state === 'deep' ? 'sp-deep' : 'sp-light'}`} x={x(b.a)} y={top} width={Math.max(x(b.b) - x(b.a), 1)} height={trackH}>
                 <title>{tipOf(b)}</title>
               </rect>
-            )
-          })}
-          {/* A break: the reader is at the surface. Drawn as a gap, at least 2 px wide. */}
-          {blocks.filter((b) => b.state === 'break').map((b, i) => {
-            const xa = x(b.a)
-            const wd = Math.max(x(b.b) - xa, 2)
-            return (
-              <rect key={i} className="sp-break" x={xa} y={top} width={wd} height={plotH}>
+            ))}
+            {/* A break is the empty track. Drawn over the blocks so even a short one leaves a visible gap. */}
+            {blocks.filter((b) => b.state === 'break').map((b, i) => (
+              <rect key={i} className="sp-track" x={x(b.a)} y={top} width={Math.max(x(b.b) - x(b.a), 1.5)} height={trackH}>
                 <title>{tipOf(b)}</title>
               </rect>
-            )
-          })}
-
-          {outline && <path className="sp-outline" d={outline} />}
-
-          <line className="sp-surface" x1={gutter} x2={gutter + plotW} y1={top} y2={top} />
-          {!compact && <text className="sp-lane" x={gutter - 10} y={top} textAnchor="end" dy={4}>{names.break}</text>}
+            ))}
+          </g>
 
           {/* Chapter ends: a tick each; a dot where the reader read on past the threshold. */}
           {sitting.chapter_ends.map((c, i) => {
-            const cx = x(ms(c.at))
-            const cy = top + plotH + (compact ? 4.5 : 9)
+            const cx = Math.min(Math.max(x(ms(c.at)), 2.5), w - 2.5)
+            const cy = top + trackH + (compact ? 5 : 8)
             return c.one_more ? (
-              <circle key={i} className="sp-more" cx={cx} cy={cy} r={compact ? 1.75 : 2.75}><title>{endTip(c.at, c.title, true)}</title></circle>
+              <circle key={i} className="sp-more" cx={cx} cy={cy} r={compact ? 1.75 : 2.5}><title>{endTip(c.at, c.title, true)}</title></circle>
             ) : compact ? null : (
-              <line key={i} className="sp-tick" x1={cx} x2={cx} y1={cy - 3.5} y2={cy + 3.5}><title>{endTip(c.at, c.title, false)}</title></line>
+              <line key={i} className="sp-tick" x1={cx} x2={cx} y1={cy - 3} y2={cy + 3}><title>{endTip(c.at, c.title, false)}</title></line>
             )
           })}
 
           {thrIn && (
             <>
-              <line className="sp-thr" x1={thrX!} x2={thrX!} y1={compact ? top : top - 6} y2={top + plotH + stripH} />
-              {!compact && (
-                <text className="sp-thr-label" x={thrX! + (thrX! > gutter + plotW - 150 ? -6 : 6)} y={top - 7} textAnchor={thrX! > gutter + plotW - 150 ? 'end' : 'start'}>{thrLabel}</text>
-              )}
+              <line className="sp-thr" x1={thrX!} x2={thrX!} y1={compact ? 0 : top - 4} y2={top + trackH + marksH} />
+              {!compact && <text className="sp-thr-label" x={thrX! + (thrRight ? -5 : 5)} y={11} textAnchor={thrRight ? 'end' : 'start'}>{thrLabel}</text>}
             </>
           )}
 
           {!compact && (
             <g className="sp-axis">
-              <text x={gutter} y={H - 2} textAnchor="start">{clock(t0)}</text>
-              <text x={gutter + plotW} y={H - 2} textAnchor="end">{clock(t1)}</text>
-              {ticks.map((tt) => (
-                <g key={tt}>
-                  <line className="sp-guide" x1={x(tt)} x2={x(tt)} y1={top + plotH + stripH - 3} y2={top + plotH + stripH} />
-                  <text x={x(tt)} y={H - 2} textAnchor="middle">{clock(tt)}</text>
-                </g>
-              ))}
+              <text x={0} y={H - 2} textAnchor="start">{clock(t0)}</text>
+              <text x={w} y={H - 2} textAnchor="end">{clock(t1)}</text>
+              {ticks.map((tt) => <text key={tt} x={x(tt)} y={H - 2} textAnchor="middle">{clock(tt)}</text>)}
             </g>
           )}
         </svg>
       )}
 
       {legend && !compact && (
-        <dl className="sp-legend">
-          <div><dt><i className="sp-sw sp-deep" />{names.deep}</dt><dd>{t`An unbroken stretch of 20 minutes or more.`}</dd></div>
-          <div><dt><i className="sp-sw sp-reading" />{names.reading}</dt><dd>{t`An unbroken stretch that has not reached 20 minutes.`}</dd></div>
-          <div><dt><i className="sp-sw sp-settling" />{names.settling}</dt><dd>{t`The first three minutes of a stretch.`}</dd></div>
-          {hasFlipping && <div><dt><i className="sp-sw sp-flipping" />{names.flipping}</dt><dd>{t`Pages turned much faster than you read them.`}</dd></div>}
-          <div><dt><i className="sp-sw-break" />{names.break}</dt><dd>{t`A pause of more than 45 seconds, or a page left open far longer than usual.`}</dd></div>
-          {sitting.chapter_ends.length > 0 && <div><dt><i className="sp-sw-tick" />{t`Chapter end`}</dt><dd>{t`A chapter you finished and read on from.`}</dd></div>}
-          {oneMore > 0 && (
-            <div><dt><i className="sp-sw-dot" />{t`One more chapter`}</dt>
-              <dd>{thr?.kind === 'bedtime' ? t`A chapter end you read past after your bedtime.` : t`A chapter end you read past after your usual lights-out.`}</dd></div>
-          )}
-        </dl>
+        <ul className="sp-legend">
+          <li><i className="sp-sw sp-deep" />{t`Deep: 20 minutes or more without a break`}</li>
+          <li><i className="sp-sw sp-light" />{t`Shorter stretches`}</li>
+          <li><i className="sp-sw sp-track" />{t`Break`}</li>
+          {sitting.chapter_ends.length > oneMore && <li><i className="sp-sw-tick" />{t`Chapter end`}</li>}
+          {oneMore > 0 && <li><i className="sp-sw-dot" />{thr?.kind === 'bedtime' ? t`One more chapter, after your bedtime` : t`One more chapter, after your usual lights-out`}</li>}
+        </ul>
       )}
     </div>
   )
