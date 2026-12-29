@@ -1,24 +1,27 @@
-"""Bedtime and the answers of the reader's "One more chapter" card.
+"""Bedtime, the answers of the reader's "One more chapter" card, and the page
+turns of Tome's own readers.
 
 ``router`` holds the routes of the web and the apps (``/api/reading/...``),
 ``plugin_router`` the ones the KOReader plugin calls with its key
 (``/api/tome-sync/...``).
 """
+import math
 import time
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from backend.api.tome_sync import _get_api_key_user
 from backend.core.database import get_db
-from backend.core.permissions import book_visibility_filter
+from backend.core.permissions import book_visibility_filter, visible_book_or_404
 from backend.core.security import get_current_user
 from backend.models.book import Book
 from backend.models.chapter_stop import CHOICES, ChapterStop
+from backend.models.reader_turn import ReaderTurn
 from backend.models.user import User
 from backend.services import bedtime as bedtime_service
 from backend.services.audit import audit
@@ -28,6 +31,11 @@ router = APIRouter(tags=["reading"])
 plugin_router = APIRouter(tags=["tome-sync"])
 
 MAX_EVENTS = 200
+MAX_TURNS = 500
+# A turn shorter than this is leafing through; a longer one than the cap is a
+# reader who has put the book down.
+MIN_TURN_SECONDS = 2
+MAX_TURN_SECONDS = 120
 # A device clock may run ahead a little; an answer from further on is wrong.
 MAX_AHEAD_SECONDS = 24 * 3600
 
@@ -125,12 +133,7 @@ def _clean(text: Optional[str], limit: int) -> Optional[str]:
     return text[:limit] or None
 
 
-@plugin_router.post("/tome-sync/chapter-stops")
-def post_chapter_stops(
-    body: ChapterStopsBody,
-    db: Session = Depends(get_db),
-    user: User = Depends(_get_api_key_user),
-) -> dict:
+def _store_stops(db: Session, user: User, body: ChapterStopsBody) -> dict:
     """Store what the card was answered. A uuid Tome already has is counted as
     ``known`` and changes nothing, so a device may send its queue again."""
     latest = int(time.time()) + MAX_AHEAD_SECONDS
@@ -170,3 +173,81 @@ def post_chapter_stops(
             known += 1
     db.commit()
     return {"stored": stored, "known": known, "skipped": skipped}
+
+
+@plugin_router.post("/tome-sync/chapter-stops")
+def post_chapter_stops(
+    body: ChapterStopsBody,
+    db: Session = Depends(get_db),
+    user: User = Depends(_get_api_key_user),
+) -> dict:
+    return _store_stops(db, user, body)
+
+
+@router.post("/reading/chapter-stops")
+def post_web_chapter_stops(
+    body: ChapterStopsBody,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """The same answers from Tome's own readers."""
+    return _store_stops(db, current_user, body)
+
+
+# ── Page turns of Tome's own readers ─────────────────────────────────────────
+
+class Turn(BaseModel):
+    at: int
+    seconds: int
+    fraction: float
+    screen: float
+
+
+class TurnsBody(BaseModel):
+    book_id: int
+    source: Literal["web"] = "web"
+    turns: list[Turn] = Field(max_length=MAX_TURNS)
+
+
+def _share(value: float) -> float:
+    """Clamped to 0..1; NaN and infinities become 0."""
+    return min(max(value, 0.0), 1.0) if math.isfinite(value) else 0.0
+
+
+@router.post("/reading/turns")
+def post_turns(
+    body: TurnsBody,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Store page turns. One Tome already has (same book, same second) counts
+    as ``known`` and changes nothing, so a reader may send a batch again."""
+    if not 0 < body.book_id < 2**63:
+        raise HTTPException(status_code=404, detail="Book not found")
+    book = visible_book_or_404(db, current_user, body.book_id)
+    latest = int(time.time()) + MAX_AHEAD_SECONDS
+
+    stored = known = 0
+    for turn in body.turns:
+        if turn.seconds < MIN_TURN_SECONDS or not 0 < turn.at <= latest:
+            continue
+        result = db.execute(
+            sqlite_insert(ReaderTurn)
+            .values(
+                user_id=current_user.id,
+                book_id=book.id,
+                at=turn.at,
+                seconds=min(turn.seconds, MAX_TURN_SECONDS),
+                fraction=_share(turn.fraction),
+                screen=_share(turn.screen),
+                source=body.source,
+                created_at=datetime.utcnow(),
+            )
+            .on_conflict_do_nothing(index_elements=["user_id", "book_id", "at", "source"])
+        )
+        if result.rowcount:
+            stored += 1
+        else:
+            known += 1
+    db.commit()
+    return {"stored": stored, "known": known}
