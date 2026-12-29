@@ -191,11 +191,12 @@ def segments(sitting: Sitting) -> list[tuple[str, int, int]]:
 class ChapterMap:
     """The real chapters of a book; ``starts`` is empty when it has too few."""
 
-    __slots__ = ("starts", "titles")
+    __slots__ = ("starts", "titles", "last_end")
 
     def __init__(self, chapters: Iterable[tuple[float, float, Optional[str]]] = ()):
         self.starts: list[float] = []
         self.titles: list[Optional[str]] = []   # of the chapter that ends at each start
+        self.last_end = 1.0                     # where the last real chapter ends
         before: Optional[str] = None
         before_is_long = False
         for start, end, title in sorted(chapters, key=lambda c: c[0]):
@@ -203,6 +204,7 @@ class ChapterMap:
             if long and start > 0:
                 self.starts.append(start)
                 self.titles.append(before)
+                self.last_end = end
             # A divider page between two chapters does not take the title.
             if long or not before_is_long:
                 before, before_is_long = title or None, long
@@ -241,6 +243,8 @@ def chapter_ends(sitting: Sitting, chapters: ChapterMap) -> list[ChapterEnd]:
 
 
 def stops_at_chapter_end(sitting: Sitting, chapters: ChapterMap) -> bool:
+    """Whether the last page read is at a chapter start or at the end of the
+    book, which may come before the back matter."""
     _, _, page, total = sitting.rows[-1]
     if total <= 0:
         return False
@@ -250,16 +254,17 @@ def stops_at_chapter_end(sitting: Sitting, chapters: ChapterMap) -> bool:
     return (
         (j < len(starts) and (starts[j] - here) * total <= STOP_PAGES_BEFORE + eps)
         or (j > 0 and (here - starts[j - 1]) * total <= STOP_PAGES_AFTER + eps)
+        or (1 - here) * total <= STOP_PAGES_BEFORE + eps
+        or abs(chapters.last_end - here) * total <= STOP_PAGES_BEFORE + eps
     )
 
 
 # ── Nights (no database) ─────────────────────────────────────────────────────
 
-def night_clock(day: DayCtx, epoch: int) -> float:
-    """Local minutes after midnight; a time before 04:00 is after 24:00."""
-    local = day.shifted_epochs([epoch], rollover=False)[0] % 86400
-    minutes = local / 60
-    return minutes + bedtime.DAY_MINUTES if minutes < bedtime.ROLLOVER_MINUTES else minutes
+def night_clock(day: DayCtx, epoch: int, d: date) -> float:
+    """Local minutes since the midnight reading day ``d`` began with. Half past
+    midnight is 1470, and a night that runs on past 04:00 keeps counting."""
+    return (day.shifted_epochs([epoch], rollover=False)[0] - timegm(d.timetuple())) / 60
 
 
 def night_instant(day: DayCtx, d: date, minutes: float) -> int:
@@ -271,7 +276,7 @@ def night_instant(day: DayCtx, d: date, minutes: float) -> int:
 
 
 def hhmm(day: DayCtx, epoch: int) -> str:
-    return bedtime.format_hhmm(int(night_clock(day, epoch)))
+    return bedtime.format_hhmm(day.shifted_epochs([epoch], rollover=False)[0] % 86400 // 60)
 
 
 class LightsOut:
@@ -324,7 +329,7 @@ class ReadingDepth:
         for s in self.sittings:
             ends[s.day] = max(ends.get(s.day, 0), s.end)
         self.day_end = ends
-        self.lights_out = LightsOut({d: night_clock(day, e) for d, e in ends.items()})
+        self.lights_out = LightsOut({d: night_clock(day, e, d) for d, e in ends.items()})
         self._bedtimes = bedtime.history(db, user.id)
         self._thresholds: dict[date, Optional[tuple[float, str]]] = {}
         self._chapters: dict[int, ChapterMap] = {}
@@ -343,7 +348,7 @@ class ReadingDepth:
 
     def is_one_more(self, sitting: Sitting, end: ChapterEnd) -> bool:
         limit = self.threshold(sitting.day)
-        return limit is not None and night_clock(self.day, end.at) >= limit[0]
+        return limit is not None and night_clock(self.day, end.at, sitting.day) >= limit[0]
 
     def load_chapters(self, sittings: Iterable[Sitting]) -> None:
         wanted = {s.book_id for s in sittings} - self._chapters.keys()

@@ -166,6 +166,15 @@ def test_stopping_at_a_chapter_end(last_page, stops):
     assert stops_at_chapter_end(s, TEN) is stops
 
 
+@pytest.mark.parametrize("last_page, stops", [(947, False), (949, True), (951, True), (952, False),
+                                              (998, False), (999, True), (1000, True)])
+def test_finishing_the_book_is_a_stop_at_a_chapter_end(last_page, stops):
+    # The last real chapter ends at page 950; what follows is too short to be one.
+    chapters = [(i / 10, (i + 1) / 10, "x") for i in range(9)] + [(0.9, 0.95, "x"), (0.95, 0.952, "Notes")]
+    s = Sitting(1, _rows([60] * 6, page=last_page - 5), usual=60)
+    assert stops_at_chapter_end(s, ChapterMap(chapters)) is stops
+
+
 # ── Nights ───────────────────────────────────────────────────────────────────
 
 def _epoch(*args):
@@ -173,29 +182,29 @@ def _epoch(*args):
 
 
 def test_night_clock_runs_on_after_midnight():
-    day = DayCtx(0)
-    assert night_clock(day, _epoch(2026, 5, 12, 23, 59)) == 1439
-    assert night_clock(day, _epoch(2026, 5, 13, 0, 0)) == 1440
-    assert night_clock(day, _epoch(2026, 5, 13, 0, 30)) == 1470
-    assert night_clock(day, _epoch(2026, 5, 13, 3, 59)) == 1679
-    assert night_clock(day, _epoch(2026, 5, 13, 4, 0)) == 240
+    day, night = DayCtx(0), date(2026, 5, 12)
+    assert night_clock(day, _epoch(2026, 5, 12, 4, 0), night) == 240
+    assert night_clock(day, _epoch(2026, 5, 12, 23, 59), night) == 1439
+    assert night_clock(day, _epoch(2026, 5, 13, 0, 30), night) == 1470
+    assert night_clock(day, _epoch(2026, 5, 13, 3, 59), night) == 1679
+    assert night_clock(day, _epoch(2026, 5, 13, 4, 5), night) == 1685
 
 
 def test_night_clock_follows_the_zone_through_dst():
     vienna = DayCtx(-60, "Europe/Vienna")
-    assert night_clock(vienna, _epoch(2026, 1, 10, 23, 30)) == 1470      # UTC+1
-    assert night_clock(vienna, _epoch(2026, 7, 10, 22, 30)) == 1470      # UTC+2
-    assert night_instant(vienna, date(2026, 1, 10), 1470) == _epoch(2026, 1, 10, 23, 30)
-    assert night_instant(vienna, date(2026, 7, 10), 1470) == _epoch(2026, 7, 10, 22, 30)
-    # The clocks go forward at 02:00 on 29 March: 03:30 is an hour nearer.
-    assert night_clock(vienna, _epoch(2026, 3, 29, 1, 30)) == 1440 + 210
-    assert night_instant(vienna, date(2026, 3, 28), 1440 + 210) == _epoch(2026, 3, 29, 1, 30)
+    for night, minutes, at in [
+        (date(2026, 1, 10), 1470, _epoch(2026, 1, 10, 23, 30)),            # UTC+1
+        (date(2026, 7, 10), 1470, _epoch(2026, 7, 10, 22, 30)),            # UTC+2
+        # The clocks go forward at 02:00 on 29 March: 03:30 is an hour nearer.
+        (date(2026, 3, 28), 1440 + 210, _epoch(2026, 3, 29, 1, 30)),
+    ]:
+        assert night_clock(vienna, at, night) == minutes
+        assert night_instant(vienna, night, minutes) == at
 
 
 def test_night_instant_undoes_the_clock_without_a_zone():
-    day = DayCtx(-120)
-    assert night_instant(day, date(2026, 5, 12), night_clock(day, _epoch(2026, 5, 12, 22, 45))) \
-        == _epoch(2026, 5, 12, 22, 45)
+    day, night, at = DayCtx(-120), date(2026, 5, 12), _epoch(2026, 5, 12, 22, 45)
+    assert night_instant(day, night, night_clock(day, at, night)) == at
 
 
 def test_usual_lights_out_needs_seven_nights_before():
