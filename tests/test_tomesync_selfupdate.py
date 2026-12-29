@@ -452,6 +452,7 @@ local function apiRequest(method, path)
     if answer == 404 then return nil, 404 end
     return nil, answer
 end
+local BedtimeCard = { onTurn = function() end }
 local TomeSync = {}
 """ + resolve_block + page_block + """
 local p = setmetatable({ enabled = true, _reader_ready = true, book_map = {},
