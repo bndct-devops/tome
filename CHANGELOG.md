@@ -42,8 +42,9 @@ All notable changes to Tome are documented here. Format loosely follows
   day card, in a book's Sessions and on Stats > Sessions: a dot for every
   chapter end, a ring before your bedtime and a filled dot for every one more
   chapter after it, and next to them how much of the sitting was deep reading
-  and how many breaks it had. A sitting without a chapter end has no picture. These figures need page-turn timing, which KOReader and the
-  web reader send; the iOS app and Xteink readers do not yet.
+  and how many breaks it had. A sitting without a chapter end has no picture.
+  These figures need page-turn timing, which KOReader and the web reader send;
+  the iOS app and Xteink readers do not yet.
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
   answered "Book not resolved", and no reading time was recorded, unless an
