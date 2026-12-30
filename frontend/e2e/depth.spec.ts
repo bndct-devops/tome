@@ -100,7 +100,9 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'bedtime-value')).toContainText('Off')
     // Twelve newest nights are marked on the track.
     await expect(section(page, 'bedtime-track').locator('[data-tip]')).toHaveCount(12)
-    // A mark says which night it is.
+    // A mark says which night it is. In view first: a scroll puts a tip away.
+    await section(page, 'bedtime-track').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await page.waitForTimeout(200)
     await section(page, 'bedtime-track').locator('[data-tip]').last().hover({ force: true })
     await expect(page.getByRole('tooltip')).toContainText('Read until 01:40')
     await expect(page.getByRole('tooltip')).toContainText('12 May 2026')

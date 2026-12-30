@@ -97,6 +97,23 @@ test.describe('which tabs', () => {
     await expect(unit(page, 'time')).toBeVisible()
   })
 
+  test('answers that come late move nothing that is already there', async ({ page }) => {
+    const id = await idOf(page, 'Long Road 2')
+    await mockBookReading(page, id, { highlights: 1 })
+    let release = () => {}
+    const held = new Promise<void>((r) => { release = r })
+    await page.route(new RegExp(`/api/books/${id}/(reading-stats|annotations)\\?`), async (route) => { await held; await route.fallback() })
+    await page.goto(`/books/${id}`)
+    const heading = page.getByRole('heading', { name: 'Description' })
+    await expect(heading).toBeVisible() // the page does not wait for them for ever
+    await page.waitForTimeout(400)
+    const before = await heading.boundingBox()
+    release()
+    await expect(page.getByRole('tab')).toHaveText(['Book', 'Your reading', /^Highlights 1$/])
+    await page.waitForTimeout(400)
+    expect(await heading.boundingBox()).toEqual(before)
+  })
+
   test('Edit goes to the book, where its fields are', async ({ page }) => {
     await openReading(page)
     await page.keyboard.press('e')
