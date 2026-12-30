@@ -41,8 +41,8 @@ All notable changes to Tome are documented here. Format loosely follows
   longer than usual. A sitting can be opened to its picture on the Calendar's
   day card, in a book's Sessions and on Stats > Sessions: a dot for every
   chapter end, a ring before your bedtime and a filled dot for every one more
-  chapter after it, with a line that says how much of the sitting was deep
-  reading and how many breaks it had. These figures need page-turn timing, which KOReader and the
+  chapter after it, and next to them how much of the sitting was deep reading
+  and how many breaks it had. A sitting without a chapter end has no picture. These figures need page-turn timing, which KOReader and the
   web reader send; the iOS app and Xteink readers do not yet.
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
@@ -72,7 +72,26 @@ All notable changes to Tome are documented here. Format loosely follows
   and the book's first tags as a shelf line; a book with neither has no back. "Save as picture" saves the
   side that shows as a PNG. Changing the cover moved into the large view.
 
+### Changed
+- **The book page is on tabs.** Under the title, a book you have read in now
+  has **Book** (the description and the series), **Your reading** and, when it
+  has any, **Highlights**. Your reading shows three figures with a chart each:
+  the time, day by day; the pages, from the start of the book to its end (or
+  your progress by day when the book has no page data); and the four hours of
+  the day you read it most, on a chart from noon to noon. The smaller facts,
+  among them your longest sitting and the devices you read on, stand beside
+  them under the cover, and the sessions and the chapters open below. A click
+  on a day opens that day's sessions. The tab you are on stays when you go on
+  to the next volume, the arrow keys move between the tabs, and on a touch
+  screen a sideways swipe does. A book you have not read yet looks as before.
+- **Trimming a session is a small stepper.** The scissors open one line with
+  minus, minutes and plus in place of the old form, on the book page and in
+  Stats. It never goes above the session's own length.
+
 ### Fixed
+- **Trim starts at the length the session shows.** A session of 14 minutes and
+  40 seconds was offered as 15 minutes, which is longer than it was, so
+  confirming the form did nothing. It now starts at 14.
 - **Calendar: the outline of a selected day in a corner of the month is whole.**
   The grid's rounded frame cut the outline off when the selected day sat in
   one of its four corners; there the outline now follows the frame.
