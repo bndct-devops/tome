@@ -551,14 +551,14 @@ function BookDetailView({ id, seed, next }: {
   const [annotations, setAnnotations] = useState<Annotation[]>(() => seeded<Annotation[]>('annotations') ?? [])
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
-  // PREVIEW of the book page on tabs: on for a browser that once opened a book with ?tabs=1, off again with ?tabs=0.
+  // The book page on tabs. A browser that opened a book with ?tabs=0 keeps the page as it was (?tabs=1 undoes that).
   const [tabsOn] = useState(() => {
     try {
       const q = new URLSearchParams(window.location.search).get('tabs')
-      if (q === '1') localStorage.setItem('tome_book_tabs', '1')
-      if (q === '0') localStorage.removeItem('tome_book_tabs')
-      return localStorage.getItem('tome_book_tabs') === '1'
-    } catch { return false }
+      if (q === '0') localStorage.setItem('tome_book_tabs', '0')
+      if (q === '1') localStorage.removeItem('tome_book_tabs')
+      return localStorage.getItem('tome_book_tabs') !== '0'
+    } catch { return true }
   })
   const paneDir = useRef(1)
   const swipeFrom = useRef<{ x: number; y: number; inScroller: boolean } | null>(null)
