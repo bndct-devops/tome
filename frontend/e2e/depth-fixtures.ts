@@ -160,3 +160,67 @@ export async function mockSessions(page: Page, bookId: number) {
   await page.route(/\/api\/stats\/sessions\?/, (route) => json(route, { total: 3, counts: { counted: 3, not_counted: 0, all: 3 }, sessions, day_totals: { '2026-11-20': 8700 } }))
   return mockSittings(page, [day, night])
 }
+
+// ── A book page with reading (book-tabs.spec.ts) ─────────────────────────────
+
+/** Hours of the day: 40 minutes at 22:00, 60 at 23:00, 50 at 00:00, 30 at 15:00. */
+const HOURS = Array.from({ length: 24 }, (_, h) => ({ 0: 3000, 15: 1800, 22: 2400, 23: 3600 } as Record<number, number>)[h] ?? 0)
+
+export interface BookReading { pages: boolean; highlights: number; readers: number; sources: number; reading: boolean }
+
+/** The book page's own answers: three hours over 17, 19 and 20 November, with or without KOReader's
+ *  page data. Its sessions: the night of the 20th as the device sent it (108m 40s, to trim) and as its
+ *  imported history has it, an afternoon without a chapter end, and a web session of 14m 40s on the 17th. */
+export async function mockBookReading(page: Page, bookId: number, over: Partial<BookReading> = {}) {
+  const o: BookReading = { pages: true, highlights: 0, readers: 1, sources: 1, reading: true, ...over }
+  const state = { cleared: 0, trims: [] as number[], asked: [] as string[] }
+  const night = nightSitting('2026-11-20', bookId, 'The Glass Orchard')
+  const quiet = { ...daySitting('2026-11-19', bookId, 'The Glass Orchard'), chapter_ends: [] }
+  const day = (date: string, seconds: number, progress_pct: number) => ({ date, seconds, pages: Math.round(seconds / 60), progress_pct })
+  const timeline = [day('2026-11-17', 880, 1), day('2026-11-19', 1500, 22.4), day('2026-11-20', 8420, 60)]
+  const own = () => o.reading && !state.cleared ? {
+    total_seconds: 10_800, sessions: 3, pages_turned: 180, avg_session_seconds: 3600, pace_pages_per_min: 1.2,
+    first_read: '2026-11-17T18:00:00Z', last_read: '2026-11-20T23:58:00Z', finished_at: null, progress: 0.6, status: 'reading',
+    session_timeline: timeline,
+    by_source: [{ device: 'Kobo Clara', seconds: 9000, sessions: 2 }, { device: 'web', seconds: 1800, sessions: 1 }].slice(0, o.sources),
+    momentum: { recent_seconds: 7200, prior_seconds: 6000, delta_pct: 20, direction: 'up' },
+    estimated_finish_seconds: 7200, estimated_finish_date: '2026-11-28', hour_seconds: HOURS, longest_session_seconds: 6000,
+  } : {
+    total_seconds: 0, sessions: 0, pages_turned: 0, avg_session_seconds: 0, pace_pages_per_min: null, first_read: null, last_read: null,
+    finished_at: null, progress: null, status: 'unread', session_timeline: [], by_source: [], momentum: null,
+    estimated_finish_seconds: null, estimated_finish_date: null, hour_seconds: HOURS.map(() => 0), longest_session_seconds: null,
+  }
+  await page.route(new RegExp(`/api/books/${bookId}/reading-stats\\?`), (route) => json(route, {
+    own: own(),
+    aggregate: o.readers ? { total_seconds: 14_400, total_sessions: 5, distinct_readers: o.readers } : null,
+    intensity: o.reading && o.pages && !state.cleared ? { bins: 60, curve: Array.from({ length: 60 }, (_, i) => (i < 36 ? 200 + i : 0)), total_seconds: 7830, total_pages: 400, pages_read: 240, pct_read: 60, reread_bins: 2 } : null,
+    chapters: o.reading && o.pages && !state.cleared ? [30, 31, 32].map((n, i) => ({ idx: i, title: `Chapter ${n}`, start_fraction: i / 3, end_fraction: (i + 1) / 3, seconds: 1200 * (i + 1), sittings: [] })) : null,
+  }))
+  await page.route(new RegExp(`/api/books/${bookId}/imported-history`), (route) => { state.cleared++; return json(route, { deleted: 2 }) })
+  await page.route(new RegExp(`/api/books/${bookId}/annotations\\?`), (route) => json(route, Array.from({ length: o.highlights }, (_, i) => ({
+    id: 900 + i, anchor: `a${i}`, highlighted_text: `The lamps went out one by one, ${i + 1}.`, note: null, chapter: 'Chapter 31', color: null, datetime: '2026-11-20T22:30:00', updated_at: '2026-11-20T22:30:00Z',
+  }))))
+  await mockBook(page, o.pages ? BOOK_DEPTH : { available: false, deep: null, one_more: null })
+  await mockSittings(page, o.pages ? [quiet, night] : [])
+  const row = (over: object) => ({ kind: 'session', counted: true, book_id: bookId, book_title: 'The Glass Orchard', pages_turned: 60, device: 'Kobo Clara', progress_start: null, progress_end: null, suspect: false, suggested_seconds: null, ...over })
+  const rows: [string, ReturnType<typeof row> & { id: number | string; duration_seconds: number }][] = [
+    ['2026-11-20', { ...row({ counted: false }), id: 71, started_at: night.started_at, ended_at: night.ended_at, duration_seconds: 6520 }],
+    ['2026-11-20', { ...row({ kind: 'imported' }), id: `ps-${bookId}-1`, started_at: night.started_at, ended_at: night.ended_at, duration_seconds: night.seconds }],
+    ['2026-11-19', { ...row({ kind: 'imported' }), id: `ps-${bookId}-2`, started_at: quiet.started_at, ended_at: quiet.ended_at, duration_seconds: quiet.seconds }],
+    ['2026-11-17', { ...row({ device: 'web' }), id: 72, started_at: '2026-11-17T18:00:00Z', ended_at: '2026-11-17T18:14:40Z', duration_seconds: 880 }],
+  ]
+  await page.route(/\/api\/stats\/sessions\?/, (route) => {
+    const only = new URL(route.request().url()).searchParams.get('day')
+    state.asked.push(only ?? 'all')
+    const sessions = rows.filter(([d, r]) => (!only || d === only) && !(state.cleared && r.kind === 'imported')).map(([, r]) => r)
+    return json(route, { total: sessions.length, counts: { counted: 3, not_counted: 1, all: 4 }, sessions })
+  })
+  await page.route(/\/api\/stats\/sessions\/\d+$/, (route) => {
+    const seconds = route.request().postDataJSON().duration_seconds as number
+    state.trims.push(seconds)
+    const hit = rows.find(([, r]) => route.request().url().endsWith(`/${r.id}`))
+    if (hit) hit[1].duration_seconds = seconds
+    return json(route, { ok: true, duration_seconds: seconds })
+  })
+  return state
+}
