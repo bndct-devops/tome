@@ -65,7 +65,7 @@ export function SessionLogHint() {
 // that many (at most a page) at the rows' height, so the log lands without growing.
 // `pictures` (the book page, for a book with page turns): a row whose sitting has
 // them shows its small picture and opens to the full one.
-export function SessionLog({ bookId, day, onChange, expected, pictures = false }: { bookId?: number; day?: string; onChange?: () => void; expected?: number; pictures?: boolean } = {}) {
+export function SessionLog({ bookId, day, onChange, expected, pictures = false, proto = false }: { bookId?: number; day?: string; onChange?: () => void; expected?: number; pictures?: boolean; /** PROTO */ proto?: boolean } = {}) {
   const [sessions, setSessions] = useState<SessionEntry[]>([])
   const [total, setTotal] = useState(0)
   const [loaded, setLoaded] = useState(0)
@@ -185,7 +185,9 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false }
       ))}
       <AnimatePresence initial={false}>
       {sessions.map((s) => {
-        const sitting = pictures ? matchSitting(s, sittings) : null
+        const matched = pictures ? matchSitting(s, sittings) : null
+        // PROTO: a sitting without a chapter end has nothing to open to.
+        const sitting = proto && matched && matched.chapter_ends.length === 0 ? null : matched
         const open = !!sitting && openIds.has(s.id)
         const length = dur(s)
         const small = sitting && !open && <SittingPicture sitting={sitting} compact className="w-full" />
@@ -249,8 +251,11 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false }
             </div>
           </div>
           {small && <div onClick={onRow} className="cursor-pointer pb-3 sm:hidden">{small}</div>}
-          {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>}
-          <TrimPanel s={s} a={actions} />
+          {sitting && (proto
+            // PROTO: one panel at a time: the trim takes the place of the opened row.
+            ? <Unfold open={open && actions.trimId !== s.id}><div className="pb-3"><SittingPicture sitting={sitting} panel /></div></Unfold>
+            : <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>)}
+          <TrimPanel s={s} a={actions} proto={proto} />
         </m.div>
         )
       })}

@@ -2,7 +2,7 @@
 // shared by the session log and the Sessions tab.
 import { Trans } from '@lingui/react/macro'
 import { t } from '@lingui/core/macro'
-import { Trash2, Scissors } from 'lucide-react'
+import { Trash2, Scissors, Minus, Plus } from 'lucide-react'
 import { cn, formatDuration } from '@/lib/utils'
 import { InfoHint } from '@/components/InfoHint'
 import { Input, Pill, PRESS } from '@/components/page'
@@ -47,7 +47,40 @@ export function SessionTools({ s, a, keepSlot = false, className, buttonClass = 
 }
 
 /** The new-duration form under a row whose scissors are open: unfolds in place, folds away on Cancel or Trim. */
-export function TrimPanel({ s, a, className }: { s: SessionEntry; a: SessionActions; className?: string }) {
+export function TrimPanel({ s, a, className, proto = false }: { s: SessionEntry; a: SessionActions; className?: string; /** PROTO */ proto?: boolean }) {
+  /* PROTO: a stepper in the same inset panel as the opened row. */
+  /* eslint-disable lingui/no-unlocalized-strings */
+  if (proto) {
+    const n = Math.max(1, Number(a.trimMinutes) || 1)
+    const round = 'grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+    return (
+      <Unfold open={a.trimId === s.id}>
+        <div className={cn('mb-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted/50 px-5 py-3.5 text-[14px]', className)}>
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">Shorten to
+            <InfoHint text="Trimming only shortens this session's length and end time. Page turns, progress and every other session stay untouched." />
+          </span>
+          <span className="inline-flex h-9 items-center rounded-full bg-background px-1">
+            <button type="button" aria-label="One minute less" className={round} onClick={() => a.setTrimMinutes(String(Math.max(1, n - 1)))}><Minus className="h-3.5 w-3.5" /></button>
+            <input value={a.trimMinutes} onChange={(e) => a.setTrimMinutes(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" aria-label="New duration in minutes"
+              className="w-9 bg-transparent text-center text-[15px] font-semibold tabular-nums text-foreground outline-none" />
+            <span className="pr-1.5 text-muted-foreground">min</span>
+            <button type="button" aria-label="One minute more" className={round} onClick={() => a.setTrimMinutes(String(n + 1))}><Plus className="h-3.5 w-3.5" /></button>
+          </span>
+          {s.suggested_seconds != null && (
+            <button type="button" onClick={() => a.setTrimMinutes(String(Math.max(1, Math.round(s.suggested_seconds! / 60))))}
+              className="inline-flex h-8 items-center rounded-full bg-background px-3 text-[13.5px] font-medium text-foreground transition-colors hover:bg-background/70" title="Your page turns at your usual reading pace">
+              Suggested {formatDuration(s.suggested_seconds)}
+            </button>
+          )}
+          <div className="ml-auto flex gap-1.5">
+            <Pill variant="quiet" onClick={a.closeTrim}>Cancel</Pill>
+            <Pill variant="primary" onClick={() => a.applyTrim(s)} disabled={a.trimBusy}>Trim</Pill>
+          </div>
+        </div>
+      </Unfold>
+    )
+  }
+  /* eslint-enable lingui/no-unlocalized-strings */
   return (
     <Unfold open={a.trimId === s.id}>
     <div className={cn('flex flex-wrap items-center gap-2 pb-3 text-[14px]', className)}>

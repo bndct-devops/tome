@@ -551,6 +551,18 @@ function BookDetailView({ id, seed, next }: {
   const [annotations, setAnnotations] = useState<Annotation[]>(() => seeded<Annotation[]>('annotations') ?? [])
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
+  // PREVIEW of the book page on tabs: on for a browser that once opened a book with ?tabs=1, off again with ?tabs=0.
+  const [tabsOn] = useState(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('tabs')
+      if (q === '1') localStorage.setItem('tome_book_tabs', '1')
+      if (q === '0') localStorage.removeItem('tome_book_tabs')
+      return localStorage.getItem('tome_book_tabs') === '1'
+    } catch { return false }
+  })
+  const paneDir = useRef(1)
+  const swipeFrom = useRef<{ x: number; y: number; inScroller: boolean } | null>(null)
+  const [pane, setPane] = useState<'book' | 'reading' | 'highlights'>('book')
   const [readingStats, setReadingStats] = useState<ReadingStatsResponse | null>(() => seeded<ReadingStatsResponse>('stats') ?? null)
   const [depth, setDepth] = useState<BookDepthAnswer | null>(() => seeded<BookDepthAnswer>('depth') ?? null)
   const [estimate, setEstimate] = useState<BookEstimate | null>(() => { const e = seeded<BookEstimate>('estimate'); if (e) lastPace = { token: currentToken(), value: e.pace }; return e ?? null })
@@ -2036,37 +2048,108 @@ function BookDetailView({ id, seed, next }: {
             actions on the right. The hero's h1 is the title. */}
         {/* Opened from a card, the row keeps the height the preview reserved
             while its later parts (previous/next, Finish by) arrive. */}
-        <div ref={headerRef} className={cn(HEADER_CLS, 'content-start')} style={preview && heldHeader ? { minHeight: heldHeader } : undefined}>
-          {crumbs}
-          <div className={cn('ml-auto min-w-0', dim)} inert={!!next}><Swap id={actionsMode}>{pageActions}</Swap></div>
-        </div>
-
-        <div className={GRID_CLS}>
-          {railCover}
-          <div className={MAIN_COL_CLS}>
-            {hero}
-            {/* The sections arrive together once the late answers are in, rising a
-                little; arriving with the page from another book, they just show. */}
-            {below && (
-              <div className={dim} inert={!!next}>
-              <m.div className="flex flex-col gap-7" initial={rise ? RISE_FROM : false} animate={RISE_TO}>
-                {descriptionSection}
-                {statsIn && readingSection}
-                {statsIn && readingStats?.intensity && (
-                  <IntensityBlock data={readingStats.intensity} bookId={Number(id)} onChange={refreshStats} />
-                )}
-                {statsIn && readingStats?.chapters && readingStats.chapters.length > 0 && (
-                  <ChapterTimesBlock chapters={readingStats.chapters} />
-                )}
-                {depthIn && sessionsSection}
-                {notesIn && highlightsSection}
-                {notesIn && seriesSection}
-              </m.div>
+        {/* PREVIEW: with the switch on, what is under the title sits on tabs (Book, Your reading, Highlights). */}
+        {(() => {
+          // Preview: its texts are English only.
+          const hasReading = !!own && hasSessions
+          const order = (['book', 'reading', 'highlights'] as const).filter(v => v === 'book' || (v === 'reading' ? hasReading : annotations.length > 0))
+          const shown = order.includes(pane) ? pane : 'book'
+          const goPane = (to: 'book' | 'reading' | 'highlights') => { paneDir.current = order.indexOf(to) >= order.indexOf(shown) ? 1 : -1; setPane(to) }
+          const step = (d: 1 | -1) => { const to = order[order.indexOf(shown) + d]; if (to) goPane(to) }
+          /* eslint-disable lingui/no-unlocalized-strings */
+          const tabs = (
+            <div role="tablist" aria-label="Page" className="flex gap-7 border-b border-border">
+              {order.map(v => (
+                <button key={v} type="button" role="tab" aria-selected={shown === v} onClick={() => goPane(v)}
+                  className={cn('relative -mb-px pb-3 text-[16px] font-medium transition-colors', shown === v ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+                  {v === 'book' ? 'Book' : v === 'reading' ? 'Your reading' : <>Highlights <span className="ml-0.5 text-[14px] text-muted-foreground">{annotations.length}</span></>}
+                  {shown === v && <m.span layoutId="bp-tab" className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-foreground" transition={{ duration: 0.2, ease: EASE }} />}
+                </button>
+              ))}
+            </div>
+          )
+          /* eslint-enable lingui/no-unlocalized-strings */
+          // A sideways swipe on a touch screen turns the page; not when it starts on something that scrolls sideways itself.
+          const swipe = {
+            onTouchStart: (e: React.TouchEvent) => {
+              let el = e.target as HTMLElement | null, inScroller = false
+              for (; el && el !== e.currentTarget; el = el.parentElement) if (el.scrollWidth > el.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) { inScroller = true; break }
+              swipeFrom.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, inScroller }
+            },
+            onTouchEnd: (e: React.TouchEvent) => {
+              const from = swipeFrom.current; swipeFrom.current = null
+              if (!from || from.inScroller) return
+              const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y
+              if (Math.abs(dx) > 56 && Math.abs(dx) > 1.8 * Math.abs(dy)) step(dx < 0 ? 1 : -1)
+            },
+          }
+          if (tabsOn) return (
+            <>
+              <div ref={headerRef} className={cn(HEADER_CLS, 'content-start')} style={preview && heldHeader ? { minHeight: heldHeader } : undefined}>
+                {crumbs}
+                <div className={cn('ml-auto min-w-0', dim)} inert={!!next}><Swap id={actionsMode}>{pageActions}</Swap></div>
               </div>
-            )}
-          </div>
-          {belowRail && railDetails}
-        </div>
+              <div className={GRID_CLS}>
+                {railCover}
+                <div className={MAIN_COL_CLS}>
+                  {hero}
+                  {below && (
+                    <div className={cn('flex flex-col gap-7', dim)} inert={!!next} {...swipe}>
+                      {order.length > 1 && tabs}
+                      <m.div key={shown} data-pane={shown} className="flex flex-col gap-7" initial={{ x: paneDir.current * 28, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
+                        {shown === 'book' ? (
+                          // A book nobody read yet has no reading tab: the way to log a session by hand stays on this side.
+                          <>{descriptionSection}{!hasReading && statsIn && readingSection}{notesIn && seriesSection}</>
+                        ) : shown === 'highlights' ? <>{notesIn && highlightsSection}</> : own ? (
+                          <ReadingUnits own={own} depth={depth} bookId={Number(id)} onChange={refreshStats}
+                            intensity={readingStats?.intensity ?? null} chapters={readingStats?.chapters ?? []} onHistory={() => setShowPositionHistory(true)} />
+                        ) : null}
+                      </m.div>
+                    </div>
+                  )}
+                </div>
+                {belowRail && (shown === 'reading' && own
+                  ? <aside className="order-3 mx-auto w-full max-w-[420px] lg:order-none lg:mx-0 lg:max-w-none lg:col-start-1 lg:row-start-2"><ReadingFacts own={own} depth={depth} /></aside>
+                  : railDetails)}
+              </div>
+            </>
+          )
+          return (
+            <>
+        <div ref={headerRef} className={cn(HEADER_CLS, 'content-start')} style={preview && heldHeader ? { minHeight: heldHeader } : undefined}>
+              {crumbs}
+              <div className={cn('ml-auto min-w-0', dim)} inert={!!next}><Swap id={actionsMode}>{pageActions}</Swap></div>
+            </div>
+
+            <div className={GRID_CLS}>
+              {railCover}
+              <div className={MAIN_COL_CLS}>
+                {hero}
+                {/* The sections arrive together once the late answers are in, rising a
+                    little; arriving with the page from another book, they just show. */}
+                {below && (
+                  <div className={dim} inert={!!next}>
+                  <m.div className="flex flex-col gap-7" initial={rise ? RISE_FROM : false} animate={RISE_TO}>
+                    {descriptionSection}
+                    {statsIn && readingSection}
+                    {statsIn && readingStats?.intensity && (
+                      <IntensityBlock data={readingStats.intensity} bookId={Number(id)} onChange={refreshStats} />
+                    )}
+                    {statsIn && readingStats?.chapters && readingStats.chapters.length > 0 && (
+                      <ChapterTimesBlock chapters={readingStats.chapters} />
+                    )}
+                    {depthIn && sessionsSection}
+                    {notesIn && highlightsSection}
+                    {notesIn && seriesSection}
+                  </m.div>
+                  </div>
+                )}
+              </div>
+              {belowRail && railDetails}
+            </div>
+            </>
+          )
+        })()}
       </PageBody>
 
       <AnimatePresence>
@@ -2761,3 +2844,171 @@ function ChartSectionTitle({ title, hint, foot, action }: { title: ReactNode; hi
     </div>
   )
 }
+
+/* ───────────────────────── PREVIEW: the "Your reading" tab ───────────────────────── */
+/* eslint-disable lingui/no-unlocalized-strings -- preview, English only */
+const protoSmallCaps = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground'
+const dayOf = (iso: string) => formatDate(iso.slice(0, 10))
+const clock = (h: number) => `${String(h).padStart(2, '0')}:00`
+const calm = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function protoFacts(own: BookReadingStats, depth: BookDepthAnswer | null) {
+  const f: { label: string; value: string }[] = []
+  if (own.first_read) f.push({ label: 'First read', value: dayOf(own.first_read) })
+  if (own.finished_at) f.push({ label: 'Finished', value: dayOf(own.finished_at) })
+  else if (own.last_read) f.push({ label: 'Last read', value: dayOf(own.last_read) })
+  f.push({ label: 'Reading days', value: String(own.session_timeline.length) })
+  f.push({ label: 'Sittings', value: String(own.sessions) })
+  f.push({ label: 'A sitting', value: formatDuration(own.avg_session_seconds) })
+  if (own.longest_session_seconds) f.push({ label: 'Longest', value: formatDuration(own.longest_session_seconds) })
+  if (depth?.available && depth.deep?.share != null) f.push({ label: 'Deep reading', value: `${wholePct(depth.deep.share)} %` })
+  if (own.pace_pages_per_min != null) f.splice(4, 0, { label: 'Pace', value: `${own.pace_pages_per_min} pg/min` })
+  if (own.status === 'reading' && own.estimated_finish_seconds != null) f.push({ label: 'Est. remaining', value: formatDuration(own.estimated_finish_seconds) })
+  if (own.status === 'reading' && own.estimated_finish_date) f.push({ label: 'Est. finish', value: formatDate(own.estimated_finish_date) })
+  if (depth?.available && depth.one_more) f.push({ label: 'One more chapter', value: num(depth.one_more.count) })
+  return f
+}
+
+/** The rail on the reading side: the small facts, in the Details form. */
+function ReadingFacts({ own, depth }: { own: BookReadingStats; depth: BookDepthAnswer | null }) {
+  return (
+    <div>
+      <div className={cn(protoSmallCaps, 'mb-3')}>Your reading</div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+        {protoFacts(own, depth).map(f => <div key={f.label} className={cn(f.label.length > 14 && 'col-span-2')}><Field label={f.label} value={<span className="tabular-nums">{f.value}</span>} /></div>)}
+      </div>
+    </div>
+  )
+}
+
+/** A number that runs up from zero when it appears. */
+function RunUp({ to, fmt }: { to: number; fmt: (n: number) => string }) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (calm()) return
+    let raf = 0
+    const t0 = performance.now(), ms = 700
+    const tick = (t: number) => { const k = Math.min(1, (t - t0) / ms); setN(to * (1 - Math.pow(1 - k, 3))); if (k < 1) raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [to])
+  // With reduced motion the number stands at once.
+  return <>{fmt(calm() ? to : n)}</>
+}
+
+/** One figure with its own bars and one line under them. */
+function Unit({ label, value, unit, values, tips, peak, from, mid, to, note }: {
+  label: string; value: ReactNode; unit?: string; values: number[]; tips?: string[]
+  /** What stands over the tallest bar. */
+  peak?: string
+  from: string; mid?: string; to: string; note: ReactNode
+}) {
+  const max = Math.max(1, ...values)
+  const top = values.indexOf(Math.max(...values))
+  const n = values.length
+  const still = calm()
+  return (
+    <div className="min-w-0">
+      <Stat size={30} label={label} value={value} unit={unit} />
+      <div className="relative mt-7 flex h-[132px] items-end gap-[3px]" style={{ width: `min(100%, ${n * 33}px)` }}>
+        {values.map((v, i) => (
+          <span key={i} title={tips?.[i]} className="relative flex h-full min-w-0 max-w-[30px] flex-1 items-end">
+            <m.span
+              className={cn('w-full origin-bottom rounded-t-[3px] transition-colors duration-100', v <= 0 ? 'bg-muted' : i === top ? 'bg-primary' : 'bg-primary/40 hover:bg-primary/75')}
+              style={{ height: v > 0 ? `${Math.max(4, (v / max) * 100)}%` : 2 }}
+              initial={still || v <= 0 ? false : { scaleY: 0 }} animate={{ scaleY: 1 }}
+              transition={{ duration: 0.5, ease: EASE, delay: Math.min(0.5, (i / Math.max(1, n)) * 0.45) }} />
+            {peak && i === top && v > 0 && (
+              <m.span className={cn('pointer-events-none absolute whitespace-nowrap text-[12px] font-medium tabular-nums text-foreground', i < 2 ? 'left-0' : i > n - 3 ? 'right-0' : 'left-1/2 -translate-x-1/2')}
+                style={{ bottom: `calc(${(v / max) * 100}% + 5px)` }}
+                initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: 0.55 }}>{peak}</m.span>
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="border-t border-border" />
+      <div className="flex justify-between pt-1.5 text-[12px] text-muted-foreground/80" style={{ width: `min(100%, ${Math.max(n * 33, 150)}px)` }}><span>{from}</span>{mid && <span>{mid}</span>}<span>{to}</span></div>
+      <div className="mt-2 text-[14px] leading-[1.4] text-muted-foreground">{note}</div>
+    </div>
+  )
+}
+
+/** The reading tab: three units of one form, then the sessions and the chapters, folded. */
+function ReadingUnits({ own, depth, bookId, onChange, intensity, chapters, onHistory }: {
+  own: BookReadingStats; depth: BookDepthAnswer | null; bookId: number; onChange: () => void
+  intensity: BookIntensity | null; chapters: ChapterTime[]; onHistory: () => void
+}) {
+  const [open, setOpen] = useState<'sessions' | 'chapters' | null>(null)
+  const tl = own.session_timeline
+  const short = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  const dayBars: number[] = []
+  if (tl.length) {
+    const by = new Map(tl.map(d => [d.date, d.seconds]))
+    const a = new Date(tl[0].date + 'T00:00:00'), z = new Date(tl[tl.length - 1].date + 'T00:00:00')
+    for (let d = new Date(a); d <= z && dayBars.length < 120; d.setDate(d.getDate() + 1)) dayBars.push(by.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) ?? 0)
+  }
+  const busiest = tl.reduce((a, b) => (b.seconds > a.seconds ? b : a), tl[0])
+  // The book in about thirty steps, so its bars are as wide as the other charts'.
+  const curve = intensity ? (() => { const c = intensity.curve, k = Math.max(1, Math.round(c.length / 30)); const out: number[] = []; for (let i = 0; i < c.length; i += k) out.push(c.slice(i, i + k).reduce((a, b) => a + b, 0)); return out })() : []
+  let best = 0, at = 0
+  for (let h0 = 0; h0 < 24; h0++) { let sum = 0; for (let k = 0; k < 4; k++) sum += own.hour_seconds[(h0 + k) % 24] ?? 0; if (sum > best) { best = sum; at = h0 } }
+  const share = Math.round((best / (own.hour_seconds.reduce((a, b) => a + b, 0) || 1)) * 100)
+  // Noon to noon, so an evening that runs past midnight stays in one piece in the middle.
+  const hourOrder = [...Array(24).keys()].map(k => (k + 12) % 24)
+  const hours = hourOrder.map(k => own.hour_seconds[k] ?? 0)
+  const hasHours = best > 0
+  const dayList: string[] = []
+  if (tl.length) { const a = new Date(tl[0].date + 'T00:00:00'); for (let k = 0; k < dayBars.length; k++) { const d = new Date(a); d.setDate(a.getDate() + k); dayList.push(d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })) } }
+  const progressDays = tl.filter(d => d.progress_pct != null)
+  const pct = (v: number) => Math.round(v <= 1 ? v * 100 : v)
+  const head = 'font-display text-[20px] font-bold leading-none text-foreground'
+  const chev = (on: boolean) => <ChevronDown className={cn('h-5 w-5 text-muted-foreground transition-transform duration-200 ease-(--spring)', on && 'rotate-180')} />
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-x-10 gap-y-9 sm:grid-cols-3">
+        <Unit label="Time reading" value={<RunUp to={own.total_seconds} fmt={n => formatDuration(Math.round(n))} />} values={dayBars}
+          tips={dayBars.map((v, k) => `${dayList[k]}: ${v > 0 ? formatDuration(v) : 'no reading'}`)} peak={tl.length > 1 ? formatDuration(busiest.seconds) : undefined}
+          from={short(tl[0].date)} to={tl.length > 1 ? short(tl[tl.length - 1].date) : ''}
+          note={tl.length > 1 ? <>Most on {short(busiest.date)}</> : <>All on one day</>} />
+        {intensity ? (
+          <Unit label="Pages read" value={<RunUp to={intensity.pages_read} fmt={n => num(Math.round(n))} />} values={curve}
+            tips={curve.map((v, k) => `${Math.round((k / curve.length) * 100)} % into the book: ${v > 0 ? formatDuration(v) : 'not read'}`)} peak={formatDuration(Math.max(...curve))}
+            from="start of the book" to="end"
+            note={<>of {num(intensity.total_pages)}{intensity.reread_bins > 0 ? `, ${intensity.reread_bins} ${intensity.reread_bins === 1 ? 'stretch' : 'stretches'} read twice` : ''}</>} />
+        ) : progressDays.length > 0 ? (
+          <Unit label="Progress" value={<RunUp to={pct(progressDays[progressDays.length - 1].progress_pct!)} fmt={n => String(Math.round(n))} />} unit="%" values={progressDays.map(d => pct(d.progress_pct!))}
+            tips={progressDays.map(d => `${short(d.date)}: ${pct(d.progress_pct!)} %`)} from={short(progressDays[0].date)} to={progressDays.length > 1 ? short(progressDays[progressDays.length - 1].date) : ''}
+            note={<>where each reading day ended</>} />
+        ) : null}
+        {hasHours && (
+          <Unit label={`Between ${clock(at)} and ${clock((at + 4) % 24)}`} value={<RunUp to={best} fmt={n => formatDuration(Math.round(n))} />} values={hours}
+            tips={hours.map((v, k) => `${clock(hourOrder[k])}: ${v > 0 ? formatDuration(v) : 'no reading'}`)} peak={formatDuration(Math.max(...hours))}
+            from="12:00" mid="00:00" to="12:00" note={<>{share} % of the reading time</>} />
+        )}
+      </div>
+      <div className="border-t border-border pt-5">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+          <button type="button" onClick={() => setOpen(o => (o === 'sessions' ? null : 'sessions'))} aria-expanded={open === 'sessions'} className="flex items-center gap-2 text-left">
+            <h2 className={head}>Sessions <span className="font-semibold text-muted-foreground">({own.sessions})</span></h2>{chev(open === 'sessions')}
+          </button>
+          {chapters.length > 0 && (
+            <button type="button" onClick={() => setOpen(o => (o === 'chapters' ? null : 'chapters'))} aria-expanded={open === 'chapters'} className="flex items-center gap-2 text-left">
+              <h2 className={head}>Chapters <span className="font-semibold text-muted-foreground">({chapters.length})</span></h2>{chev(open === 'chapters')}
+            </button>
+          )}
+        </div>
+        <Unfold open={open === 'sessions'}>
+          <div className="pt-4">
+            <SessionLog bookId={bookId} onChange={onChange} expected={own.sessions} pictures={!!depth?.available} proto />
+            <div className="flex flex-wrap items-center gap-x-1 pt-3">
+              <ManualLogControls bookId={bookId} onChange={onChange} exportRows={own.session_timeline} />
+              <Pill variant="quiet" onClick={onHistory}><HistoryIcon className="h-4 w-4" />Position history</Pill>
+            </div>
+          </div>
+        </Unfold>
+        <Unfold open={open === 'chapters'}><div className="pt-4 [&>section>div:first-child]:hidden"><ChapterTimesBlock chapters={chapters} /></div></Unfold>
+      </div>
+    </div>
+  )
+}
+/* eslint-enable lingui/no-unlocalized-strings */

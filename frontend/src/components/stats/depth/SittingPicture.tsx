@@ -37,7 +37,7 @@ function useEnds(s: Sitting): { before: End[]; after: End[]; breaks: number } {
   }, [s])
 }
 
-export function SittingPicture({ sitting, compact = false, className }: SittingPictureProps) {
+export function SittingPicture({ sitting, compact = false, className, panel = false }: SittingPictureProps & { /** PROTO */ panel?: boolean }) {
   const { t } = useLingui()
   const { before, after, breaks } = useEnds(sitting)
   const thr = sitting.threshold
@@ -68,6 +68,44 @@ export function SittingPicture({ sitting, compact = false, className }: SittingP
   }
   facts.push(deep)
   facts.push(breaks === 0 ? t`no break` : plural(breaks, { one: '# break', other: '# breaks' }))
+
+  /* PROTO: the dots and the facts side by side in one inset panel; the facts as small labelled values. */
+  /* eslint-disable lingui/no-unlocalized-strings */
+  if (panel) {
+    const fact = (label: string, value: ReactNode) => (
+      <div key={label} className="min-w-0">
+        <div className="text-[13px] text-muted-foreground">{label}</div>
+        <div className="mt-0.5 text-[15px] tabular-nums text-foreground">{value}</div>
+      </div>
+    )
+    return (
+      <div className={`sp flex flex-wrap items-start gap-x-12 gap-y-4 rounded-2xl bg-muted/50 px-5 py-4 ${className ?? ''}`} data-sitting-picture>
+        {before.length + after.length > 0 && (
+          <div className="sp-groups min-w-0 flex-1 basis-[280px]">
+            {before.length > 0 && (
+              <div className="sp-group">
+                <div className="sp-label">{after.length > 0 ? 'Before' : 'Chapter ends'}</div>
+                <div className="sp-run">{dots(before)}</div>
+              </div>
+            )}
+            {before.length > 0 && after.length > 0 && <div className="sp-rule" aria-hidden="true" />}
+            {after.length > 0 && (
+              <div className="sp-group sp-group-after">
+                <div className="sp-label">{afterLabel}</div>
+                <div className="sp-run">{dots(after)}</div>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex shrink-0 gap-x-10">
+          {more > 0 && fact('One more chapter', more)}
+          {fact('Deep reading', <>{deepTime} <span className="text-muted-foreground">of {allTime}</span></>)}
+          {fact('Breaks', breaks === 0 ? 'none' : breaks)}
+        </div>
+      </div>
+    )
+  }
+  /* eslint-enable lingui/no-unlocalized-strings */
 
   return (
     <div className={`sp ${className ?? ''}`} data-sitting-picture>
