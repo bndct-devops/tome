@@ -17,7 +17,7 @@ import { readingDayOf } from '@/components/stats/overview/model'
 import type { CustomRange } from '@/components/stats/range'
 import { ChartEmpty } from '@/components/stats/habits/charts'
 import { Figures, FigureStrip, type Figure } from '@/components/stats/habits/Figures'
-import { Bedtime } from './Bedtime'
+import { Bedtime, BedtimePlaceholder } from './Bedtime'
 import { Nights } from './charts'
 import { nightChart, nightSpan, wholePct } from './model'
 import type { DepthAnswer } from './types'
@@ -35,7 +35,7 @@ const LEAD_WRAPS = 628
 const PH = {
   more: '000 chapter ends read past after your usual lights-out (00:00), on 00 of 000 nights.',
   share: '00 %', unit: 'of your reading', deep: 'in unbroken stretches of 20 minutes or more: 000h of 000h',
-  caption: 'Chapters per night', bed: 'No bedtime set. With one, your reader asks at chapter ends after it.',
+  caption: 'Chapters per night', bed: 'Bedtime 00:00',
   count: '00', fig: '000h', small: '0.0', date: 'Sep 20, 2026, until 00:00', title: 'The Glass Orchard', short: 'without a break',
   asked: 'Good night 00, One more chapter 00', past: 'past the first chapter end of a night', mid: 'of your sittings end inside a chapter',
 }
@@ -151,8 +151,8 @@ export function OneMoreChapter({ data, width, desktop, dim, sig, days, custom, o
     figs.push({ key: 'asked', label: <Trans>Asked by your reader</Trans>, value: <CountUp entry={e} value={asked} format={num} />, foot: t`Good night ${night}, One more chapter ${more}` })
   } else if (!m && askedMem) figs.push({ key: 'asked', label: <Trans>Asked by your reader</Trans>, value: <Ph on>{PH.count}</Ph>, foot: <Ph on>{PH.asked}</Ph> })
   const bed = m
-    ? <Bedtime bedtime={m.bedtime} usual={m.usual_lights_out} desktop={desktop} onSaved={onBedtime} />
-    : <div className={cn('mt-2 flex items-center text-[14px] leading-[1.4]', desktop ? 'min-h-[40px]' : 'min-h-[60px]')}><span><Ph on>{PH.bed}</Ph></span></div>
+    ? <Bedtime bedtime={m.bedtime} usual={m.usual_lights_out} nights={m.recent_nights ?? []} desktop={desktop} onSaved={onBedtime} />
+    : <BedtimePlaceholder desktop={desktop}><Ph on>{PH.bed}</Ph></BedtimePlaceholder>
   return (
     <section ref={enter} data-box="one-more" className={cn('min-w-0', dim)}>
       <Heading><Trans>One more chapter</Trans></Heading>

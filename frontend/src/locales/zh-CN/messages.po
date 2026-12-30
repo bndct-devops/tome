@@ -1165,6 +1165,10 @@ msgstr ""
 msgid "{color} highlight"
 msgstr ""
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "{count, plural, one {{past} of your last # night ran later} other {{past} of your last # nights ran later}}"
+msgstr ""
+
 #: src/components/stats/overview/Overview.tsx
 msgid "{count, plural, one {# book in {rangePhrase}} other {# books in {rangePhrase}}}"
 msgstr ""
@@ -4409,8 +4413,8 @@ msgstr ""
 #~ msgstr ""
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
-msgstr ""
+#~ msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Before"
@@ -4934,7 +4938,6 @@ msgstr ""
 #: src/components/SendToDeviceModal.tsx
 #: src/components/ShareShelfModal.tsx
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/stats/sessions/SessionTools.tsx
 #: src/components/TelemetryConsentCard.tsx
 #: src/components/UploadModal.tsx
@@ -4984,8 +4987,8 @@ msgid "ch. 1"
 msgstr ""
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Change"
-msgstr ""
+#~ msgid "Change"
+#~ msgstr ""
 
 #: src/components/CoverCard.tsx
 #: src/components/CoverPickerModal.tsx
@@ -5120,7 +5123,6 @@ msgid "Choose icon"
 msgstr ""
 
 #: src/components/MetadataManager.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/stats/RangeControl.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
@@ -9431,8 +9433,8 @@ msgid "No author data."
 msgstr ""
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "No bedtime set. With one, your reader asks at chapter ends after it."
-msgstr ""
+#~ msgid "No bedtime set. With one, your reader asks at chapter ends after it."
+#~ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "no book file"
@@ -10435,6 +10437,7 @@ msgstr ""
 msgid "of your sittings end inside a chapter"
 msgstr ""
 
+#: src/components/stats/depth/Bedtime.tsx
 #: src/pages/ReaderPage.tsx
 msgid "Off"
 msgstr ""
@@ -12641,7 +12644,6 @@ msgstr ""
 #: src/components/goals/GoalDialog.tsx
 #: src/components/ManageSeriesModal.tsx
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
@@ -13319,8 +13321,8 @@ msgid "Set aside, keeps your progress"
 msgstr ""
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Set bedtime"
-msgstr ""
+#~ msgid "Set bedtime"
+#~ msgstr ""
 
 #: src/components/goals/GoalDialog.tsx
 msgid "Set goal"
@@ -15992,6 +15994,10 @@ msgstr ""
 msgid "Wishlist"
 msgstr ""
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "With a bedtime, your reader asks at chapter ends after it."
+msgstr ""
+
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "without a break"
 msgstr ""
@@ -16393,6 +16399,10 @@ msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your ratings over time"
+msgstr ""
+
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Your reader asks at chapter ends after this time."
 msgstr ""
 
 #: src/components/coverCard/Backs.tsx

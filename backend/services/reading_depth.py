@@ -321,6 +321,11 @@ class LightsOut:
         recent = self._minutes[max(0, hi - USUAL_NIGHTS_MAX):hi]
         return median(recent) if len(recent) >= USUAL_NIGHTS_MIN else None
 
+    def recent(self) -> list[float]:
+        """The night-clock ends of the newest nights, oldest first: what the
+        usual lights-out of the next night is taken from."""
+        return self._minutes[-USUAL_NIGHTS_MAX:]
+
 
 # ── The user's reading ───────────────────────────────────────────────────────
 
@@ -671,6 +676,9 @@ def depth_payload(db: Session, user: User, day: DayCtx,
             "usual_lights_out": bedtime.format_hhmm(int(usual)) if usual is not None else None,
             "bedtime": bedtime.format_hhmm(bedtime_now) if bedtime_now is not None else None,
             "measured": measured,
+            # Where the reading of the newest nights ended, whatever the range:
+            # the bedtime control draws them next to the time being set.
+            "recent_nights": [bedtime.format_hhmm(int(m)) for m in data.lights_out.recent()],
             "past_seconds": round(past),
             "record": {
                 **_night_item(day, record[0], record[1].count, data.day_end[record[0]]), **ref(record_book),

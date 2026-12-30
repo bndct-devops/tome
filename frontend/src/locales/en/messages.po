@@ -1165,6 +1165,10 @@ msgstr "{clearResult} thumbnails deleted."
 msgid "{color} highlight"
 msgstr "{color} highlight"
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "{count, plural, one {{past} of your last # night ran later} other {{past} of your last # nights ran later}}"
+msgstr "{count, plural, one {{past} of your last # night ran later} other {{past} of your last # nights ran later}}"
+
 #: src/components/stats/overview/Overview.tsx
 msgid "{count, plural, one {# book in {rangePhrase}} other {# books in {rangePhrase}}}"
 msgstr "{count, plural, one {# book in {rangePhrase}} other {# books in {rangePhrase}}}"
@@ -4409,8 +4413,8 @@ msgstr "Bedtime"
 #~ msgstr "Bedtime {thrClock}"
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
-msgstr "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
+#~ msgid "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
+#~ msgstr "Bedtime <0>{bedtime}</0>. Your reader asks at chapter ends after it."
 
 #: src/components/stats/depth/SittingPicture.tsx
 msgid "Before"
@@ -4934,7 +4938,6 @@ msgstr "Can't find it? Add manually"
 #: src/components/SendToDeviceModal.tsx
 #: src/components/ShareShelfModal.tsx
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/stats/sessions/SessionTools.tsx
 #: src/components/TelemetryConsentCard.tsx
 #: src/components/UploadModal.tsx
@@ -4984,8 +4987,8 @@ msgid "ch. 1"
 msgstr "ch. 1"
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Change"
-msgstr "Change"
+#~ msgid "Change"
+#~ msgstr "Change"
 
 #: src/components/CoverCard.tsx
 #: src/components/CoverPickerModal.tsx
@@ -5120,7 +5123,6 @@ msgid "Choose icon"
 msgstr "Choose icon"
 
 #: src/components/MetadataManager.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/stats/RangeControl.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
@@ -9431,8 +9433,8 @@ msgid "No author data."
 msgstr "No author data."
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "No bedtime set. With one, your reader asks at chapter ends after it."
-msgstr "No bedtime set. With one, your reader asks at chapter ends after it."
+#~ msgid "No bedtime set. With one, your reader asks at chapter ends after it."
+#~ msgstr "No bedtime set. With one, your reader asks at chapter ends after it."
 
 #: src/components/CalibreImport.tsx
 msgid "no book file"
@@ -10435,6 +10437,7 @@ msgstr "of your reading"
 msgid "of your sittings end inside a chapter"
 msgstr "of your sittings end inside a chapter"
 
+#: src/components/stats/depth/Bedtime.tsx
 #: src/pages/ReaderPage.tsx
 msgid "Off"
 msgstr "Off"
@@ -12641,7 +12644,6 @@ msgstr "Saturdays"
 #: src/components/goals/GoalDialog.tsx
 #: src/components/ManageSeriesModal.tsx
 #: src/components/Sidebar.tsx
-#: src/components/stats/depth/Bedtime.tsx
 #: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
@@ -13319,8 +13321,8 @@ msgid "Set aside, keeps your progress"
 msgstr "Set aside, keeps your progress"
 
 #: src/components/stats/depth/Bedtime.tsx
-msgid "Set bedtime"
-msgstr "Set bedtime"
+#~ msgid "Set bedtime"
+#~ msgstr "Set bedtime"
 
 #: src/components/goals/GoalDialog.tsx
 msgid "Set goal"
@@ -15992,6 +15994,10 @@ msgstr "Wish status"
 msgid "Wishlist"
 msgstr "Wishlist"
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "With a bedtime, your reader asks at chapter ends after it."
+msgstr "With a bedtime, your reader asks at chapter ends after it."
+
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "without a break"
 msgstr "without a break"
@@ -16394,6 +16400,10 @@ msgstr "Your ratings appear here in the order you gave them."
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Your ratings over time"
 msgstr "Your ratings over time"
+
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Your reader asks at chapter ends after this time."
+msgstr "Your reader asks at chapter ends after this time."
 
 #: src/components/coverCard/Backs.tsx
 msgid "Your reading"

@@ -90,25 +90,44 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'one-more-lead')).toBeVisible()
   })
 
-  test('Habits: setting, changing and clearing the bedtime', async ({ page }) => {
+  test('Habits: the bedtime is set on its track, changed and switched off', async ({ page }) => {
     const server = await mockDepth(page, id)
     await page.goto('/stats')
     await habits(page)
-    const line = section(page, 'bedtime')
-    await expect(line).toContainText('No bedtime set. With one, your reader asks at chapter ends after it.')
-    await line.getByRole('button', { name: 'Set bedtime' }).click()
-    await expect(line.getByLabel('Bedtime')).toHaveValue('00:50') // the usual lights-out is the suggestion
-    await line.getByLabel('Bedtime').fill('00:30')
+    const line = section(page, 'bedtime'), toggle = line.getByRole('switch', { name: 'Bedtime' }), track = line.getByRole('slider', { name: 'Bedtime' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(section(page, 'bedtime-hint')).toHaveText('With a bedtime, your reader asks at chapter ends after it.')
+    await expect(section(page, 'bedtime-value')).toContainText('Off')
+    // Twelve newest nights are marked on the track.
+    await expect(section(page, 'bedtime-track').locator('i')).toHaveCount(12)
+    const width = (await section(page, 'bedtime-track').boundingBox())!.width
+
+    // Switching it on starts at the usual lights-out, on the quarter hour.
     const before = server.asked
-    await line.getByRole('button', { name: 'Save' }).click()
-    await expect(line).toContainText('Bedtime 00:30. Your reader asks at chapter ends after it.')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await expect(section(page, 'bedtime-value')).toContainText('00:45')
+    await expect(section(page, 'bedtime-value')).toContainText('2 of your last 12 nights ran later')
+    await expect.poll(() => server.puts).toEqual(['00:45'])
+    // The figures are asked for again, and the track did not change its width.
+    await expect.poll(() => server.asked).toBeGreaterThan(before)
+    expect((await section(page, 'bedtime-track').boundingBox())!.width).toBe(width)
     // A bedtime counts from today: the nights on the page were measured against the usual lights-out.
     await expect(section(page, 'one-more-lead')).toContainText('after your usual lights-out (00:50)')
-    // The figures are asked for again.
-    await expect.poll(() => server.asked).toBeGreaterThan(before)
-    await line.getByRole('button', { name: 'Clear' }).click()
-    await expect(line).toContainText('No bedtime set.')
-    expect(server.puts).toEqual(['00:30', null])
+
+    // The track sets the time; with the keyboard a quarter hour a step.
+    await track.fill('210')
+    await expect(section(page, 'bedtime-value')).toContainText('23:30')
+    await expect(section(page, 'bedtime-value')).toContainText('5 of your last 12 nights ran later')
+    await expect.poll(() => server.puts).toEqual(['00:45', '23:30'])
+    await track.press('ArrowLeft')
+    await expect(section(page, 'bedtime-value')).toContainText('23:15')
+    await expect.poll(() => server.puts).toEqual(['00:45', '23:30', '23:15'])
+
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(section(page, 'bedtime-value')).toContainText('Off')
+    await expect.poll(() => server.puts).toEqual(['00:45', '23:30', '23:15', null])
   })
 
   test('Habits: the sentence names the time the nights were measured against', async ({ page }) => {
@@ -124,18 +143,19 @@ test.describe('with reading in Tome', () => {
     await page.reload()
     await habits(page)
     await expect(lead).toHaveText(/^\d+ chapter ends read past after lights-out, on \d+ of 27 nights\.$/)
-    await expect(section(page, 'bedtime')).toContainText('Bedtime 23:30.')
+    await expect(section(page, 'bedtime-value')).toContainText('23:30')
   })
 
-  test('Habits: a bedtime that cannot be saved stays in the form', async ({ page }) => {
+  test('Habits: a bedtime that cannot be saved goes back to what it was', async ({ page }) => {
     await mockDepth(page, id)
     await page.route(/\/api\/reading\/bedtime/, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"no"}' }))
     await page.goto('/stats')
     await habits(page)
-    await page.getByRole('button', { name: 'Set bedtime' }).click()
-    await section(page, 'bedtime').getByRole('button', { name: 'Save' }).click()
+    const toggle = section(page, 'bedtime').getByRole('switch', { name: 'Bedtime' })
+    await toggle.click()
     await expect(page.getByText('Could not save the bedtime')).toBeVisible()
-    await expect(section(page, 'bedtime').getByLabel('Bedtime')).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(section(page, 'bedtime-value')).toContainText('Off')
   })
 
   test('Habits: without page turns, one sentence and a link in place of both sections', async ({ page }) => {

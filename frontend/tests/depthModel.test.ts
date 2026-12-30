@@ -3,7 +3,7 @@
 //   npm run test:unit
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { matchSitting, mayHavePages, nightChart, nightSpan, sittingWindows, wholePct } from '../src/components/stats/depth/model.ts'
+import { matchSitting, mayHavePages, nightChart, nightSpan, nightsPast, sittingWindows, trackAt, trackSnap, trackTime, wholePct } from '../src/components/stats/depth/model.ts'
 import type { Sitting } from '../src/components/stats/depth/types.ts'
 
 const sitting = (over: Partial<Sitting>): Sitting => ({
@@ -70,4 +70,29 @@ test('neighbouring rows share a window, rows far apart do not', () => {
     { from: '2026-11-10T14:00:00.000Z', to: '2026-11-20T21:00:00.000Z' },
   ])
   assert.deepEqual(sittingWindows([{ book_id: 1, started_at: null, ended_at: null }]), [])
+})
+
+test('the bedtime track runs from 20:00 to 04:00 and holds other times at its ends', () => {
+  assert.equal(trackAt('20:00'), 0)
+  assert.equal(trackAt('23:30'), 210)
+  assert.equal(trackAt('00:00'), 240)
+  assert.equal(trackAt('04:00'), 480)
+  assert.equal(trackAt('18:45'), 0)      // an afternoon: the start
+  assert.equal(trackAt('05:10'), 480)    // a morning: the end
+  assert.equal(trackTime(0), '20:00')
+  assert.equal(trackTime(255), '00:15')
+  assert.equal(trackTime(480), '04:00')
+  assert.equal(trackTime(999), '04:00')
+  assert.equal(trackSnap('02:33'), '02:30')
+  assert.equal(trackSnap('02:38'), '02:45')
+  assert.equal(trackSnap('23:59'), '00:00')
+})
+
+test('a night ran later when its reading ended at the bedtime or after it', () => {
+  const nights = ['22:10', '23:30', '00:24', '02:33', '04:19']
+  assert.equal(nightsPast(nights, '23:30'), 4)   // the night that ended at the bedtime counts
+  assert.equal(nightsPast(nights, '21:00'), 5)
+  assert.equal(nightsPast(nights, '00:30'), 2)   // half past midnight is after 23:30
+  assert.equal(nightsPast(nights, '03:00'), 1)   // 04:19 is the morning after, not the afternoon before
+  assert.equal(nightsPast([], '23:30'), 0)
 })

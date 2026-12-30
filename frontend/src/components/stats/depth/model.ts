@@ -111,3 +111,30 @@ export function sittingWindows(rows: Span[]): { from: string; to: string }[] {
   }
   return out.map(([a, b]) => ({ from: new Date(a - PAD).toISOString(), to: new Date(b).toISOString() }))
 }
+
+// ── The bedtime track: 20:00 to 04:00 in quarter hours ───────────────────────
+
+export const TRACK_FROM = 20 * 60, TRACK_SPAN = 8 * 60, TRACK_STEP = 15
+const clockMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
+const hhmm = (minutes: number) => { const t = ((minutes % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
+
+/** Where a clock time sits on the track, in minutes after 20:00. A time outside it is held at
+ *  the nearer end: an afternoon at the start, a morning at the end. */
+export function trackAt(time: string): number {
+  const t = clockMinutes(time), n = (t - TRACK_FROM + 1440) % 1440
+  if (n <= TRACK_SPAN) return n
+  return t >= 12 * 60 ? 0 : TRACK_SPAN
+}
+
+export const trackTime = (at: number) => hhmm(TRACK_FROM + Math.max(0, Math.min(TRACK_SPAN, at)))
+
+/** The time on the track's nearest quarter hour. */
+export const trackSnap = (time: string) => trackTime(Math.round(trackAt(time) / TRACK_STEP) * TRACK_STEP)
+
+/** How many of the nights (the times their reading ended) ran to the bedtime or past it. A night
+ *  ends in the evening or after midnight, so an end before 20:00 is the morning after; a bedtime
+ *  before 04:00 is after midnight, as the server reads it. */
+export function nightsPast(nights: string[], bedtime: string): number {
+  const b = clockMinutes(bedtime), limit = b < 4 * 60 ? b + 1440 : b
+  return nights.filter((n) => { const t = clockMinutes(n); return (t < TRACK_FROM ? t + 1440 : t) >= limit }).length
+}
