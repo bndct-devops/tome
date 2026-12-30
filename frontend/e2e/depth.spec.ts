@@ -275,15 +275,17 @@ test('Calendar: the selection outline follows the rounded frame in a corner cell
   const sel = page.locator('button[aria-pressed="true"] > [data-glide]')
   const outline = () => sel.evaluate((el) => {
     const cell = el.closest('button')!, cells = [...cell.parentElement!.children], at = cells.indexOf(cell), cs = getComputedStyle(el)
-    return { at, n: cells.length, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] }
+    // The radius the frame clips its cells at: its own radius less its border.
+    const frame = getComputedStyle(cell.parentElement!), inner = `${parseFloat(frame.borderTopLeftRadius) - parseFloat(frame.borderTopWidth)}px`
+    return { at, n: cells.length, inner, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] }
   })
   // The first week of November 2026 ends on the 1st or starts with it, whatever the week start: a top corner.
   await page.goto('/calendar?month=2026-11&day=2026-11-01')
   await expect(page.getByRole('button', { name: /^1 Nov/ })).toHaveAttribute('aria-pressed', 'true')
   const corner = await outline()
   expect([0, 6]).toContain(corner.at)
-  expect(corner.radii).toEqual(corner.at === 0 ? ['11px', '0px', '0px', '0px'] : ['0px', '11px', '0px', '0px'])
-  if (process.env.SHOT_DIR) await sel.locator('xpath=../..').screenshot({ path: `${process.env.SHOT_DIR}/corner.png` })
+  expect(parseFloat(corner.inner)).toBeGreaterThan(4)
+  expect(corner.radii).toEqual(corner.at === 0 ? [corner.inner, '0px', '0px', '0px'] : ['0px', corner.inner, '0px', '0px'])
   // A day in the middle keeps square corners.
   await page.getByRole('button', { name: /^11 Nov/ }).click()
   await expect(page.getByRole('button', { name: /^11 Nov/ })).toHaveAttribute('aria-pressed', 'true')

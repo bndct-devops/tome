@@ -427,8 +427,9 @@ function Headline({ data, month }: { data: MonthResponse; month: string }) {
 // The desktop day card paints its own frame only once it has something to show.
 // No fade: it appears whole, and a switch only dims what is there.
 const CARD = 'rounded-[22px] bg-card'
-// The month grid's frame is rounded-xl (12px) with a 1px border: its cells are clipped at 11px.
-const GRID_INNER_R = 11
+// The month grid's frame is rounded-xl, which this app sets to 14px (--radius-xl in index.css),
+// with a 1px border: its cells are clipped at 13px.
+const GRID_INNER_R = 13
 // The reader's week order (Settings › Week starts on); 2024-01-01 is a Monday, Dec 31, 2023 a Sunday.
 const weekdays = () => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i - (firstJsDay() === 0 ? 1 : 0)).toLocaleDateString(undefined, { weekday: 'short' }))
 const CELL = 'min-h-14 p-1.5 sm:min-h-24 sm:p-2'
