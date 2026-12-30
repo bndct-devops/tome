@@ -638,6 +638,17 @@ def depth_payload(db: Session, user: User, day: DayCtx,
 
     usual = data.lights_out.usual(last or day.today())
     bedtime_now = bedtime.current(db, user.id)
+    # What the nights of the range were measured against. A bedtime counts from
+    # the day it was set, so a range can hold nights of both kinds.
+    limits = {limit for limit in (data.threshold(d) for d in {s.day for s in sittings}) if limit is not None}
+    if not limits:
+        measured = None
+    elif all(kind == "usual" for _, kind in limits):
+        measured = "usual"
+    elif bedtime_now is not None and limits == {(float(bedtime.night_minutes(bedtime_now)), "bedtime")}:
+        measured = "bedtime"
+    else:
+        measured = "mixed"
     titles = data.visible_titles(
         [b for b, _ in top] + [b for b in (record_book, longest[1] if longest else None) if b is not None])
 
@@ -659,6 +670,7 @@ def depth_payload(db: Session, user: User, day: DayCtx,
             "reading_nights": len({s.day for s in sittings}),
             "usual_lights_out": bedtime.format_hhmm(int(usual)) if usual is not None else None,
             "bedtime": bedtime.format_hhmm(bedtime_now) if bedtime_now is not None else None,
+            "measured": measured,
             "past_seconds": round(past),
             "record": {
                 **_night_item(day, record[0], record[1].count, data.day_end[record[0]]), **ref(record_book),

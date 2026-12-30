@@ -9511,6 +9511,10 @@ msgid "No category data."
 msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
+msgid "No chapter ends read past after lights-out."
+msgstr ""
+
+#: src/components/stats/depth/HabitsSections.tsx
 msgid "No chapter ends read past after your bedtime ({bed})."
 msgstr ""
 

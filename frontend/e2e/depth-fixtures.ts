@@ -53,7 +53,7 @@ const day0 = () => new Date(Date.now() - 4 * 3_600_000)
 const daysAgo = (n: number) => { const d = day0(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** An answer for a range of `days` (0: two years), with a night of more chapters about every third day. */
-export function depthAnswer(days: number, bookId: number, bedtime: string | null = null): DepthAnswer {
+export function depthAnswer(days: number, bookId: number, bedtime: string | null = null, measured: 'bedtime' | 'usual' | 'mixed' | null = 'usual'): DepthAnswer {
   const by_night = []
   for (let n = (days || 730) - 1; n >= 0; n--) {
     const r = (n * 7919 + 13) % 100
@@ -73,7 +73,7 @@ export function depthAnswer(days: number, bookId: number, bedtime: string | null
     },
     one_more: {
       count: by_night.reduce((a, b) => a + b.count, 0), nights: by_night.length, reading_nights: Math.round((days || 730) * 0.9),
-      usual_lights_out: '00:50', bedtime, past_seconds: by_night.length * 3000,
+      usual_lights_out: '00:50', bedtime, measured, past_seconds: by_night.length * 3000,
       record: { ...record, book_id: bookId, title: 'The Glass Orchard' }, by_night,
       top_books: [{ book_id: bookId, title: 'The Glass Orchard', count: 65 }], stops_at_chapter_end_share: 0.18, taps: { more: 0, night: 0, stop: 0 },
     },
@@ -84,7 +84,7 @@ export function depthAnswer(days: number, bookId: number, bedtime: string | null
 export const EMPTY_RANGE: DepthAnswer = {
   available: true,
   deep: { seconds: 0, total_seconds: 0, share: null, stretches: 0, deep_stretches: 0, typical_stretch_seconds: null, breaks_per_hour: null, longest: null, by_hour: Array.from({ length: 24 }, (_, hour) => ({ hour, seconds: 0, deep_seconds: 0 })) },
-  one_more: { count: 0, nights: 0, reading_nights: 0, usual_lights_out: null, bedtime: null, past_seconds: 0, record: null, by_night: [], top_books: [], stops_at_chapter_end_share: null, taps: { more: 0, night: 0, stop: 0 } },
+  one_more: { count: 0, nights: 0, reading_nights: 0, usual_lights_out: null, bedtime: null, measured: null, past_seconds: 0, record: null, by_night: [], top_books: [], stops_at_chapter_end_share: null, taps: { more: 0, night: 0, stop: 0 } },
 }
 
 export const BOOK_DEPTH: BookDepthAnswer = {

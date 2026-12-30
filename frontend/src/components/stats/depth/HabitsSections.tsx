@@ -104,11 +104,15 @@ export function OneMoreChapter({ data, width, desktop, dim, sig, days, custom, o
   if (m) {
     const bed = m.bedtime, usual = m.usual_lights_out
     const nights = num(m.nights), of = num(m.reading_nights)
+    // A bedtime counts from the day it was set: a range with nights from before
+    // it names neither time. An answer without `measured` reads as it did.
+    const by = m.measured !== undefined ? m.measured : bed ? 'bedtime' : usual ? 'usual' : null
     if (m.count === 0 && !bed && !usual) lead = t`Tome finds your usual lights-out after seven evenings of reading, or you set a bedtime.`
-    else if (m.count === 0 && bed) lead = t`No chapter ends read past after your bedtime (${bed}).`
-    else if (m.count === 0 && usual) lead = t`No chapter ends read past after your usual lights-out (${usual}).`
-    else if (bed) lead = plural(m.count, { one: `# chapter end read past after your bedtime (${bed}), on ${nights} of ${of} nights.`, other: `# chapter ends read past after your bedtime (${bed}), on ${nights} of ${of} nights.` })
-    else if (usual) lead = plural(m.count, { one: `# chapter end read past after your usual lights-out (${usual}), on ${nights} of ${of} nights.`, other: `# chapter ends read past after your usual lights-out (${usual}), on ${nights} of ${of} nights.` })
+    else if (m.count === 0 && bed && by !== 'usual' && by !== 'mixed') lead = t`No chapter ends read past after your bedtime (${bed}).`
+    else if (m.count === 0 && usual && by !== 'mixed') lead = t`No chapter ends read past after your usual lights-out (${usual}).`
+    else if (m.count === 0) lead = t`No chapter ends read past after lights-out.`
+    else if (bed && by === 'bedtime') lead = plural(m.count, { one: `# chapter end read past after your bedtime (${bed}), on ${nights} of ${of} nights.`, other: `# chapter ends read past after your bedtime (${bed}), on ${nights} of ${of} nights.` })
+    else if (usual && by === 'usual') lead = plural(m.count, { one: `# chapter end read past after your usual lights-out (${usual}), on ${nights} of ${of} nights.`, other: `# chapter ends read past after your usual lights-out (${usual}), on ${nights} of ${of} nights.` })
     else lead = plural(m.count, { one: `# chapter end read past after lights-out, on ${nights} of ${of} nights.`, other: `# chapter ends read past after lights-out, on ${nights} of ${of} nights.` })
   }
 

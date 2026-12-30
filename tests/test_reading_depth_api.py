@@ -156,6 +156,7 @@ def test_bedtime_overrides_the_usual_from_its_day_on(client, db, admin_user, mak
     for i in (7, 8):
         _read(db, user, book, _at(FIRST + timedelta(days=i), 23, 0), 30, page=90)
     assert _get(client, days=0)["one_more"]["count"] == 2
+    assert _get(client, days=0)["one_more"]["measured"] == "usual"
 
     # A bedtime of half past midnight from the second night on lets that one off.
     db.add(ReadingBedtime(user_id=user.id, minutes=30, effective_from=FIRST + timedelta(days=8)))
@@ -163,10 +164,28 @@ def test_bedtime_overrides_the_usual_from_its_day_on(client, db, admin_user, mak
     one = _get(client, days=0)["one_more"]
     assert [n["date"] for n in one["by_night"]] == ["2026-05-08"]
     assert one["bedtime"] == "00:30"
+    # The range holds nights from before the bedtime and one after it.
+    assert one["measured"] == "mixed"
+    assert _get(client, start="2026-05-09", end="2026-05-09")["one_more"]["measured"] == "bedtime"
+    # A range from before the bedtime was measured against the usual lights-out alone.
+    assert _get(client, start="2026-05-08", end="2026-05-08")["one_more"]["measured"] == "usual"
+
+    # A changed bedtime: the nights of the range were measured against two times.
+    db.add(ReadingBedtime(user_id=user.id, minutes=23 * 60, effective_from=FIRST + timedelta(days=9)))
+    _read(db, user, book, _at(FIRST + timedelta(days=9), 22, 0), 10, page=200)
+    db.flush()
+    assert _get(client, start="2026-05-09", end="2026-05-10")["one_more"]["measured"] == "mixed"
+    assert _get(client, start="2026-05-10", end="2026-05-10")["one_more"]["measured"] == "bedtime"
 
     sitting = _get(client, "/sittings", day="2026-05-09")["sittings"][0]
     assert sitting["threshold"] == {"at": "2026-05-10T00:30:00Z", "clock": "00:30", "kind": "bedtime"}
     assert [e["one_more"] for e in sitting["chapter_ends"]] == [False]
+
+
+def test_nights_without_a_line_to_read_past_are_measured_against_nothing(client, db, admin_user, make_book):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 22), 30)          # no seven nights, no bedtime
+    assert _get(client, days=0)["one_more"]["measured"] is None
 
 
 def test_a_range_picks_sittings_but_not_the_usual(client, db, admin_user, make_book):

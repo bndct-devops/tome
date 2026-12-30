@@ -102,12 +102,29 @@ test.describe('with reading in Tome', () => {
     const before = server.asked
     await line.getByRole('button', { name: 'Save' }).click()
     await expect(line).toContainText('Bedtime 00:30. Your reader asks at chapter ends after it.')
-    await expect(section(page, 'one-more')).toContainText('after your bedtime (00:30)')
+    // A bedtime counts from today: the nights on the page were measured against the usual lights-out.
+    await expect(section(page, 'one-more-lead')).toContainText('after your usual lights-out (00:50)')
     // The figures are asked for again.
     await expect.poll(() => server.asked).toBeGreaterThan(before)
     await line.getByRole('button', { name: 'Clear' }).click()
     await expect(line).toContainText('No bedtime set.')
     expect(server.puts).toEqual(['00:30', null])
+  })
+
+  test('Habits: the sentence names the time the nights were measured against', async ({ page }) => {
+    const lead = section(page, 'one-more-lead')
+    // Every night after the bedtime was set.
+    await mockDepth(page, id, depthAnswer(30, id, '23:30', 'bedtime'))
+    await page.goto('/stats')
+    await habits(page)
+    await expect(lead).toHaveText(/^\d+ chapter ends read past after your bedtime \(23:30\), on \d+ of 27 nights\.$/)
+    // Nights from before the bedtime and after it: neither time is named.
+    await page.unroute(/\/api\/stats\/depth\?/)
+    await mockDepth(page, id, depthAnswer(30, id, '23:30', 'mixed'))
+    await page.reload()
+    await habits(page)
+    await expect(lead).toHaveText(/^\d+ chapter ends read past after lights-out, on \d+ of 27 nights\.$/)
+    await expect(section(page, 'bedtime')).toContainText('Bedtime 23:30.')
   })
 
   test('Habits: a bedtime that cannot be saved stays in the form', async ({ page }) => {

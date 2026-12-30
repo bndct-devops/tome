@@ -44,6 +44,8 @@ export interface OneMoreBlock {
   reading_nights: number
   usual_lights_out: string | null
   bedtime: string | null
+  /** What the nights of the range were measured against; a bedtime counts from the day it was set. */
+  measured?: 'bedtime' | 'usual' | 'mixed' | null
   past_seconds: number
   record: (OneMoreNight & { book_id: number | null; title: string | null }) | null
   by_night: OneMoreNight[]
