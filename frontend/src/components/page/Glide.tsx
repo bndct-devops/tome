@@ -33,9 +33,12 @@ export function GlideGroup({ children, value }: { children: ReactNode; value?: u
  * Not for content that moves on a CSS transform of an ancestor (the phone
  * drawer): it measures on every render and would chase the ancestor's slide.
  */
-export function Glide({ className, radius = 9999, behind = false, layoutId = 'glide', transition = GLIDE }: {
+export function Glide({ className, radius = 9999, corners, behind = false, layoutId = 'glide', transition = GLIDE }: {
   className?: string
   radius?: number
+  /** A radius per corner (top left, top right, bottom right, bottom left) in place of `radius`,
+   *  for an option that sits in a rounded corner of its container. */
+  corners?: readonly [number, number, number, number]
   behind?: boolean
   layoutId?: string
   /** The travel; the glide spring by default. */
@@ -52,7 +55,9 @@ export function Glide({ className, radius = 9999, behind = false, layoutId = 'gl
       layoutId={present ? layoutId : undefined}
       layoutDependency={chosen ? chosen.value : undefined}
       transition={transition}
-      style={{ borderRadius: radius }}
+      style={corners
+        ? { borderTopLeftRadius: corners[0], borderTopRightRadius: corners[1], borderBottomRightRadius: corners[2], borderBottomLeftRadius: corners[3] }
+        : { borderRadius: radius }}
       className={cn('pointer-events-none absolute inset-0', behind ? '-z-10' : 'z-0', className)}
     />
   )

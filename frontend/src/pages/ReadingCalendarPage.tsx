@@ -427,6 +427,8 @@ function Headline({ data, month }: { data: MonthResponse; month: string }) {
 // The desktop day card paints its own frame only once it has something to show.
 // No fade: it appears whole, and a switch only dims what is there.
 const CARD = 'rounded-[22px] bg-card'
+// The month grid's frame is rounded-xl (12px) with a 1px border: its cells are clipped at 11px.
+const GRID_INNER_R = 11
 // The reader's week order (Settings › Week starts on); 2024-01-01 is a Monday, Dec 31, 2023 a Sunday.
 const weekdays = () => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i - (firstJsDay() === 0 ? 1 : 0)).toLocaleDateString(undefined, { weekday: 'short' }))
 const CELL = 'min-h-14 p-1.5 sm:min-h-24 sm:p-2'
@@ -454,6 +456,10 @@ function MonthGrid({ data, month, today, selected, fallback, held, onSelect, onJ
   const prevMonth = shiftMonth(month, -1), nextMonth = shiftMonth(month, 1)
   const prevCount = new Date(first.getFullYear(), first.getMonth(), 0).getDate()
   const trail = (7 - (lead + count) % 7) % 7
+  // The grid's frame is rounded and clips: the selection outline of a day in one of its four
+  // corners takes the frame's inner radius there, or the frame would cut the outline off.
+  const cells = lead + count + trail
+  const outlineCorners = (at: number) => [at === 0 ? GRID_INNER_R : 0, at === 6 ? GRID_INNER_R : 0, at === cells - 1 ? GRID_INNER_R : 0, at === cells - 7 ? GRID_INNER_R : 0] as const
   // Days of the neighbouring months that complete the first and last week; they jump there.
   const outside = (iso: string, n: number, col: number) => (
     <button key={iso} onClick={() => onJump(iso)} disabled={iso > today} aria-label={shortDay(iso)}
@@ -514,7 +520,7 @@ function MonthGrid({ data, month, today, selected, fallback, held, onSelect, onJ
             >
               {/* A 160 ms glide instead of the spring: it keeps up with a held arrow key. */}
               {isSelected && (
-                <Glide layoutId="cal-sel" radius={0} transition={held ? OUTLINE_HELD : OUTLINE}
+                <Glide layoutId="cal-sel" corners={outlineCorners(lead + i)} transition={held ? OUTLINE_HELD : OUTLINE}
                   className={cn('z-[1] shadow-[inset_0_0_0_1.5px_color-mix(in_oklch,var(--foreground)_28%,transparent)]', !selected && 'hidden lg:block')} />
               )}
               <span className="flex items-start justify-between gap-1">

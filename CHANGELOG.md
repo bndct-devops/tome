@@ -73,6 +73,9 @@ All notable changes to Tome are documented here. Format loosely follows
   side that shows as a PNG. Changing the cover moved into the large view.
 
 ### Fixed
+- **Calendar: the outline of a selected day in a corner of the month is whole.**
+  The grid's rounded frame cut the outline off when the selected day sat in
+  one of its four corners; there the outline now follows the frame.
 - **KOReader plugin: a file in a library you cannot see no longer blocks
   sync.** When the plugin looked up a file that only a book in someone else's
   private library held, it was pointed at that book and could then not sync

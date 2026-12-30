@@ -267,6 +267,29 @@ test("Calendar: a day's sittings, the more chapters line, and the full picture i
   await expect(rows).toHaveCount(0)
 })
 
+test('Calendar: the selection outline follows the rounded frame in a corner cell', async ({ page }) => {
+  seed('reset')
+  await login(page)
+  await mockCalendar(page, 5)
+  // What the outline's corners are, and which corner of the grid its cell is in.
+  const sel = page.locator('button[aria-pressed="true"] > [data-glide]')
+  const outline = () => sel.evaluate((el) => {
+    const cell = el.closest('button')!, cells = [...cell.parentElement!.children], at = cells.indexOf(cell), cs = getComputedStyle(el)
+    return { at, n: cells.length, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] }
+  })
+  // The first week of November 2026 ends on the 1st or starts with it, whatever the week start: a top corner.
+  await page.goto('/calendar?month=2026-11&day=2026-11-01')
+  await expect(page.getByRole('button', { name: /^1 Nov/ })).toHaveAttribute('aria-pressed', 'true')
+  const corner = await outline()
+  expect([0, 6]).toContain(corner.at)
+  expect(corner.radii).toEqual(corner.at === 0 ? ['11px', '0px', '0px', '0px'] : ['0px', '11px', '0px', '0px'])
+  if (process.env.SHOT_DIR) await sel.locator('xpath=../..').screenshot({ path: `${process.env.SHOT_DIR}/corner.png` })
+  // A day in the middle keeps square corners.
+  await page.getByRole('button', { name: /^11 Nov/ }).click()
+  await expect(page.getByRole('button', { name: /^11 Nov/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => (await outline()).radii).toEqual(['0px', '0px', '0px', '0px'])
+})
+
 test('Calendar: a cover that does not load shows the placeholder', async ({ page }) => {
   seed('reset')
   await login(page)
