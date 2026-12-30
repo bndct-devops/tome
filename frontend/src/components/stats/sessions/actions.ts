@@ -34,7 +34,7 @@ export function useSessionActions({ onTrimmed, onDeleted }: {
   const openTrim = (s: SessionEntry) => {
     setTrimId(s.id)
     const preFill = s.suggested_seconds ?? s.duration_seconds ?? 60
-    // PROTO: never start above the length the row shows (14m 40s reads as 14m, so 15 would lengthen it).
+    // Never above the length the row shows: 14m 40s reads as 14m, and 15 would lengthen it.
     setTrimMinutes(String(Math.max(1, Math.floor(preFill / 60))))
   }
 

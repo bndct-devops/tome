@@ -25,9 +25,6 @@
 }
 .sp-dot.sp-more { border: 0; background: var(--chart-accent); }
 
-.sp-facts { margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); }
-.sp-facts:first-child { margin-top: 0; }
-
 /* The small form: the dots alone on one line; what does not fit is cut off. */
 .sp-compact {
   --sp-dot: 6px;

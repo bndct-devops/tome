@@ -71,8 +71,8 @@ msgid " · {pages} pages"
 msgstr " · {pages} páginas"
 
 #: src/pages/BookDetailPage.tsx
-msgid " · {prog}% in"
-msgstr " · {prog} % leído"
+#~ msgid " · {prog}% in"
+#~ msgstr " · {prog} % leído"
 
 #: src/components/ReadingImport.tsx
 msgid " · {r} stars"
@@ -165,16 +165,16 @@ msgid ", {n} failed"
 msgstr ", {n} con error"
 
 #: src/pages/BookDetailPage.tsx
-msgid ", {pages} pages"
-msgstr ", {pages} páginas"
+#~ msgid ", {pages} pages"
+#~ msgstr ", {pages} páginas"
 
 #: src/components/UploadModal.tsx
 msgid ", {skipped} already in library"
 msgstr ", {skipped} ya en la biblioteca"
 
 #: src/pages/BookDetailPage.tsx
-msgid ", click for sessions"
-msgstr ", haz clic para ver las sesiones"
+#~ msgid ", click for sessions"
+#~ msgstr ", haz clic para ver las sesiones"
 
 #: src/components/LibraryHealth.tsx
 msgid ", removed {n} empty folders"
@@ -509,6 +509,7 @@ msgstr ""
 #. placeholder {0}: b.pages
 #. placeholder {0}: d.dot.pages
 #. placeholder {0}: f.pages
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/ScanSyncCodeModal.tsx
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/habits/HabitsPage.tsx
@@ -539,15 +540,16 @@ msgid "{0, plural, one {# rating} other {# ratings}}"
 msgstr "{0, plural, one {# valoración} other {# valoraciones}}"
 
 #. placeholder {0}: aggregate.distinct_readers
+#. placeholder {0}: all.distinct_readers
 #. placeholder {0}: c.users_count
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/SeriesReadingStats.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/HardcoverPage.tsx
 msgid "{0, plural, one {# reader} other {# readers}}"
 msgstr "{0, plural, one {# lector} other {# lectores}}"
 
-#. placeholder {0}: aggregate.total_sessions
-#: src/pages/BookDetailPage.tsx
+#. placeholder {0}: all.total_sessions
+#: src/components/bookReading/ReadingTab.tsx
 msgid "{0, plural, one {# reading day} other {# reading days}}"
 msgstr "{0, plural, one {# día de lectura} other {# días de lectura}}"
 
@@ -599,8 +601,8 @@ msgstr ""
 
 #. placeholder {0}: data.reread_bins
 #: src/pages/BookDetailPage.tsx
-msgid "{0, plural, one {# stretch re-read} other {# stretches re-read}}"
-msgstr "{0, plural, one {# tramo releído} other {# tramos releídos}}"
+#~ msgid "{0, plural, one {# stretch re-read} other {# stretches re-read}}"
+#~ msgstr "{0, plural, one {# tramo releído} other {# tramos releídos}}"
 
 #. placeholder {0}: wish.suggested_book_ids.length
 #: src/pages/AdminPage.tsx
@@ -813,6 +815,11 @@ msgstr ""
 msgid "{0, plural, one {month} other {months}}"
 msgstr ""
 
+#. placeholder {0}: intensity.reread_bins
+#: src/components/bookReading/ReadingTab.tsx
+msgid "{0, plural, one {of {total}, # stretch read twice} other {of {total}, # stretches read twice}}"
+msgstr ""
+
 #. placeholder {0}: r.most_pages_day
 #: src/components/stats/overview/Overview.tsx
 msgid "{0, plural, one {page} other {pages}}"
@@ -886,6 +893,7 @@ msgstr "{0, plural, one {palabras/min · en # libro} other {palabras/min · en #
 msgid "{a} of {b}"
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/stats/library/Sections.tsx
 #: src/components/stats/overview/Overview.tsx
 msgid "{a} to {b}"
@@ -939,6 +947,10 @@ msgstr ""
 msgid "{all}, all time, newest first"
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "{at} % into the book"
+msgstr ""
+
 #: src/components/stats/overview/Overview.tsx
 msgid "{b} to {d}"
 msgstr ""
@@ -980,8 +992,8 @@ msgid "{books}, {a} to {b}"
 msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "{breaks, plural, one {# break} other {# breaks}}"
-msgstr ""
+#~ msgid "{breaks, plural, one {# break} other {# breaks}}"
+#~ msgstr ""
 
 #: src/components/stats/widgets/habits.tsx
 msgid "{bt}: {st} to {en} ({dur})"
@@ -1059,7 +1071,7 @@ msgstr ""
 msgid "{count, plural, one {book} other {books}}"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "{count} sittings · {from} to {to}"
 msgstr "{count} tandas · del {from} al {to}"
 
@@ -1129,8 +1141,8 @@ msgid "{daysRead, plural, one {average across # day} other {average across # day
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
-msgid "{dayStr}: {mins}m"
-msgstr "{dayStr}: {mins} min"
+#~ msgid "{dayStr}: {mins}m"
+#~ msgstr "{dayStr}: {mins} min"
 
 #: src/components/stats/depth/charts.tsx
 #~ msgid "{deep} of {all}"
@@ -1140,6 +1152,10 @@ msgstr "{dayStr}: {mins} min"
 #~ msgid "{deep} of {all}."
 #~ msgstr ""
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgid "{deepTime} <0>of {allTime}</0>"
+msgstr ""
+
 #: src/pages/AdminPage.tsx
 msgid "{deleteBookCount, plural, one {delete # book (removes files)} other {delete # books (removes files)}}"
 msgstr "{deleteBookCount, plural, one {eliminar # libro (borra los archivos)} other {eliminar # libros (borra los archivos)}}"
@@ -1148,7 +1164,7 @@ msgstr "{deleteBookCount, plural, one {eliminar # libro (borra los archivos)} ot
 msgid "{deleted, plural, one {Deleted # book} other {Deleted # books}}"
 msgstr "{deleted, plural, one {Se ha eliminado # libro} other {Se han eliminado # libros}}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/Momentum.tsx
 msgid "{deltaStr}% vs last week"
 msgstr "{deltaStr} % frente a la semana pasada"
 
@@ -1192,7 +1208,7 @@ msgstr ""
 msgid "{dur} · {books} books, your only language"
 msgstr "{dur} · {books} libros, tu único idioma"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "{dur} across {n} chapters"
 msgstr "{dur} en {n} capítulos"
 
@@ -1201,8 +1217,8 @@ msgid "{dur} in {rangePhrase}"
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
-msgid "{dur} on device"
-msgstr "{dur} en el dispositivo"
+#~ msgid "{dur} on device"
+#~ msgstr "{dur} en el dispositivo"
 
 #: src/pages/SharePage.tsx
 msgid "{dur} read time"
@@ -1280,6 +1296,7 @@ msgstr ""
 msgid "{flagged} of {scanned} books flagged (low-res = narrower than {minW}px)."
 msgstr "{flagged} de {scanned} libros marcados (baja resolución = menos de {minW} px de ancho)."
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/depth/charts.tsx
 #: src/components/stats/depth/SittingRow.tsx
@@ -1333,7 +1350,6 @@ msgstr "hace {h} horas"
 
 #: src/components/home/HomeTab.tsx
 #: src/components/stats/depth/HabitsSections.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/SharePage.tsx
 msgid "{h}h"
 msgstr "{h} h"
@@ -1487,7 +1503,6 @@ msgstr "{m} min"
 msgid "{m} min ago"
 msgstr "hace {m} min"
 
-#: src/pages/BookDetailPage.tsx
 #: src/pages/SharePage.tsx
 msgid "{m}m"
 msgstr "{m} min"
@@ -1557,12 +1572,12 @@ msgid "{months}mo ago"
 msgstr "hace {months} mes(es)"
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "{more, plural, one {# more chapter after bedtime} other {# more chapters after bedtime}}"
-msgstr ""
+#~ msgid "{more, plural, one {# more chapter after bedtime} other {# more chapters after bedtime}}"
+#~ msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "{more, plural, one {# more chapter after lights-out} other {# more chapters after lights-out}}"
-msgstr ""
+#~ msgid "{more, plural, one {# more chapter after lights-out} other {# more chapters after lights-out}}"
+#~ msgstr ""
 
 #: src/components/stats/overview/Overview.tsx
 msgid "{more, plural, one {# more finished} other {# more finished}}"
@@ -2071,6 +2086,10 @@ msgstr ""
 msgid "{p}% of your ratings"
 msgstr ""
 
+#: src/components/bookReading/ReadingFacts.tsx
+msgid "{pace} pg/min"
+msgstr ""
+
 #. Page counter: 3 / 12
 #: src/components/yearbook/YearbookStory.tsx
 msgid "{pageNo} / {pageCount}"
@@ -2097,7 +2116,7 @@ msgstr "{pages} páginas en {dur}"
 msgid "{pc}% read"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "{pct} %"
 msgstr ""
 
@@ -2119,6 +2138,10 @@ msgstr ""
 
 #: src/components/stats/library/LibraryPage.tsx
 msgid "{pct}% finished"
+msgstr ""
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "{pct}% in"
 msgstr ""
 
 #: src/components/stats/widgets/habits.tsx
@@ -2193,6 +2216,10 @@ msgstr "{ppm} pág./min"
 msgid "{presentCount} of {maxN} present"
 msgstr "{presentCount} de {maxN} en la biblioteca"
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "{prog}% in"
+msgstr ""
+
 #: src/components/stats/taste/charts.tsx
 #: src/components/stats/taste/TastePage.tsx
 msgid "{r, plural, one {# star} other {# stars}}"
@@ -2266,7 +2293,7 @@ msgstr "{readN} leídos · {unreadN} sin leer"
 msgid "{recent} against {all} pages a minute"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/Momentum.tsx
 msgid "{recent} in the last 7 days vs {prior} the week before"
 msgstr "{recent} en los últimos 7 días frente a {prior} la semana anterior"
 
@@ -2376,6 +2403,10 @@ msgstr ""
 #: src/components/stats/widgets/overview.tsx
 msgid "{sessions}, avg {avg}"
 msgstr "{sessions}, media de {avg}"
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "{share} % of the reading time"
+msgstr ""
 
 #: src/components/stats/library/LibraryPage.tsx
 msgid "{share}% of the reading in {rangePhrase}"
@@ -2750,12 +2781,12 @@ msgid "<1 %"
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
-msgid "~{at}% in · {dur}"
-msgstr "~{at} % del libro · {dur}"
+#~ msgid "~{at}% in · {dur}"
+#~ msgstr "~{at} % del libro · {dur}"
 
 #: src/pages/BookDetailPage.tsx
-msgid "~{at}% in · not read"
-msgstr "~{at} % del libro · sin leer"
+#~ msgid "~{at}% in · not read"
+#~ msgstr "~{at} % del libro · sin leer"
 
 #: src/lib/backlog.ts
 msgid "~{d} days"
@@ -3028,6 +3059,10 @@ msgstr "Un enlace para compartir es una página de solo lectura que puede abrir 
 msgid "A short visit. {p} pages still count."
 msgstr "Una visita corta. {p} páginas también cuentan."
 
+#: src/components/bookReading/ReadingFacts.tsx
+msgid "A sitting"
+msgstr ""
+
 #: src/components/goals/GoalsTab.tsx
 msgid "a start"
 msgstr ""
@@ -3059,6 +3094,10 @@ msgstr ""
 
 #: src/components/stats/habits/HabitsPage.tsx
 msgid "About as fast as usual"
+msgstr ""
+
+#: src/components/bookReading/BookTabs.tsx
+msgid "About this book"
 msgstr ""
 
 #: src/pages/ReadingCalendarPage.tsx
@@ -3119,8 +3158,8 @@ msgid "Active days"
 msgstr "Días activos"
 
 #: src/pages/BookDetailPage.tsx
-msgid "Activity"
-msgstr "Actividad"
+#~ msgid "Activity"
+#~ msgstr "Actividad"
 
 #: src/pages/SettingsPage.tsx
 msgid "Add"
@@ -3175,7 +3214,7 @@ msgstr "Añadir tema personalizado"
 msgid "Add note"
 msgstr "Añadir nota"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Add session"
 msgstr "Añadir sesión"
 
@@ -3364,6 +3403,10 @@ msgstr "Todas las bibliotecas"
 msgid "All of it read as {f}."
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "All on one day"
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "All pages"
 msgstr ""
@@ -3372,7 +3415,7 @@ msgstr ""
 msgid "All read"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "All readers: {dur} · {days} · {readers}"
 msgstr "Todos los lectores: {dur} · {days} · {readers}"
 
@@ -3384,6 +3427,7 @@ msgstr "Todos los lectores: {dur} · {sess} · {readers}"
 msgid "All series"
 msgstr "Todas las series"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/pages/StatsPage.tsx
 msgid "All sessions"
 msgstr ""
@@ -3843,7 +3887,6 @@ msgid "avg <0>{avg}</0> words per book"
 msgstr "media de <0>{avg}</0> palabras por libro"
 
 #: src/components/stats/boards/BoardsView.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Avg session"
 msgstr "Sesión media"
 
@@ -4032,6 +4075,10 @@ msgstr "Récord: {best} sem"
 msgid "Beta"
 msgstr "Beta"
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Between {from} and {to}"
+msgstr ""
+
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Biggest binge"
 msgstr ""
@@ -4084,6 +4131,7 @@ msgstr ""
 msgid "book"
 msgstr "libro"
 
+#: src/components/bookReading/BookTabs.tsx
 #: src/components/CoverAudit.tsx
 #: src/components/SendToDeviceModal.tsx
 #: src/components/stats/SessionLog.tsx
@@ -4303,6 +4351,7 @@ msgstr "Ruta de navegación"
 #~ msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
+#: src/components/stats/depth/SittingPicture.tsx
 msgid "Breaks"
 msgstr ""
 
@@ -4393,6 +4442,8 @@ msgstr ""
 msgid "Can't find it? Add manually"
 msgstr "¿No lo encuentras? Añádelo manualmente"
 
+#: src/components/bookReading/ManualLog.tsx
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/BulkMetadataReviewModal.tsx
 #: src/components/CalibreImport.tsx
 #: src/components/CoverPickerModal.tsx
@@ -4440,7 +4491,7 @@ msgstr "Mezcla de categorías a lo largo del año"
 msgid "Ch {idx}"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "ch. {n}"
 msgstr "cap. {n}"
 
@@ -4448,7 +4499,7 @@ msgstr "cap. {n}"
 msgid "Ch. {num}"
 msgstr "Cap. {num}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "ch. 1"
 msgstr "cap. 1"
 
@@ -4507,7 +4558,7 @@ msgstr ""
 #~ msgid "Chapter ends are counted from the timing of page turns, which comes from KOReader's reading history."
 #~ msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "Chapter ends you read past after your bedtime or your usual lights-out."
 msgstr ""
 
@@ -4515,6 +4566,10 @@ msgstr ""
 #: src/pages/DashboardPage.tsx
 msgid "Chapters"
 msgstr "Capítulos"
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Chapters <0>({nChapters})</0>"
+msgstr ""
 
 #: src/components/stats/depth/HabitsSections.tsx
 msgid "Chapters per month"
@@ -4576,10 +4631,10 @@ msgstr "Elegir archivo…"
 msgid "Choose icon"
 msgstr "Elegir icono"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/MetadataManager.tsx
 #: src/components/stats/RangeControl.tsx
 #: src/pages/AdminPage.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Clear"
 msgstr "Borrar"
 
@@ -4595,11 +4650,11 @@ msgstr "Borrar todos los filtros"
 msgid "Clear cover cache"
 msgstr "Vaciar caché de portadas"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "Clear imported history"
 msgstr "Borrar historial importado"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "Clear imported history: remove this book's KOReader page data"
 msgstr "Borrar historial importado: elimina los datos de páginas de KOReader de este libro"
 
@@ -4623,7 +4678,7 @@ msgstr "Borrar selección / salir de la búsqueda"
 msgid "cleared"
 msgstr "borrado"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "Clearing…"
 msgstr "Borrando…"
 
@@ -4670,7 +4725,6 @@ msgstr ""
 #: src/components/ShareShelfModal.tsx
 #: src/components/UploadModal.tsx
 #: src/components/yearbook/save/useYearbookSaver.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 #: src/pages/ReaderPage.tsx
 #: src/pages/ReadingCalendarPage.tsx
@@ -5312,8 +5366,9 @@ msgstr "Entradas obsoletas eliminadas"
 #~ msgid "Deep"
 #~ msgstr ""
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/stats/depth/HabitsSections.tsx
-#: src/pages/BookDetailPage.tsx
+#: src/components/stats/depth/SittingPicture.tsx
 msgid "Deep reading"
 msgstr ""
 
@@ -5494,7 +5549,7 @@ msgstr ""
 msgid "Device offline but your phone is not? \"Show sync code\" in the plugin turns the unsent sessions and positions into a QR code you can scan here. The live camera needs HTTPS; on a plain http install, take a photo of the screen and pick it."
 msgstr "¿El dispositivo no tiene conexión pero tu móvil sí? \"Show sync code\" en el plugin convierte las sesiones y posiciones pendientes de enviar en un código QR que puedes escanear aquí. La cámara en directo necesita HTTPS; si tu instalación usa http sin cifrar, haz una foto de la pantalla y elígela."
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "Device reading time mapped into the book's chapters. Hover the line for a chapter's time; a flat stretch hasn't been read on a synced device."
 msgstr "Tiempo de lectura en el dispositivo repartido entre los capítulos del libro. Pasa el cursor por la línea para ver el tiempo de cada capítulo; un tramo plano indica que no se ha leído en un dispositivo sincronizado."
 
@@ -5820,7 +5875,7 @@ msgstr "Panel vacío"
 msgid "empty file"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "end"
 msgstr "fin"
 
@@ -5873,7 +5928,7 @@ msgstr "Error"
 msgid "Errors"
 msgstr "Errores"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "Est. finish"
 msgstr "Fin estimado"
 
@@ -5881,7 +5936,7 @@ msgstr "Fin estimado"
 msgid "Est. read time"
 msgstr "Tiempo de lectura est."
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "Est. remaining"
 msgstr "Restante est."
 
@@ -6031,11 +6086,11 @@ msgstr "Exportar catálogo"
 msgid "Export failed"
 msgstr "Error al exportar"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Export the reading log as CSV"
 msgstr "Exportar el registro de lectura en CSV"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Export the reading log as JSON"
 msgstr "Exportar el registro de lectura en JSON"
 
@@ -6188,7 +6243,7 @@ msgstr "No se pudo cargar la lista de deseos"
 msgid "Failed to load word-count status"
 msgstr "No se pudo cargar el estado del recuento de palabras"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Failed to log session"
 msgstr "No se pudo registrar la sesión"
 
@@ -6457,9 +6512,9 @@ msgstr "terminado"
 msgid "Finished"
 msgstr "Terminado"
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/stats/boards/BoardsView.tsx
 #: src/components/stats/overview/Overview.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/ReadingCalendarPage.tsx
 msgctxt "reading"
 msgid "Finished"
@@ -6523,8 +6578,8 @@ msgstr "Primer autor"
 msgid "First one that is not empty; the last item may be plain text"
 msgstr "El primero que no esté vacío; el último elemento puede ser texto normal"
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/SeriesReadingStats.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "First read"
 msgstr "Primera lectura"
 
@@ -6872,7 +6927,7 @@ msgstr "Etiquetas ocultas: los libros con alguna de estas etiquetas no son visib
 msgid "Hide"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "Hide details"
 msgstr "Ocultar detalles"
 
@@ -6930,6 +6985,7 @@ msgstr "Subrayar en {c}"
 msgid "Highlighted {when}"
 msgstr "Subrayado el {when}"
 
+#: src/components/bookReading/BookTabs.tsx
 #: src/components/CommandPalette.tsx
 #: src/components/KeyboardShortcutsModal.tsx
 #: src/components/Sidebar.tsx
@@ -6976,13 +7032,17 @@ msgstr ""
 msgid "Hours read through the year, and where the year lands"
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "How far each reading day got"
+msgstr ""
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "How far through each series"
 msgstr "Cuánto llevas de cada serie"
 
 #: src/pages/BookDetailPage.tsx
-msgid "How far through the book you'd read by each date."
-msgstr "Hasta dónde habías leído del libro en cada fecha."
+#~ msgid "How far through the book you'd read by each date."
+#~ msgstr "Hasta dónde habías leído del libro en cada fecha."
 
 #: src/components/yearbook/StoryPagesB.tsx
 msgid "How fast you read"
@@ -7431,9 +7491,9 @@ msgstr ""
 msgid "Last 30 days"
 msgstr "Últimos 30 días"
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/QuickLook.tsx
 #: src/components/SeriesReadingStats.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Last read"
 msgstr "Última lectura"
 
@@ -7744,7 +7804,7 @@ msgstr "Iniciar sesión como este usuario"
 msgid "Log out"
 msgstr "Cerrar sesión"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Log session"
 msgstr "Registrar sesión"
 
@@ -7766,6 +7826,11 @@ msgstr ""
 
 #: src/components/CrossPointImport.tsx
 msgid "longer than in Tome"
+msgstr ""
+
+#: src/components/bookReading/ReadingFacts.tsx
+msgctxt "sitting"
+msgid "Longest"
 msgstr ""
 
 #: src/components/stats/widgets/insights.tsx
@@ -7883,7 +7948,6 @@ msgstr "Gestionar serie"
 
 #: src/components/PositionHistoryModal.tsx
 #: src/components/stats/sessions/actions.ts
-#: src/pages/BookDetailPage.tsx
 msgid "Manual"
 msgstr "Manual"
 
@@ -8026,7 +8090,6 @@ msgstr ""
 #: src/components/goals/figures.ts
 #: src/components/goals/text.ts
 #: src/components/stats/sessions/SessionTools.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "min"
 msgstr "min"
 
@@ -8051,7 +8114,7 @@ msgstr "Mínimo 8 caracteres"
 msgid "Minimum words"
 msgstr "Mínimo de palabras"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Minutes"
 msgstr "Minutos"
 
@@ -8173,6 +8236,10 @@ msgstr "Mes más activo"
 
 #: src/components/stats/taste/TastePage.tsx
 msgid "Most highlighted"
+msgstr ""
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Most on {day}"
 msgstr ""
 
 #: src/components/stats/overview/Overview.tsx
@@ -8332,8 +8399,8 @@ msgid "New cover"
 msgstr "Nueva portada"
 
 #: src/components/stats/sessions/SessionTools.tsx
-msgid "New duration"
-msgstr "Nueva duración"
+#~ msgid "New duration"
+#~ msgstr "Nueva duración"
 
 #: src/components/stats/sessions/SessionTools.tsx
 msgid "New duration in minutes"
@@ -8363,7 +8430,7 @@ msgstr "Nueva contraseña"
 msgid "New series"
 msgstr "Nueva serie"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/Momentum.tsx
 msgid "new this week"
 msgstr "nuevo esta semana"
 
@@ -8531,8 +8598,8 @@ msgid "No books rated yet. Your best rated books line up here."
 msgstr ""
 
 #: src/components/stats/depth/SittingPicture.tsx
-msgid "no break"
-msgstr ""
+#~ msgid "no break"
+#~ msgstr ""
 
 #: src/components/ScanSyncCodeModal.tsx
 msgid "No camera available here. Browsers allow it only on HTTPS or localhost, and this device needs one. Take a photo of the code and pick it below instead."
@@ -8812,6 +8879,7 @@ msgstr "No se ha encontrado ningún archivo legible para este libro."
 msgid "No reader is connected yet."
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/stats/overview/Overview.tsx
 #: src/components/stats/TimelineRibbon.tsx
 msgid "no reading"
@@ -9081,6 +9149,11 @@ msgstr "Aún no hay recuentos de palabras."
 msgid "none"
 msgstr ""
 
+#: src/components/stats/depth/SittingPicture.tsx
+msgctxt "breaks"
+msgid "none"
+msgstr ""
+
 #: src/components/MetadataManager.tsx
 #: src/components/stats/boards/BoardsView.tsx
 msgid "None"
@@ -9186,7 +9259,8 @@ msgstr "No en {names}"
 msgid "Not on board"
 msgstr "Fuera del panel"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "not read"
 msgstr "sin leer"
 
@@ -9366,9 +9440,13 @@ msgstr "Número de sesiones de lectura"
 msgid "of {n} EPUBs"
 msgstr "de {n} EPUB"
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "of {total}"
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
-msgid "of {totalPages} pages"
-msgstr "de {totalPages} páginas"
+#~ msgid "of {totalPages} pages"
+#~ msgstr "de {totalPages} páginas"
 
 #: src/components/goals/figures.ts
 msgid "of the last {n} days"
@@ -9529,17 +9607,25 @@ msgstr ""
 msgid "One image"
 msgstr ""
 
+#: src/components/stats/sessions/SessionTools.tsx
+msgid "One minute less"
+msgstr ""
+
+#: src/components/stats/sessions/SessionTools.tsx
+msgid "One minute more"
+msgstr ""
+
 #: src/components/yearbook/save/LightUp.tsx
 #: src/pages/LinkReaderPage.tsx
 msgid "One moment"
 msgstr ""
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/reader/ChapterEndCard.tsx
 #: src/components/stats/depth/HabitsSections.tsx
 #: src/components/stats/depth/SittingPicture.tsx
 #: src/components/yearbook/save/useYearbookSaver.tsx
 #: src/components/yearbook/StoryPagesB.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "One more chapter"
 msgstr ""
 
@@ -9706,6 +9792,7 @@ msgstr ""
 msgid "Opening the library once in a current Calibre upgrades it."
 msgstr ""
 
+#: src/components/bookReading/ManualLog.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "optional"
 msgstr "opcional"
@@ -9820,8 +9907,8 @@ msgstr "Propietario"
 msgid "p. {page} of {totalPages}"
 msgstr "pág. {page} de {totalPages}"
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/stats/habits/HabitsPage.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Pace"
 msgstr "Ritmo"
 
@@ -9885,7 +9972,6 @@ msgstr "páginas"
 #: src/components/stats/overview/Overview.tsx
 #: src/components/stats/widgets/insights.tsx
 #: src/components/stats/widgets/library.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/ReaderPage.tsx
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Pages"
@@ -9926,6 +10012,10 @@ msgstr ""
 #: src/lib/goals.ts
 #~ msgid "Pages per week"
 #~ msgstr "Páginas a la semana"
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Pages read"
+msgstr ""
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Pages to include"
@@ -10057,7 +10147,6 @@ msgid "Personal records"
 msgstr "Récords personales"
 
 #: src/components/stats/habits/HabitsPage.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "pg/min"
 msgstr "pág./min"
 
@@ -10130,6 +10219,7 @@ msgstr "Claves del plugin"
 msgid "Port"
 msgstr "Puerto"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/PositionHistoryModal.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Position history"
@@ -10233,8 +10323,8 @@ msgstr "Procesa los archivos dejados en el directorio <0>incoming/</0> y los mue
 msgid "Profile updated"
 msgstr "Perfil actualizado"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/pages/AdminPage.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Progress"
 msgstr "Progreso"
 
@@ -10246,7 +10336,7 @@ msgstr "Progreso {after}"
 msgid "Progress {before} → {after}"
 msgstr "Progreso {before} → {after}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ManualLog.tsx
 msgid "Progress %"
 msgstr "Progreso (%)"
 
@@ -10563,19 +10653,19 @@ msgctxt "status"
 msgid "Read"
 msgstr "Leído"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "read {a}"
 msgstr "leído el {a}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "read {a} to {b}"
 msgstr "leído del {a} al {b}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "read {d}, {from} to {to}"
 msgstr "leído el {d}, de {from} a {to}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "read {span}"
 msgstr "leído: {span}"
 
@@ -10589,6 +10679,11 @@ msgid "Read book"
 msgstr "Leer libro"
 
 #: src/components/stats/depth/HabitsSections.tsx
+msgid "Read on"
+msgstr ""
+
+#: src/components/bookReading/ReadingFacts.tsx
+msgctxt "device"
 msgid "Read on"
 msgstr ""
 
@@ -10687,7 +10782,7 @@ msgstr ""
 msgid "Reading clock"
 msgstr "Reloj de lectura"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "Reading days"
 msgstr "Días de lectura"
 
@@ -10727,8 +10822,8 @@ msgid "Reading hours and books finished, last 12 months"
 msgstr "Horas de lectura y libros terminados, últimos 12 meses"
 
 #: src/pages/BookDetailPage.tsx
-msgid "Reading intensity"
-msgstr "Intensidad de lectura"
+#~ msgid "Reading intensity"
+#~ msgstr "Intensidad de lectura"
 
 #: src/components/stats/boards/BoardsView.tsx
 msgid "Reading intensity by hour and day"
@@ -10800,9 +10895,17 @@ msgstr "Tiempo de lectura"
 msgid "Reading time added"
 msgstr ""
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Reading time by day. Enter on a bar opens its sessions."
+msgstr ""
+
 #: src/components/stats/habits/charts.tsx
 #: src/components/stats/overview/charts.tsx
 msgid "Reading time by hour and weekday"
+msgstr ""
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Reading time by hour of the day, from noon to noon"
 msgstr ""
 
 #: src/components/goals/text.ts
@@ -10811,6 +10914,10 @@ msgstr ""
 
 #: src/components/goals/text.ts
 msgid "Reading time each week"
+msgstr ""
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Reading time from the start of the book to its end"
 msgstr ""
 
 #: src/components/stats/boards/BoardsView.tsx
@@ -10926,7 +11033,7 @@ msgstr "¿Quitar \"{name}\"?"
 msgid "Remove {title}"
 msgstr "Quitar {title}"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingTab.tsx
 msgid "Remove all of this book's imported KOReader history? Web and manual sessions stay. Reading it on the device again will re-import from there on."
 msgstr "¿Eliminar todo el historial de KOReader importado de este libro? Las sesiones web y manuales se mantienen. Si vuelves a leerlo en el dispositivo, se importará de nuevo a partir de ese momento."
 
@@ -11054,6 +11161,7 @@ msgstr "Reinicia KOReader"
 msgid "Restore"
 msgstr "Restaurar"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Restore an earlier reading position after a bad sync"
 msgstr "Restaurar una posición de lectura anterior tras una sincronización errónea"
@@ -11317,6 +11425,7 @@ msgstr "Guardar nunca mueve archivos. Las estructuras modificadas aparecen como 
 msgid "Saving to the server failed. Changes are kept locally."
 msgstr "Error al guardar en el servidor. Los cambios se conservan en local."
 
+#: src/components/bookReading/ManualLog.tsx
 #: src/components/ForcePasswordChange.tsx
 #: src/pages/AdminPage.tsx
 #: src/pages/BookDetailPage.tsx
@@ -11743,14 +11852,17 @@ msgstr "sesiones"
 #: src/components/stats/overview/Overview.tsx
 #: src/components/stats/widgets/insights.tsx
 #: src/components/stats/widgets/library.tsx
-#: src/pages/BookDetailPage.tsx
 #: src/pages/StatsPage.tsx
 msgid "Sessions"
 msgstr "Sesiones"
 
 #: src/pages/BookDetailPage.tsx
-msgid "Sessions <0>({n})</0>"
-msgstr "Sesiones <0>({n})</0>"
+#~ msgid "Sessions <0>({n})</0>"
+#~ msgstr "Sesiones <0>({n})</0>"
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Sessions <0>({nSessions})</0>"
+msgstr ""
 
 #: src/components/ScanSyncCodeModal.tsx
 msgid "Sessions already known"
@@ -11891,7 +12003,7 @@ msgstr "Enlaces para compartir"
 #~ msgid "Share of deep reading by hour, 04:00 to 04:00"
 #~ msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 msgid "Share of the reading time in unbroken stretches of 20 minutes or more, from the page turns of the reading history."
 msgstr ""
 
@@ -11941,6 +12053,10 @@ msgstr "Estanterías"
 msgid "Short app-specific passwords for OPDS, easier to type on an e-reader than your full password."
 msgstr "Contraseñas cortas específicas de aplicación para OPDS, más fáciles de escribir en un lector electrónico que tu contraseña completa."
 
+#: src/components/stats/sessions/SessionTools.tsx
+msgid "Shorten to"
+msgstr ""
+
 #: src/components/stats/depth/SittingPicture.tsx
 #~ msgid "Shorter stretches"
 #~ msgstr ""
@@ -11973,6 +12089,10 @@ msgstr "Mostrar todos los campos"
 msgid "Show all highlights"
 msgstr "Mostrar todos los subrayados"
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "Show all sessions"
+msgstr ""
+
 #: src/components/home/HomeTab.tsx
 msgid "Show another highlight"
 msgstr "Mostrar otro subrayado"
@@ -11981,7 +12101,7 @@ msgstr "Mostrar otro subrayado"
 msgid "Show Boards"
 msgstr ""
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "Show details"
 msgstr "Mostrar detalles"
 
@@ -12151,6 +12271,7 @@ msgstr "Una página (S)"
 msgid "Single sign-on"
 msgstr "Inicio de sesión único"
 
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Sittings"
 msgstr "Tandas"
@@ -12295,8 +12416,8 @@ msgid "Standardize titles"
 msgstr "Normalizar títulos"
 
 #: src/pages/BookDetailPage.tsx
-msgid "start"
-msgstr "inicio"
+#~ msgid "start"
+#~ msgstr "inicio"
 
 #: src/components/ManageSeriesModal.tsx
 msgid "Start"
@@ -12325,6 +12446,10 @@ msgstr "El inicio es posterior al fin."
 #: src/pages/HardcoverPage.tsx
 msgid "Start matching this book again"
 msgstr "Volver a buscar coincidencias para este libro"
+
+#: src/components/bookReading/ReadingTab.tsx
+msgid "start of the book"
+msgstr ""
 
 #: src/components/ScanSyncCodeModal.tsx
 msgid "Start over"
@@ -12443,13 +12568,17 @@ msgstr "D"
 msgid "Subtitle"
 msgstr "Subtítulo"
 
+#: src/components/stats/sessions/SessionTools.tsx
+msgid "Suggested {suggested}"
+msgstr ""
+
 #: src/components/goals/GoalDialog.tsx
 msgid "Suggested targets"
 msgstr ""
 
 #: src/components/stats/sessions/SessionTools.tsx
-msgid "Suggested: {d}"
-msgstr "Sugerida: {d}"
+#~ msgid "Suggested: {d}"
+#~ msgstr "Sugerida: {d}"
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
 msgid "Summary card"
@@ -13229,10 +13358,10 @@ msgid "Time of day split"
 msgstr "Reparto por momento del día"
 
 #: src/pages/BookDetailPage.tsx
-msgid "Time per chapter"
-msgstr "Tiempo por capítulo"
+#~ msgid "Time per chapter"
+#~ msgstr "Tiempo por capítulo"
 
-#: src/pages/BookDetailPage.tsx
+#: src/components/bookReading/ChapterTimes.tsx
 msgid "Time per chapter, line view"
 msgstr "Tiempo por capítulo, vista de línea"
 
@@ -13244,9 +13373,9 @@ msgstr "Tiempo al día"
 msgid "Time per volume"
 msgstr "Tiempo por volumen"
 
+#: src/components/bookReading/ReadingTab.tsx
 #: src/components/home/HomeTab.tsx
 #: src/components/QuickLook.tsx
-#: src/pages/BookDetailPage.tsx
 msgid "Time reading"
 msgstr "Tiempo de lectura"
 
@@ -14044,7 +14173,6 @@ msgstr "Web"
 
 #: src/components/PositionHistoryModal.tsx
 #: src/components/stats/sessions/actions.ts
-#: src/pages/BookDetailPage.tsx
 msgid "Web reader"
 msgstr "Lector web"
 
@@ -14152,17 +14280,21 @@ msgstr ""
 msgid "When you read, by hour and weekday"
 msgstr "Cuándo lees, por hora y día de la semana"
 
+#: src/components/bookReading/ReadingTab.tsx
+msgid "where each reading day ended"
+msgstr ""
+
 #: src/pages/BookDetailPage.tsx
-msgid "Where in the book your time went. Taller means more time spent on those pages."
-msgstr "En qué partes del libro has invertido tu tiempo. Cuanto más alta la barra, más tiempo dedicado a esas páginas."
+#~ msgid "Where in the book your time went. Taller means more time spent on those pages."
+#~ msgstr "En qué partes del libro has invertido tu tiempo. Cuanto más alta la barra, más tiempo dedicado a esas páginas."
 
 #: src/components/stats/overview/Overview.tsx
 msgid "Where the time went"
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
-msgid "Where you read"
-msgstr "Dónde lees"
+#~ msgid "Where you read"
+#~ msgstr "Dónde lees"
 
 #: src/pages/SettingsPage.tsx
 msgid "Which one to use"
@@ -14587,6 +14719,8 @@ msgstr "Tus valoraciones a lo largo del tiempo"
 msgid "Your reader asks at chapter ends after this time."
 msgstr ""
 
+#: src/components/bookReading/BookTabs.tsx
+#: src/components/bookReading/ReadingFacts.tsx
 #: src/components/coverCard/Backs.tsx
 msgid "Your reading"
 msgstr ""

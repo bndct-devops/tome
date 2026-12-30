@@ -1,7 +1,7 @@
 // The per-book session list (BookDetailPage, the Stats Recent Sessions tile).
 // Its own file, apart from the chart widgets, so the book page does not pull
 // the chart library into the main bundle.
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Plural, Trans } from '@lingui/react/macro'
 import { t } from '@lingui/core/macro'
 import { Loader2, ChevronDown, ArrowUpDown, TriangleAlert } from 'lucide-react'
@@ -16,9 +16,9 @@ import { dropStatsCache } from '@/components/stats/kit/useStatsGet'
 import { sourceLabel, useSessionActions } from '@/components/stats/sessions/actions'
 import { SessionTools, TrimPanel } from '@/components/stats/sessions/SessionTools'
 import { AnimatePresence, m } from 'motion/react'
-import { BookLink, Unfold, listItem } from '@/components/motion'
-import { SittingPicture } from '@/components/stats/depth/SittingPicture'
-import { matchSitting } from '@/components/stats/depth/model'
+import { BookLink, listItem } from '@/components/motion'
+import { SittingPanel, SittingPicture } from '@/components/stats/depth/SittingPicture'
+import { matchOpenable } from '@/components/stats/depth/model'
 import { useSittings } from '@/components/stats/depth/useSittings'
 
 // Legend for the session log's labels and actions, rendered as an InfoHint
@@ -59,13 +59,14 @@ export function SessionLogHint() {
 // via the API, so it works as a dashboard tile without pushing state upward.
 // With `bookId` it becomes the per-book drill-down inside the time table and on
 // BookDetailPage (#150); `onChange` lets that host refresh its own aggregates
-// after a trim or delete. `day` (a reading-day string from session_timeline)
-// narrows it to sittings that started that day (the Activity-bar click-through).
+// after a trim or delete. `days` (reading-day strings from session_timeline)
+// narrows it to sittings that started on those days (a bar of the book page's
+// time chart); `lead` stands at the start of the line with the sort button.
 // `expected`: how many rows the host knows there are; the first load holds
 // that many (at most a page) at the rows' height, so the log lands without growing.
 // `pictures` (the book page, for a book with page turns): a row whose sitting has
-// them shows its small picture and opens to the full one.
-export function SessionLog({ bookId, day, onChange, expected, pictures = false, proto = false }: { bookId?: number; day?: string; onChange?: () => void; expected?: number; pictures?: boolean; /** PROTO */ proto?: boolean } = {}) {
+// them and a chapter end shows its small picture and opens to the full one.
+export function SessionLog({ bookId, days, onChange, expected, pictures = false, lead }: { bookId?: number; days?: string[]; onChange?: () => void; expected?: number; pictures?: boolean; lead?: ReactNode } = {}) {
   const [sessions, setSessions] = useState<SessionEntry[]>([])
   const [total, setTotal] = useState(0)
   const [loaded, setLoaded] = useState(0)
@@ -73,34 +74,44 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false, 
   const [loading, setLoading] = useState(true)
   const [first, setFirst] = useState(true)
   const [sort, setSort] = useState<'recent' | 'longest'>('recent')
+  const dayKey = days?.join()
+  const seq = useRef(0)
   const load = (offset: number, replace: boolean) => {
     setLoading(true)
+    const n = ++seq.current
     const bookParam = bookId != null ? `&book_id=${bookId}` : ''
     // Reading-day bucketing needs the client timezone; sent always so `day`
     // filtering and the server's day labels agree.
-    const dayParam = day ? `&day=${day}` : ''
     const tzParam = `&tz_offset=${new Date().getTimezoneOffset()}`
-    api.get<{ total: number; sessions: SessionEntry[] }>(`/stats/sessions?offset=${offset}&limit=20&sort=${sort}${bookParam}${dayParam}${tzParam}`)
+    type Answer = { total: number; sessions: SessionEntry[] }
+    const ask = (limit: number, day = '') => api.get<Answer>(`/stats/sessions?offset=${offset}&limit=${limit}&sort=${sort}${bookParam}${day}${tzParam}`)
+    // The server takes one day at a time; a bar's few days come whole and are put in order here.
+    const answer: Promise<Answer> = days
+      ? Promise.all(days.map((d) => ask(200, `&day=${d}`))).then((all) => {
+          const rows = all.flatMap((a) => a.sessions)
+          rows.sort(sort === 'longest'
+            ? (a, b) => (b.duration_seconds ?? 0) - (a.duration_seconds ?? 0)
+            : (a, b) => Date.parse(b.started_at ?? '') - Date.parse(a.started_at ?? ''))
+          return { total: rows.length, sessions: rows }
+        })
+      : ask(20)
+    answer
       .then((res) => {
+        if (n !== seq.current) return
         setSessions((prev) => (replace ? res.sessions : [...prev, ...res.sessions]))
         setTotal(res.total)
         setLoaded(offset + res.sessions.length)
       })
       .catch(() => {})
-      .finally(() => { setLoading(false); setFirst(false) })
+      .finally(() => { if (n === seq.current) { setLoading(false); setFirst(false) } })
   }
   useEffect(() => {
     load(0, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, bookId, day])
+  }, [sort, bookId, dayKey])
 
   const sittings = useSittings(sessions, pictures)
   const [openIds, setOpenIds] = useState<ReadonlySet<SessionEntry['id']>>(new Set())
-  const toggle = (id: SessionEntry['id']) => setOpenIds((old) => {
-    const next = new Set(old)
-    if (!next.delete(id)) next.add(id)
-    return next
-  })
 
   const actions = useSessionActions({
     onTrimmed: (s, seconds) => {
@@ -124,8 +135,27 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false, 
     },
   })
 
+  // One panel under a row at a time: while a session is being trimmed its picture
+  // is away, and opening the picture puts the trim away.
+  const isOpen = (id: SessionEntry['id']) => openIds.has(id) && actions.trimId !== id
+  const toggle = (id: SessionEntry['id']) => {
+    const opening = !isOpen(id)
+    if (actions.trimId === id) actions.closeTrim()
+    setOpenIds((old) => {
+      const next = new Set(old)
+      if (opening) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
   if (sessions.length === 0 && !loading) {
-    return <p className="py-8 text-center text-[14px] text-muted-foreground"><Trans>No sessions recorded.</Trans></p>
+    return (
+      <>
+        {lead && <div className="flex min-h-7 items-center gap-3">{lead}</div>}
+        <p className="py-8 text-center text-[14px] text-muted-foreground"><Trans>No sessions recorded.</Trans></p>
+      </>
+    )
   }
   const holding = first && sessions.length === 0
   // On a book's own page the book column would repeat one title on every row.
@@ -156,11 +186,12 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false, 
 
   return (
     <div className="flex flex-col">
-      <div className="flex justify-end pb-2">
+      <div className="flex items-center gap-3 pb-2">
+        {lead}
         <button
           type="button"
           onClick={() => setSort(sort === 'recent' ? 'longest' : 'recent')}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           title={t`Toggle sort order`}
         >
           <ArrowUpDown className="h-3.5 w-3.5" />
@@ -185,10 +216,8 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false, 
       ))}
       <AnimatePresence initial={false}>
       {sessions.map((s) => {
-        const matched = pictures ? matchSitting(s, sittings) : null
-        // PROTO: a sitting without a chapter end has nothing to open to.
-        const sitting = proto && matched && matched.chapter_ends.length === 0 ? null : matched
-        const open = !!sitting && openIds.has(s.id)
+        const sitting = pictures ? matchOpenable(s, sittings) : null
+        const open = !!sitting && isOpen(s.id)
         const length = dur(s)
         const small = sitting && !open && <SittingPicture sitting={sitting} compact className="w-full" />
         // A row with page turns: the length is the button, and a click anywhere on the
@@ -251,11 +280,8 @@ export function SessionLog({ bookId, day, onChange, expected, pictures = false, 
             </div>
           </div>
           {small && <div onClick={onRow} className="cursor-pointer pb-3 sm:hidden">{small}</div>}
-          {sitting && (proto
-            // PROTO: one panel at a time: the trim takes the place of the opened row.
-            ? <Unfold open={open && actions.trimId !== s.id}><div className="pb-3"><SittingPicture sitting={sitting} panel /></div></Unfold>
-            : <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>)}
-          <TrimPanel s={s} a={actions} proto={proto} />
+          {sitting && <SittingPanel sitting={sitting} open={open} />}
+          <TrimPanel s={s} a={actions} />
         </m.div>
         )
       })}

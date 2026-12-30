@@ -7,7 +7,7 @@
 // dims. Hover: a row washes, its cover and title lead to the book.
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { AnimatePresence, m } from 'motion/react'
-import { BookLink, Unfold, listItem } from '@/components/motion'
+import { BookLink, listItem } from '@/components/motion'
 import { Trans } from '@lingui/react/macro'
 import { t } from '@lingui/core/macro'
 import { ArrowUpDown, ChevronDown, Loader2, TriangleAlert } from 'lucide-react'
@@ -25,8 +25,8 @@ import { SessionTools, TrimPanel } from './SessionTools'
 import { PAGE, groupByDay, rememberShape, rememberedShape, shapeKnown, type Filter, type Sort } from './model'
 import { tipAttrs } from '@/components/stats/kit/tip'
 import { clock } from '@/components/stats/depth/clock'
-import { SittingPicture } from '@/components/stats/depth/SittingPicture'
-import { matchSitting } from '@/components/stats/depth/model'
+import { SittingPanel } from '@/components/stats/depth/SittingPicture'
+import { matchOpenable } from '@/components/stats/depth/model'
 import { useSittings } from '@/components/stats/depth/useSittings'
 import type { Sitting } from '@/components/stats/depth/types'
 
@@ -37,7 +37,8 @@ const PH = { day: 'Wednesday, Nov 11', total: '1h 44m counted', time: '08:27 AM'
 const COLS = 'grid-cols-[84px_minmax(0,1fr)_80px_150px_110px_72px]'
 const COLS_LONGEST = 'grid-cols-[110px_minmax(0,1fr)_80px_150px_110px_72px]'
 const PHONE_TOOL = 'h-8 w-7'
-// A row washes on hover a little past its hairline ends (a layer behind it, so no box moves).
+// A row washes on hover a little past its hairline ends (a layer behind it, so no box moves);
+// not while a panel is open under it, whose own ground would drown in the wash.
 const ROW_HOVER = 'relative isolate before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:-z-10 before:rounded-[6px] before:transition-colors hover:before:bg-secondary/60'
 /* eslint-enable lingui/no-unlocalized-strings */
 
@@ -207,7 +208,7 @@ export function SessionsPage() {
               // goes fades out of the flow while the rows under it close up; new rows appear in place.
               <div className="relative">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {view.sessions.map((s, i) => <Row key={s.id} s={s} i={i} desktop={desktop} a={actions} sitting={matchSitting(s, sittings)} withDate />)}
+                  {view.sessions.map((s, i) => <Row key={s.id} s={s} i={i} desktop={desktop} a={actions} sitting={matchOpenable(s, sittings)} withDate />)}
                 </AnimatePresence>
               </div>
             ) : (
@@ -269,7 +270,7 @@ function Days({ view, desktop, a, sittings }: { view: View; desktop: boolean; a:
                 total={dur != null ? <Trans><b className="font-semibold text-foreground">{dur}</b> counted</Trans> : ' '}
               />
               <AnimatePresence initial={false} mode="popLayout">
-                {g.rows.map((s) => <Row key={s.id} s={s} i={k++} desktop={desktop} a={a} sitting={matchSitting(s, sittings)} />)}
+                {g.rows.map((s) => <Row key={s.id} s={s} i={k++} desktop={desktop} a={a} sitting={matchOpenable(s, sittings)} />)}
               </AnimatePresence>
             </m.div>
           )
@@ -299,10 +300,12 @@ function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionE
     ? <BookLink book={{ id: s.book_id, title: s.book_title }} className="transition-colors hover:text-primary focus-visible:underline focus-visible:outline-none underline-offset-4">{s.book_title}</BookLink>
     : <span className="text-muted-foreground">{s.book_title}</span>
   const device = sourceLabel(s.device)
-  // A row with page turns opens to its picture: the length is the button, and a
-  // click anywhere on the row that is not a link or a button does the same.
-  const [open, setOpen] = useState(false)
-  const toggle = () => setOpen((o) => !o)
+  // A row with chapter ends opens to its picture: the length is the button, and a
+  // click anywhere on the row that is not a link or a button does the same. The
+  // trim takes the opened picture's place, and opening the picture puts it away.
+  const [wanted, setWanted] = useState(false)
+  const open = wanted && a.trimId !== s.id
+  const toggle = () => { if (a.trimId === s.id) a.closeTrim(); setWanted(!open) }
   const onRow = sitting ? (e: MouseEvent) => {
     // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS selector
     if (!(e.target as Element).closest('a, button')) toggle()
@@ -317,7 +320,7 @@ function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionE
   // The first page fades in with the entry (opacity only: the row's box stays put); later pages appear in place.
   // The row itself (no box) is the list item: it closes up over a deleted row above it.
   return (
-    <m.div ref={ref} {...listItem} className={cn('border-b', HAIR, ROW_HOVER)}>
+    <m.div ref={ref} {...listItem} className={cn('border-b', HAIR, !(sitting && open) && a.trimId !== s.id && ROW_HOVER)}>
     <div className={cn(i < PAGE && K.fade)} style={i < PAGE ? stagger(i, PAGE) : undefined}>
       {desktop ? (
         <div data-box={`srow-${i}`} onClick={onRow} className={cn('grid h-14 items-center gap-x-4', withDate ? COLS_LONGEST : COLS, sitting && 'cursor-pointer')}>
@@ -353,7 +356,7 @@ function Row({ s, i, desktop, a, sitting, withDate = false, ref }: { s: SessionE
           <span className="flex shrink-0"><SessionTools s={s} a={a} keepSlot buttonClass={PHONE_TOOL} /></span>
         </div>
       )}
-      {sitting && <Unfold open={open}><div className="pb-5 pt-2"><SittingPicture sitting={sitting} className="w-full" /></div></Unfold>}
+      {sitting && <SittingPanel sitting={sitting} open={open} />}
       <TrimPanel s={s} a={a} />
     </div>
     </m.div>

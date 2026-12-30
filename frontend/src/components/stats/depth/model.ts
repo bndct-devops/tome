@@ -94,6 +94,12 @@ export function matchSitting(row: Span, sittings: Sitting[]): Sitting | null {
   return best
 }
 
+/** That sitting when its row opens to it: one without a chapter end has nothing to show. */
+export function matchOpenable(row: Span, sittings: Sitting[]): Sitting | null {
+  const s = matchSitting(row, sittings)
+  return s && s.chapter_ends.length > 0 ? s : null
+}
+
 /** Rows page turns can describe: imported history, and a live session that history covers too. */
 export const mayHavePages = (r: { kind: string; counted: boolean }) => r.kind === 'imported' || !r.counted
 
