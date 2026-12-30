@@ -22,9 +22,10 @@ so a short range never changes them. The routes are in
 """
 from __future__ import annotations
 
+import threading
 from bisect import bisect_left, bisect_right
 from calendar import timegm
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import median
 from typing import Iterable, Mapping, NamedTuple, Optional
@@ -339,25 +340,113 @@ class _Night:
         self.books[book_id] += 1
 
 
+class _History(NamedTuple):
+    """A user's page turns as sittings, for one way of cutting days. Nothing in
+    it depends on the request, so requests share it and must not change it."""
+    books_with_rows: frozenset[int]
+    sittings: tuple[Sitting, ...]            # by book, then start
+    day_end: Mapping[date, int]
+    lights_out: LightsOut
+
+
+def _build_history(db: Session, user_id: int, day: DayCtx) -> _History:
+    rows = _load_rows(db, user_id)
+    sittings: list[Sitting] = []
+    for book_id, book_rows in rows.items():
+        parts = split_sittings(book_rows)
+        if not parts:
+            continue
+        usual = _usual_page_times(parts)
+        sittings.extend(Sitting(book_id, p, usual, day.py_day(p[0][0])) for p in parts)
+    ends: dict[date, int] = {}
+    for s in sittings:
+        ends[s.day] = max(ends.get(s.day, 0), s.end)
+    return _History(
+        frozenset(rows), tuple(sittings), ends,
+        LightsOut({d: night_clock(day, e, d) for d, e in ends.items()}),
+    )
+
+
+def _signature(db: Session, user_id: int) -> tuple:
+    """Changes whenever a page row of the user is added, removed or changed.
+    Two aggregate reads: a small fraction of loading the rows themselves."""
+    cur = db.connection().connection.cursor()
+    try:
+        pages = cur.execute(
+            "SELECT COUNT(*), MAX(id), SUM(duration_seconds), SUM(start_time), "
+            "SUM(book_id), SUM(page), SUM(total_pages) FROM ko_page_stats WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        turns = cur.execute(
+            "SELECT COUNT(*), MAX(id), SUM(seconds), SUM(at), SUM(book_id), "
+            "SUM(fraction), SUM(screen) FROM reader_turns WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    finally:
+        cur.close()
+    return tuple(pages), tuple(turns)
+
+
+# One request used to rebuild the whole history, and a page asks for several
+# days at once: the Calendar waited ten rebuilds for one day card. The history
+# is kept per user and day cut until the user's rows change. In memory, so one
+# server process is assumed, like the other in-memory state of Tome.
+HISTORY_CACHE_MAX = 8
+_history_cache: OrderedDict[tuple, tuple[tuple, _History]] = OrderedDict()
+_history_guard = threading.Lock()
+_history_builds: dict[tuple, threading.Lock] = {}
+
+
+def clear_history_cache() -> None:
+    with _history_guard:
+        _history_cache.clear()
+        _history_builds.clear()
+
+
+def _cached_history(key: tuple, signature: tuple) -> Optional[_History]:
+    hit = _history_cache.get(key)
+    if hit is None or hit[0] != signature:
+        return None
+    _history_cache.move_to_end(key)
+    return hit[1]
+
+
+def _history(db: Session, user_id: int, day: DayCtx) -> _History:
+    key = (user_id, day.tz_offset_minutes, day.tz_name, day.rollover_hours)
+    # Read before the rows: rows written in between are then newer than the
+    # signature stored with them, and the next request builds again.
+    signature = _signature(db, user_id)
+    with _history_guard:
+        found = _cached_history(key, signature)
+        if found is not None:
+            return found
+        building = _history_builds.setdefault(key, threading.Lock())
+    # Requests that arrive together wait for one build and do not each run it.
+    with building:
+        with _history_guard:
+            found = _cached_history(key, signature)
+        if found is not None:
+            return found
+        built = _build_history(db, user_id, day)
+        with _history_guard:
+            _history_cache[key] = (signature, built)
+            _history_cache.move_to_end(key)
+            while len(_history_cache) > HISTORY_CACHE_MAX:
+                _history_cache.popitem(last=False)
+    return built
+
+
 class ReadingDepth:
-    """One request's view of a user's page turns: loaded once, then derived."""
+    """One request's view of a user's page turns: the history shared between
+    requests, then what the request derives from it."""
 
     def __init__(self, db: Session, user: User, day: DayCtx):
         self.db, self.user, self.day = db, user, day
-        rows = _load_rows(db, user.id)
-        self.books_with_rows = set(rows)
-        self.sittings: list[Sitting] = []       # by book, then start
-        for book_id, book_rows in rows.items():
-            parts = split_sittings(book_rows)
-            if not parts:
-                continue
-            usual = _usual_page_times(parts)
-            self.sittings.extend(Sitting(book_id, p, usual, day.py_day(p[0][0])) for p in parts)
-        ends: dict[date, int] = {}
-        for s in self.sittings:
-            ends[s.day] = max(ends.get(s.day, 0), s.end)
-        self.day_end = ends
-        self.lights_out = LightsOut({d: night_clock(day, e, d) for d, e in ends.items()})
+        history = _history(db, user.id, day)
+        self.books_with_rows = history.books_with_rows
+        self.sittings: list[Sitting] = list(history.sittings)       # by book, then start
+        self.day_end = history.day_end
+        self.lights_out = history.lights_out
         self._bedtimes = bedtime.history(db, user.id)
         self._thresholds: dict[date, Optional[tuple[float, str]]] = {}
         self._chapters: dict[int, ChapterMap] = {}

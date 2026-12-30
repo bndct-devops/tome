@@ -478,6 +478,121 @@ def test_only_the_own_reading_counts(client, db, admin_user, member, make_book):
     assert _get(client, f"/book/{book.id}")["available"] is False
 
 
+# ── The history kept between requests ────────────────────────────────────────
+
+@pytest.fixture()
+def loads(monkeypatch):
+    """How often the page rows were read from the database."""
+    from backend.services import reading_depth
+    calls = []
+    real = reading_depth._load_rows
+
+    def counted(db, user_id):
+        calls.append(user_id)
+        return real(db, user_id)
+
+    monkeypatch.setattr(reading_depth, "_load_rows", counted)
+    return calls
+
+
+def test_the_rows_are_read_once_for_many_requests(client, db, admin_user, make_book, loads):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 22), 30)
+
+    first = _get(client, "/sittings", day="2026-05-01")
+    for day in ("2026-05-01", "2026-05-02", "2026-04-30"):
+        _get(client, "/sittings", day=day)
+    _get(client, days=0)
+    _get(client, f"/book/{book.id}")
+
+    assert len(loads) == 1
+    assert _get(client, "/sittings", day="2026-05-01") == first
+
+
+def test_a_new_page_row_is_seen_by_the_next_request(client, db, admin_user, make_book, loads):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 22), 10)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 600
+
+    _read(db, admin_user[0], book, _at(FIRST, 22, 10), 5, page=11)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 900
+    assert len(loads) == 2
+
+
+def test_a_changed_or_removed_page_row_is_seen_by_the_next_request(client, db, admin_user, make_book, loads):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 22), 10)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 600
+
+    rows = db.query(PageStat).order_by(PageStat.start_time).all()
+    rows[3].duration_seconds = 30
+    db.flush()
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 570
+
+    db.delete(rows[-1])
+    db.flush()
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 510
+    assert len(loads) == 3
+
+
+def test_new_turns_of_the_web_reader_are_seen_by_the_next_request(client, db, admin_user, make_book, loads):
+    book = make_book(title="The Glass Orchard")
+    _turns(db, admin_user[0], book, _at(FIRST, 22), 10, fraction=0.1)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 600
+
+    _turns(db, admin_user[0], book, _at(FIRST, 22, 10), 5, fraction=0.2)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["seconds"] == 900
+    assert len(loads) == 2
+
+
+def test_each_way_of_cutting_days_has_its_own_history(client, db, admin_user, make_book, loads):
+    book = make_book(title="The Glass Orchard")
+    _read(db, admin_user[0], book, _at(FIRST, 26), 10)      # 02:00 UTC on 2 May
+
+    assert len(_get(client, "/sittings", day="2026-05-01")["sittings"]) == 1
+    # Five hours west of UTC it is 21:00 on 1 May; five hours east, 07:00 on 2 May.
+    assert len(_get(client, "/sittings", day="2026-05-01", tz_offset=300)["sittings"]) == 1
+    assert len(_get(client, "/sittings", day="2026-05-02", tz_offset=-300)["sittings"]) == 1
+    assert _get(client, "/sittings", day="2026-05-01", tz_offset=-300)["sittings"] == []
+    assert len(loads) == 3
+
+
+def test_a_bedtime_set_later_needs_no_new_read_of_the_rows(client, db, admin_user, make_book, loads):
+    user, _ = admin_user
+    book = make_book(title="The Glass Orchard")
+    _chapters(db, book)
+    _read(db, user, book, _at(FIRST, 22, 30), 60, page=90)
+    assert _get(client, "/sittings", day="2026-05-01")["sittings"][0]["threshold"] is None
+
+    db.add(ReadingBedtime(user_id=user.id, minutes=23 * 60, effective_from=FIRST))
+    db.flush()
+    sitting = _get(client, "/sittings", day="2026-05-01")["sittings"][0]
+    assert sitting["threshold"]["kind"] == "bedtime"
+    assert len(loads) == 1
+
+
+def test_only_the_own_history_is_served(client, db, admin_user, make_book, loads):
+    """Two users, one process: the kept history of one is never the other's."""
+    from backend.services import reading_depth
+    from backend.services.reading_day import DayCtx
+    user, _ = admin_user
+    other = User(username="mina", email="mina@example.com", hashed_password=hash_password("x" * 12),
+                 is_active=True, is_admin=False, role="member", must_change_password=False)
+    db.add(other)
+    db.flush()
+    book = make_book(title="The Glass Orchard")
+    _read(db, user, book, _at(FIRST, 22), 10)
+    _read(db, other, book, _at(FIRST, 20), 20)
+
+    day = DayCtx(0, None)
+    mine = reading_depth.ReadingDepth(db, user, day)
+    theirs = reading_depth.ReadingDepth(db, other, day)
+    assert [len(s.rows) for s in mine.sittings] == [10]
+    assert [len(s.rows) for s in theirs.sittings] == [20]
+    assert [len(s.rows) for s in reading_depth.ReadingDepth(db, user, day).sittings] == [10]
+    assert loads == [user.id, other.id]
+
+
 def test_signed_out(client):
     client.headers.pop("Authorization")
     for path in ("", "/sittings?day=2026-05-01", "/book/1"):

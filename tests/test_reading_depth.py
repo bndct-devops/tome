@@ -268,3 +268,46 @@ def test_usual_lights_out_takes_the_thirty_nights_before_and_no_afternoons():
     nights = {first + timedelta(days=i): (1200.0 if i < 10 else 1400.0) for i in range(40)}
     assert LightsOut(nights).usual(first + timedelta(days=40)) == 1400
     assert LightsOut({d: 1199.0 for d in nights}).usual(first + timedelta(days=40)) is None
+
+
+# ── The history kept between requests ────────────────────────────────────────
+
+def test_requests_that_arrive_together_wait_for_one_build(monkeypatch):
+    import threading
+    import time
+
+    from backend.services import reading_depth
+    from backend.services.reading_day import DayCtx
+
+    builds = []
+
+    def slow_build(db, user_id, day):
+        builds.append(user_id)
+        time.sleep(0.2)
+        return reading_depth._History(frozenset(), (), {}, reading_depth.LightsOut({}))
+
+    monkeypatch.setattr(reading_depth, "_build_history", slow_build)
+    monkeypatch.setattr(reading_depth, "_signature", lambda db, user_id: ("rows", 1))
+    day = DayCtx(0, None)
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(reading_depth._history(None, 7, day))) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert builds == [7]
+    assert len(got) == 8 and all(h is got[0] for h in got)
+
+
+def test_the_kept_histories_are_capped(monkeypatch):
+    from backend.services import reading_depth
+    from backend.services.reading_day import DayCtx
+
+    monkeypatch.setattr(reading_depth, "_build_history",
+                        lambda db, user_id, day: reading_depth._History(frozenset(), (), {}, reading_depth.LightsOut({})))
+    monkeypatch.setattr(reading_depth, "_signature", lambda db, user_id: ("rows", 1))
+    for user_id in range(reading_depth.HISTORY_CACHE_MAX + 5):
+        reading_depth._history(None, user_id, DayCtx(0, None))
+
+    assert len(reading_depth._history_cache) == reading_depth.HISTORY_CACHE_MAX
