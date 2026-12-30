@@ -196,7 +196,7 @@ export function DeepReading({ data, desktop, dim, sig }: Common) {
     },
   ]
   return (
-    <section ref={enter} data-box="deep" className={cn('min-w-0', dim)}>
+    <section ref={enter} data-box="deep" className={cn('min-w-0', desktop && 'flex flex-col self-stretch', dim)}>
       <Heading><Trans>Deep reading</Trans></Heading>
       {/* As tall without a number as with one: the number and a note of two lines. */}
       <div data-box="deep-lead" className="min-h-[86px]">
@@ -212,6 +212,8 @@ export function DeepReading({ data, desktop, dim, sig }: Common) {
           </>
         )}
       </div>
+      {/* On desktop the figures end level with the other half of the row, whatever its height. */}
+      {desktop && <div className="flex-1" />}
       <div data-box="deep-figs" className={cn('mt-4 border-t pt-4', HAIR)}><Figures box="deep" figs={figs} desktop={desktop} /></div>
     </section>
   )

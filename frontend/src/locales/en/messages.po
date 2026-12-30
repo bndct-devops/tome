@@ -11879,6 +11879,10 @@ msgstr "Read the QR code an offline KOReader device shows under TomeSync > Show 
 msgid "Read to the last page"
 msgstr "Read to the last page"
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Read until {until}"
+msgstr "Read until {until}"
+
 #: src/pages/SettingsPage.tsx
 msgid "Read-only"
 msgstr "Read-only"

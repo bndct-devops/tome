@@ -189,13 +189,17 @@ def test_the_newest_nights_come_with_every_range(client, db, admin_user, make_bo
     _read(db, user, book, _at(FIRST + timedelta(days=7), 24, 20), 10)   # ends 00:30
     _read(db, user, book, _at(FIRST + timedelta(days=8), 14, 0), 10)    # an afternoon is no night
 
-    assert _get(client, days=0)["one_more"]["recent_nights"] == ["23:00"] * 7 + ["00:30"]
+    week = [{"date": (FIRST + timedelta(days=i)).isoformat(), "until": "23:00"} for i in range(7)]
+    eight = week + [{"date": "2026-05-08", "until": "00:30"}]          # the night of the 8th, past midnight
+    assert _get(client, days=0)["one_more"]["recent_nights"] == eight
     # A range without reading still has them: the control sits under an empty chart too.
-    assert _get(client, start="2026-04-01", end="2026-04-02")["one_more"]["recent_nights"] == ["23:00"] * 7 + ["00:30"]
+    assert _get(client, start="2026-04-01", end="2026-04-02")["one_more"]["recent_nights"] == eight
 
     for i in range(9, 9 + 30):
         _read(db, user, book, _at(FIRST + timedelta(days=i), 21, 0), 10)    # ends 21:10
-    assert _get(client, days=0)["one_more"]["recent_nights"] == ["21:10"] * 30
+    recent = _get(client, days=0)["one_more"]["recent_nights"]
+    assert [n["until"] for n in recent] == ["21:10"] * 30
+    assert (recent[0]["date"], recent[-1]["date"]) == ("2026-05-10", "2026-06-08")
 
 
 def test_nights_without_a_line_to_read_past_are_measured_against_nothing(client, db, admin_user, make_book):

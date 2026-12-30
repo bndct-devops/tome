@@ -37,6 +37,7 @@ export interface DeepBlock {
   longest: { seconds: number; started_at: string; book_id: number | null; title: string | null } | null
   by_hour: DepthHour[]
 }
+export interface RecentNight { date: string; until: string }
 export interface OneMoreNight { date: string; count: number; until: string }
 export interface OneMoreBlock {
   count: number
@@ -46,8 +47,8 @@ export interface OneMoreBlock {
   bedtime: string | null
   /** What the nights of the range were measured against; a bedtime counts from the day it was set. */
   measured?: 'bedtime' | 'usual' | 'mixed' | null
-  /** Where the reading of the newest nights ended ("02:34"), oldest first, whatever the range. */
-  recent_nights?: string[]
+  /** The newest nights and where their reading ended, oldest first, whatever the range. */
+  recent_nights?: RecentNight[]
   past_seconds: number
   record: (OneMoreNight & { book_id: number | null; title: string | null }) | null
   by_night: OneMoreNight[]

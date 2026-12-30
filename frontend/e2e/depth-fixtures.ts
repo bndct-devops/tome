@@ -53,7 +53,7 @@ const day0 = () => new Date(Date.now() - 4 * 3_600_000)
 const daysAgo = (n: number) => { const d = day0(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Twelve nights: where their reading ended. Five of them at 23:30 or later. */
-export const RECENT_NIGHTS = ['22:10', '22:40', '22:55', '23:05', '23:10', '23:20', '23:25', '23:30', '23:50', '00:20', '00:50', '01:40']
+export const RECENT_NIGHTS = ['22:10', '22:40', '22:55', '23:05', '23:10', '23:20', '23:25', '23:30', '23:50', '00:20', '00:50', '01:40'].map((until, i) => ({ date: `2026-05-${String(i + 1).padStart(2, '0')}`, until }))
 
 /** An answer for a range of `days` (0: two years), with a night of more chapters about every third day. */
 export function depthAnswer(days: number, bookId: number, bedtime: string | null = null, measured: 'bedtime' | 'usual' | 'mixed' | null = 'usual'): DepthAnswer {

@@ -99,7 +99,12 @@ test.describe('with reading in Tome', () => {
     await expect(section(page, 'bedtime-hint')).toHaveText('With a bedtime, your reader asks at chapter ends after it.')
     await expect(section(page, 'bedtime-value')).toContainText('Off')
     // Twelve newest nights are marked on the track.
-    await expect(section(page, 'bedtime-track').locator('i')).toHaveCount(12)
+    await expect(section(page, 'bedtime-track').locator('[data-tip]')).toHaveCount(12)
+    // A mark says which night it is.
+    await section(page, 'bedtime-track').locator('[data-tip]').last().hover({ force: true })
+    await expect(page.getByRole('tooltip')).toContainText('Read until 01:40')
+    await expect(page.getByRole('tooltip')).toContainText('12 May 2026')
+    await page.mouse.move(0, 0)
     const width = (await section(page, 'bedtime-track').boundingBox())!.width
 
     // Switching it on starts at the usual lights-out, on the quarter hour.
@@ -107,7 +112,7 @@ test.describe('with reading in Tome', () => {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await expect(section(page, 'bedtime-value')).toContainText('00:45')
-    await expect(section(page, 'bedtime-value')).toContainText('2 of your last 12 nights ran later')
+    await expect(section(page, 'bedtime-hint')).toHaveText('2 of your last 12 nights ran later')
     await expect.poll(() => server.puts).toEqual(['00:45'])
     // The figures are asked for again, and the track did not change its width.
     await expect.poll(() => server.asked).toBeGreaterThan(before)
@@ -118,7 +123,7 @@ test.describe('with reading in Tome', () => {
     // The track sets the time; with the keyboard a quarter hour a step.
     await track.fill('210')
     await expect(section(page, 'bedtime-value')).toContainText('23:30')
-    await expect(section(page, 'bedtime-value')).toContainText('5 of your last 12 nights ran later')
+    await expect(section(page, 'bedtime-hint')).toHaveText('5 of your last 12 nights ran later')
     await expect.poll(() => server.puts).toEqual(['00:45', '23:30'])
     await track.press('ArrowLeft')
     await expect(section(page, 'bedtime-value')).toContainText('23:15')
@@ -127,6 +132,7 @@ test.describe('with reading in Tome', () => {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await expect(section(page, 'bedtime-value')).toContainText('Off')
+    await expect(section(page, 'bedtime-hint')).toHaveText('With a bedtime, your reader asks at chapter ends after it.')
     await expect.poll(() => server.puts).toEqual(['00:45', '23:30', '23:15', null])
   })
 

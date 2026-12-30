@@ -10616,6 +10616,10 @@ msgstr "Lee el código QR que muestra un dispositivo KOReader sin conexión en T
 msgid "Read to the last page"
 msgstr ""
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Read until {until}"
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 msgid "Read-only"
 msgstr "Solo lectura"

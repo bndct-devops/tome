@@ -11879,6 +11879,10 @@ msgstr ""
 msgid "Read to the last page"
 msgstr ""
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Read until {until}"
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 msgid "Read-only"
 msgstr ""

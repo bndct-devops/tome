@@ -10500,6 +10500,10 @@ msgstr "Lire le code QR affiché par un appareil KOReader hors ligne dans TomeSy
 msgid "Read to the last page"
 msgstr "Lus jusqu’à la dernière page"
 
+#: src/components/stats/depth/Bedtime.tsx
+msgid "Read until {until}"
+msgstr ""
+
 #: src/pages/SettingsPage.tsx
 msgid "Read-only"
 msgstr "Lecture seule"
