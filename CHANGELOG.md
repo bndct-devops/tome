@@ -6,6 +6,9 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+---
+## [3.6.0] - 2026-12-31 - "Ribbon"
+
 ### Added
 - **One more chapter.** Tome now counts the chapter ends you read straight
   past at night: every time you reached the end of a chapter after your usual
