@@ -97,7 +97,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     api.get<AuthUser>('/auth/me')
       .then(setUser)
-      .catch(() => localStorage.removeItem('tome_token'))
+      // A sign-in the server refuses is ended in api.ts (its 401). Any other
+      // failure says nothing about the sign-in: the server is restarting, the
+      // network dropped, or the browser cut the request off because the page
+      // was left (Safari reports that as an error). It is kept and asked
+      // about again on the next load.
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 

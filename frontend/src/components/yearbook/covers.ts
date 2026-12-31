@@ -11,7 +11,7 @@
 // picture) has no stage and always uses the original files.
 import { createContext } from 'react'
 import type { BookId, PageId } from './types'
-import { WALL_MIN, cardStrip, favourites, oneStar, type Model } from './model'
+import { WALL_MIN, cardStrip, favourites, oneMoreCover, oneStar, type Model } from './model'
 
 /** Where a cover sits. `big` is always the original file. */
 export type CoverSlot = 'big' | 'grid' | 'era' | 'strip'
@@ -86,6 +86,7 @@ export function pageCovers(m: Model, id: PageId): { id: BookId; slot: CoverSlot 
     case 'eras': add(m.eras.filter(e => !e.other).map(e => e.book), 'era'); break
     case 'binge': for (const x of (d.binges ?? []).slice(0, BINGE_ROWS)) add(x.books.slice(0, BINGE_STRIP), 'strip'); break
     case 'comeback': add([d.comeback?.book], 'big'); break
+    case 'onemore': add([oneMoreCover(d)], 'big'); break
     case 'fast': add([d.spans?.fastest?.book, d.spans?.longest?.book], 'big'); break
     case 'favs': add(favourites(d).slice(0, FAVS_SHOWN), 'big'); break
     case 'onestar': { const o = oneStar(d); add([o[0]?.book], 'big'); add(o.slice(1, ONESTAR_SHOWN).map(x => x.book), 'strip'); break }

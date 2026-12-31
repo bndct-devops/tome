@@ -138,6 +138,8 @@ export function buildModel(d: YearbookData): Model {
   push('binge', reading && !!bbig && bbig.volumes >= BINGE_MIN, hue(bbig?.books[0]), firstCover(bbig?.books ?? []))
   push('comeback', reading && !!d.comeback && d.comeback.days >= COMEBACK_MIN_DAYS, hue(d.comeback?.book), d.comeback?.book ?? null)
   push('night', reading && !!d.night, 275, d.night?.book ?? null)
+  const omBook = oneMoreCover(d)
+  push('onemore', reading && !!d.one_more, hue(omBook, 275), omBook)
   push('pace', reading && !!p && p.dark_wpm != null && p.light_wpm != null && p.light_seconds >= PACE_MIN_SECONDS
     && p.dark_seconds >= PACE_MIN_SECONDS && Math.abs(p.dark_wpm / p.light_wpm - 1) >= PACE_MIN_DIFF,
   250, frv[Math.floor(frv.length / 2)]?.book ?? null)
@@ -153,6 +155,11 @@ export function buildModel(d: YearbookData): Model {
     d, book, cover, hue, reading, daysCounted, missed, frv, eras, mainEras, mainSeriesCount, isReturn, tinyEras, isMain: labelled, hasOtherEra, erasQualify,
     gapsQualify, picks, bbig, fan, nightShare, eveShare, pages,
   }
+}
+
+/** The cover of the one-more-chapter page: the record night's book, else the book that did it most. */
+export function oneMoreCover(d: YearbookData): BookId | null {
+  return d.one_more?.record?.book ?? d.one_more?.books[0]?.book ?? null
 }
 
 /** The covers of the Favourites page: the five-star books, else the top rated. */

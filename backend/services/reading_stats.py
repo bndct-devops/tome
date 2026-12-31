@@ -711,6 +711,29 @@ def compute_book_chapter_times(
     ]
 
 
+# A bin of the intensity curve is cut into this many slices to tell a stretch
+# that was read again from one that was only read across two days.
+REREAD_SLICES = 10
+
+
+def _reread_bins(slice_days: dict[int, set], bins: int) -> int:
+    """How many bins were read again on a later day.
+
+    A book read straight through over several evenings touches most bins on
+    one day only, but the bin an evening ends in is touched on two: the page
+    the reader stopped on, and often a page or two before it to find the way
+    back in. That is not a re-read. A bin counts when more than half of the
+    slices that were read at all were read on two or more days, and at least
+    two of them were."""
+    count = 0
+    for b in range(bins):
+        read = [slice_days[s] for s in range(b * REREAD_SLICES, (b + 1) * REREAD_SLICES) if s in slice_days]
+        twice = sum(1 for days in read if len(days) > 1)
+        if twice >= 2 and twice * 2 > len(read):
+            count += 1
+    return count
+
+
 def compute_book_page_intensity(
     db: Session,
     *,
@@ -752,7 +775,8 @@ def compute_book_page_intensity(
         return None
 
     curve = [0] * bins
-    bin_days: dict[int, set] = defaultdict(set)
+    # Reading days per slice of a bin (REREAD_SLICES to a bin), for the re-read count.
+    slice_days: dict[int, set] = defaultdict(set)
     day_ctx = DayCtx(tz_offset, tz_name)
     total_seconds = 0
     # "Latest" pagination = the most recent row's total_pages. NOT max():
@@ -775,15 +799,15 @@ def compute_book_page_intensity(
         if int(start_time or 0) >= latest_start:
             latest_start = int(start_time or 0)
             latest_total_pages = int(total_pages)
-        # reading-day bucket (page revisited on a different day ⇒ a re-read)
-        bin_days[b].add(day_ctx.py_day(int(start_time)).toordinal() if start_time else 0)
+        slice_days[min(int(frac * bins * REREAD_SLICES), bins * REREAD_SLICES - 1)].add(
+            day_ctx.py_day(int(start_time)).toordinal() if start_time else 0)
 
     # Coverage as a fraction-space interval union — pagination-robust — then
     # expressed against the latest pagination for the "X of Y pages" line.
     covered = _covered_fraction(page_pairs)
     pages_read = round(covered * latest_total_pages) if latest_total_pages else 0
     pct_read = min(round(covered * 100, 1), 100.0) if latest_total_pages else 0.0
-    reread_bins = sum(1 for days in bin_days.values() if len(days) > 1)
+    reread_bins = _reread_bins(slice_days, bins)
 
     return {
         "bins": bins,
@@ -792,7 +816,7 @@ def compute_book_page_intensity(
         "total_pages": latest_total_pages,
         "pages_read": pages_read,
         "pct_read": pct_read,           # distinct pages read ÷ total (capped 100)
-        "reread_bins": reread_bins,     # bins revisited on a later day
+        "reread_bins": reread_bins,     # bins mostly read again on a later day
     }
 
 

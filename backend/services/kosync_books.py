@@ -451,15 +451,17 @@ def hand_over(db: Session, user: User, old_book_id: Optional[int], new_book_id: 
 
 def _move_plugin_reading(db: Session, user_id: int, old_book_id: int, new_book_id: int) -> None:
     """What a plugin device recorded for this user on ``old_book_id`` (reading
-    sessions, position and its history, highlights) goes to ``new_book_id``.
-    Where both books hold the same thing, the newer position and the real
-    book's highlight stay. Does not commit."""
+    sessions, position and its history, highlights, the answers on the card at
+    a chapter end) goes to ``new_book_id``. Where both books hold the same
+    thing, the newer position and the real book's highlight stay. Does not
+    commit."""
+    from backend.models.chapter_stop import ChapterStop
     from backend.models.tome_sync import (
         Annotation, AnnotationTombstone, PositionHistory, ReadingSession, TomeSyncPosition,
     )
 
     db.flush()
-    for model in (ReadingSession, PositionHistory):
+    for model in (ReadingSession, PositionHistory, ChapterStop):
         db.query(model).filter(
             model.user_id == user_id, model.book_id == old_book_id,
         ).update({model.book_id: new_book_id}, synchronize_session=False)

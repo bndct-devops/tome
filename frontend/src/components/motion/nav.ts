@@ -8,6 +8,7 @@
 import { useCallback, type RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, onWrite } from '@/lib/api'
+import type { BookDepthAnswer } from '@/components/stats/depth/types'
 import {
   bookHeroSelector, findBookCover, findSeriesCover, openBookWithCover, openSeriesWithCover, previewState,
   seriesPreviewState, type BookPreview,
@@ -40,7 +41,7 @@ export const seriesPath = (name: string) => `/?tab=series&series_detail=${encode
 // book (or presses it, or a tap/Enter opens it) its page's requests start
 // then, not after the navigation, and the page mounts with whatever is in.
 
-export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series' | 'match'
+export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series' | 'depth' | 'match'
 export interface BookSeed {
   /** Answers already in. */
   values: Partial<Record<BookSeedKey, unknown>>
@@ -52,7 +53,7 @@ export interface BookSeed {
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
-export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series' | 'match'>, string> {
+export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series' | 'depth' | 'match'>, string> {
   return {
     book: `/books/${id}`,
     status: `/books/${id}/status`,
@@ -63,6 +64,8 @@ export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, '
     estimate: `/books/${id}/estimate?tz_offset=${tzOffset()}`,
   }
 }
+/** How the book was read (page turns): its deep reading and its one more chapter figures. */
+export const fetchBookDepth = (id: number | string) => api.get<BookDepthAnswer>(`/stats/depth/book/${id}?tz_offset=${tzOffset()}`)
 export const libraryMatchUrl = (id: number | string) => `/books/${id}/library-match`
 export const seriesDetailUrl = (name: string) => `/books/series-detail?name=${encodeURIComponent(name)}`
 /** The hero's full-size cover for a book answer. */
@@ -75,6 +78,7 @@ export function fetchBookSeed(id: number | string): BookSeed {
   const book = pending.book as Promise<{ id: number; status?: string; series?: string | null; cover_path?: string | null; updated_at: string }>
   pending.series = book.then(b =>
     b.series ? api.get<{ books?: unknown[] }>(seriesDetailUrl(b.series)).then(d => d.books ?? []) : [])
+  pending.depth = fetchBookDepth(id)
   // Only a book without a file has a library book to look for.
   pending.match = book.then(b => (b.status === 'no_file' ? api.get(libraryMatchUrl(id)) : null))
   book.then(b => { if (b.cover_path) new Image().src = heroCoverSrc(b) }, () => {})

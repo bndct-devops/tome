@@ -29,6 +29,8 @@ from backend.api import kosync_stats
 from backend.api import crosspoint
 from backend.api import tome_sync
 from backend.api import stats
+from backend.api import reading_depth as reading_depth_api
+from backend.api import chapter_stops as chapter_stops_api
 from backend.api import reading_calendar as reading_calendar_api
 from backend.api import yearbook as yearbook_api
 from backend.api import meta as meta_api
@@ -1244,6 +1246,9 @@ def create_app(frontend_dist: Path | None = None) -> FastAPI:
     app.include_router(tome_sync.router, prefix="/api")
     app.include_router(reading_calendar_api.router, prefix="/api")
     app.include_router(yearbook_api.router, prefix="/api")
+    app.include_router(reading_depth_api.router, prefix="/api")
+    app.include_router(chapter_stops_api.router, prefix="/api")
+    app.include_router(chapter_stops_api.plugin_router, prefix="/api")
     app.include_router(stats.router, prefix="/api")
     app.include_router(quick_connect.router, prefix="/api")
     app.include_router(admin_duplicates.router, prefix="/api")

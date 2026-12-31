@@ -71,6 +71,16 @@ def anyio_backend():
 
 
 @pytest.fixture(autouse=True, scope="function")
+def _reset_reading_history():
+    """The reading history kept between requests is per server process; every
+    test has its own data under the same user ids."""
+    from backend.services import reading_depth
+    reading_depth.clear_history_cache()
+    yield
+    reading_depth.clear_history_cache()
+
+
+@pytest.fixture(autouse=True, scope="function")
 def _reset_login_throttle():
     """Failed logins in one test must not make a later test back off."""
     from backend.core.login_throttle import throttle

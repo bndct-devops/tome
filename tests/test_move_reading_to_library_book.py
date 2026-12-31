@@ -31,6 +31,7 @@ from backend.core.database import Base, _set_wal_mode, get_db, init_fts
 from backend.core.security import create_access_token, hash_password
 from backend.models.audit_log import AuditLog
 from backend.models.book import BOOK_NO_FILE, Book
+from backend.models.chapter_stop import ChapterStop
 from backend.models.ko_stats import KoStatsBookMatch, PageStat
 from backend.models.kosync import BookMove, KOSyncDocumentMap, KOSyncUser, KOSyncDocumentMeta, OPDSPendingLink, ReadingHistory
 from backend.models.library import Library
@@ -304,6 +305,24 @@ def test_what_the_plugin_recorded_moves_and_the_old_id_answers(db, client, admin
     r = client.put(f"/api/tome-sync/position/{old_id}", headers=plugin,
                    json={"progress": XP, "percentage": 0.35, "device": "Kindle"})
     assert r.status_code == 200 and r.json()["book_id"] == real.id
+
+
+def test_the_answers_on_the_chapter_card_move_with_the_reading(db, client, admin_user, make_book, plugin_entry):
+    """An answer keeps its book: the entry's goes to the library book, and one
+    given in another book stays there."""
+    user, web, plugin, old_id = plugin_entry
+    real, other = make_book(title=IN_LIBRARY, author=AUTHOR), make_book(title="The Glass Ferry", author=AUTHOR)
+    now = int(time.time())
+    r = client.post("/api/tome-sync/chapter-stops", headers=plugin, json={"events": [
+        {"uuid": "1" * 36, "book_id": old_id, "at": now - 900, "choice": "more"},
+        {"uuid": "2" * 36, "book_id": old_id, "at": now - 400, "choice": "night"},
+        {"uuid": "3" * 36, "book_id": other.id, "at": now - 100, "choice": "more"}]})
+    assert r.status_code == 200 and r.json()["stored"] == 3, r.text
+
+    assert _move(client, old_id, real.id, headers=web).status_code == 200
+    db.expire_all()
+    assert sorted((s.event_uuid[0], s.book_id) for s in db.query(ChapterStop).filter_by(user_id=user.id)) == [
+        ("1", real.id), ("2", real.id), ("3", other.id)]
 
 
 def test_imported_page_statistics_move_once(db, client, admin_user, make_book):

@@ -5,7 +5,7 @@ import { AnimatePresence, m } from 'motion/react'
 import {
   Maximize2, Download, Edit2, X, Trash2, Loader2, Sparkles, Library as LibraryIcon, Check,
   ChevronLeft, ChevronRight, StickyNote, ChevronDown, Play, Link2, RefreshCw,
-  Plus, TrendingUp, TrendingDown, Minus, History as HistoryIcon, Share2, Eye,
+  History as HistoryIcon, Share2, Eye,
   ExternalLink, CalendarCheck,
 } from 'lucide-react'
 import { useAuth, isAdmin, isMember } from '@/contexts/AuthContext'
@@ -14,7 +14,6 @@ import { refreshDeviceInventories, useDeviceInventories } from '@/lib/deviceBook
 import { useToast } from '@/contexts/ToastContext'
 import { FinishByPill } from '@/components/goals/FinishByPill'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { t, plural } from '@lingui/core/macro'
 import { MetadataFetchModal } from '@/components/MetadataFetchModal'
 import { CoverPickerModal } from '@/components/CoverPickerModal'
 import { PositionHistoryModal } from '@/components/PositionHistoryModal'
@@ -27,20 +26,26 @@ import { CoverImage } from '@/components/CoverImage'
 import { AutocompleteInput } from '@/components/AutocompleteInput'
 import { AppShell } from '@/components/AppShell'
 import { QuickLook } from '@/components/QuickLook'
-import { Glide, GlideGroup, PageBody, SectionTitle, Stat, StatStrip, Field, Pill, Input, Select, Swap, Textarea, FormLabel, INPUT_CLASS, PRESS, PRESS_LABEL } from '@/components/page'
+import { Glide, GlideGroup, PageBody, SectionTitle, Field, Pill, Input, Select, Swap, Textarea, FormLabel, INPUT_CLASS, PRESS, PRESS_LABEL } from '@/components/page'
 import { BookLink, CoverLift, EASE, EASE_CSS, Pop, RunningNumber, SeriesLink, Unfold, listItem, useBookNav, useSeriesNav, type BookPreview } from '@/components/motion'
-import { bookRequests, dropBookSeed, fetchBookSeed, heroCoverSrc, hintSeries, libraryMatchUrl, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
-import { ModalShell, isModalOpen } from '@/components/ModalShell'
+import { bookRequests, dropBookSeed, fetchBookDepth, fetchBookSeed, heroCoverSrc, hintSeries, libraryMatchUrl, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
+import { isModalOpen } from '@/components/ModalShell'
 import { NamedIcon } from '@/lib/icons'
 import { coverSrc } from '@/lib/covers'
 import { isPlainClick, readPreview } from '@/lib/coverTransition'
-import { SessionLog, SessionLogHint } from '@/components/stats/SessionLog'
-import { InfoHint } from '@/components/InfoHint'
+import { TipLayer } from '@/components/stats/kit/TipLayer'
+import { BookTabs } from '@/components/bookReading/BookTabs'
+import { PANES, useSwipe, type Pane } from '@/components/bookReading/panes'
+import { ManualLogControls } from '@/components/bookReading/ManualLog'
+import { ReadingFacts } from '@/components/bookReading/ReadingFacts'
+import { AllReaders, ReadingTab } from '@/components/bookReading/ReadingTab'
+import type { ReadingStatsResponse } from '@/components/bookReading/types'
+import type { BookDepthAnswer } from '@/components/stats/depth/types'
 import { api } from '@/lib/api'
 import type { BookBrief, BookDetail, BookFile, Library as LibraryType, LibraryMatch, LikelyBook, BookStatus, ReadingStatus } from '@/lib/books'
 import { formatBytes } from '@/lib/books'
 import { useBookTypes } from '@/lib/bookTypes'
-import { progressPercent, cn, formatDuration, formatDate } from '@/lib/utils'
+import { progressPercent, cn } from '@/lib/utils'
 import { describePace, formatEstimateDays, formatEstimateHours, type BookEstimate, type EstimatePace } from '@/lib/backlog'
 
 // The large cover (a click on the page cover): its own chunk, asked for ahead
@@ -67,98 +72,6 @@ interface Annotation {
   color: string | null
   datetime: string | null
   updated_at: string
-}
-
-export interface BookReadingStats {
-  total_seconds: number
-  // Reconciled sitting count: recorded web/manual sessions plus gap-clustered
-  // imported KOReader history - exactly the rows the session log lists.
-  sessions: number
-  pages_turned: number
-  avg_session_seconds: number
-  pace_pages_per_min: number | null
-  first_read: string | null
-  last_read: string | null
-  finished_at: string | null
-  progress: number | null
-  status: string
-  session_timeline: { date: string; seconds: number; pages: number; progress_pct: number | null }[]
-  by_source: { device: string; seconds: number; sessions: number }[]
-  momentum: { recent_seconds: number; prior_seconds: number; delta_pct: number | null; direction: string } | null
-  estimated_finish_seconds: number | null
-  estimated_finish_date: string | null
-  // Reading seconds per local hour of day (24 values) and the longest sitting: the cover card's back.
-  hour_seconds: number[]
-  longest_session_seconds: number | null
-}
-
-export interface BookIntensity {
-  bins: number
-  curve: number[]
-  total_seconds: number
-  total_pages: number
-  pages_read: number
-  pct_read: number
-  reread_bins: number
-}
-
-interface ChapterSitting {
-  start_ts: number
-  end_ts: number
-}
-
-export interface ChapterTime {
-  idx: number
-  title: string
-  start_fraction: number
-  end_fraction: number
-  seconds: number
-  sittings: ChapterSitting[]
-}
-
-// When a chapter was actually read, honest about sittings:
-//   one sitting  → "Jun 2, 17:40 - 18:54"
-//   two or three → "Jun 2 17:40-18:10 · Jun 3 21:00-21:34"
-//   more         → "5 sittings · Jun 2 - Jun 8"
-function chapterReadSpan(c: ChapterTime): string {
-  const s = c.sittings
-  if (!s || s.length === 0) return ''
-  const day = (ts: number) =>
-    new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  const clock = (ts: number) =>
-    new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  if (s.length === 1) {
-    const d = day(s[0].start_ts), from = clock(s[0].start_ts), to = clock(s[0].end_ts)
-    return t`read ${d}, ${from} to ${to}`
-  }
-  if (s.length <= 3) {
-    const span = s.map(x => `${day(x.start_ts)} ${clock(x.start_ts)}-${clock(x.end_ts)}`).join(' · ')
-    return t`read ${span}`
-  }
-  const count = s.length, from = day(s[0].start_ts), to = day(s[s.length - 1].end_ts)
-  return t`${count} sittings · ${from} to ${to}`
-}
-
-// Short variant for the line-chart tooltip (dates only, no clock times).
-function chapterReadSpanShort(c: ChapterTime): string {
-  const s = c.sittings
-  if (!s || s.length === 0) return ''
-  const day = (ts: number) =>
-    new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  const a = day(s[0].start_ts)
-  const b = day(s[s.length - 1].end_ts)
-  return a === b ? t`read ${a}` : t`read ${a} to ${b}`
-}
-
-interface ReadingStatsResponse {
-  own: BookReadingStats
-  aggregate: {
-    total_seconds: number
-    total_sessions: number
-    distinct_readers: number
-  } | null
-  intensity: BookIntensity | null
-  chapters: ChapterTime[] | null
 }
 
 interface KosyncUnlinkedDoc {
@@ -193,7 +106,7 @@ async function downloadFile(book: BookDetail, f: BookFile) {
   const resp = await fetch(`/api/books/${book.id}/download/${f.id}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- internal, the caller toasts its own message
+   
   if (!resp.ok) throw new Error('download failed')
   const blob = await resp.blob()
   const url = URL.createObjectURL(blob)
@@ -434,6 +347,7 @@ function estimateFromPace(words: number, pace: EstimatePace): BookEstimate {
 export function BookDetailPage() {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
+  const [pane, setPane] = useState<Pane>('book')
   // Opened from a link that asked ahead: the page mounts with what is in.
   const [page, setPage] = useState<{ id: string | undefined; seed: Seed | null }>(() => {
     const s = id ? peekBookSeed(Number(id)) : null
@@ -454,11 +368,19 @@ export function BookDetailPage() {
   }, [id, page.id])
   const next = id && id !== page.id ? (readPreview(location.state, Number(id)) ?? { id: Number(id), title: '' }) : null
   // The shell stays across books (its sidebar asks nothing again); each book gets its own mount.
-  return <AppShell><BookDetailView key={page.id} id={page.id ?? ''} seed={page.seed} next={next} /></AppShell>
+  return (
+    <AppShell>
+      <BookDetailView key={page.id} id={page.id ?? ''} pane={pane} onPane={setPane} seed={page.seed} next={next} />
+      <TipLayer />
+    </AppShell>
+  )
 }
 
-function BookDetailView({ id, seed, next }: {
+function BookDetailView({ id, pane, onPane, seed, next }: {
   id: string
+  /** The tab the reader is on, kept from book to book. */
+  pane: Pane
+  onPane: (p: Pane) => void
   seed: Seed | null
   /** The book being moved to while its answers load: its preview takes the hero, the rest dims. */
   next: BookPreview | null
@@ -555,20 +477,21 @@ function BookDetailView({ id, seed, next }: {
   const [annotations, setAnnotations] = useState<Annotation[]>(() => seeded<Annotation[]>('annotations') ?? [])
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
+  const tabsId = useId()
+  // The side the shown tab was opened from; 0 until one is opened on this page.
+  const [turn, setTurn] = useState<1 | -1 | 0>(0)
   const [readingStats, setReadingStats] = useState<ReadingStatsResponse | null>(() => seeded<ReadingStatsResponse>('stats') ?? null)
+  const [depth, setDepth] = useState<BookDepthAnswer | null>(() => seeded<BookDepthAnswer>('depth') ?? null)
   const [estimate, setEstimate] = useState<BookEstimate | null>(() => { const e = seeded<BookEstimate>('estimate'); if (e) lastPace = { token: currentToken(), value: e.pace }; return e ?? null })
   // The late answers: the sections under the hero wait for them (or REVEAL_CAP_MS)
   // and arrive together, so none of them lands later and pushes the others.
-  const [settled, setSettled] = useState(() => ({ stats: known('stats'), annotations: known('annotations'), estimate: known('estimate') }))
+  const [settled, setSettled] = useState(() => ({ stats: known('stats'), annotations: known('annotations'), estimate: known('estimate'), depth: known('depth') }))
   const settle = (k: keyof typeof settled) => setSettled(v => (v[k] ? v : { ...v, [k]: true }))
   // A page handed its answers by the move from another book has waited already.
   const [capped, setCapped] = useState(() => !!seed?.waited)
   // Mounted with everything a block needs: it just appears with the page.
-  const [rise] = useState(() => !(known('book') && known('stats') && known('annotations')))
+  const [rise] = useState(() => !(known('book') && known('stats') && known('depth') && known('annotations')))
   const [riseRail] = useState(() => rise || !known('estimate'))
-  // Per-book session list (#150) - collapsed by default; the always-available
-  // place to trim/delete a runaway session (the Stats tiles are removable).
-  const [sessionsOpen, setSessionsOpen] = useState(false)
   const [showPositionHistory, setShowPositionHistory] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [editingNoteId, setEditingNoteId] = useState<number | string | null>(null)
@@ -599,6 +522,28 @@ function BookDetailView({ id, seed, next }: {
     next: { id: number; title: string; series_index?: number } | null
     mode: 'series' | 'author' | null
   } | null>(() => seeded('adjacent') ?? null)
+
+  // The late answers in order: past the cap a part never lands above one already shown.
+  const below = (settled.stats && settled.depth && settled.annotations) || capped
+  const statsIn = settled.stats
+  const depthIn = statsIn && settled.depth
+  const notesIn = depthIn && settled.annotations
+  // The tabs this book has. A tab kept from the last book that this one lacks shows the book.
+  const hasReading = !!readingStats && readingStats.own.sessions > 0
+  const panes = PANES.filter(p => p === 'book' || (p === 'reading' ? depthIn && hasReading : notesIn && annotations.length > 0))
+  // The kept tab may still turn out to be there: its place waits rather than showing the book first.
+  const paneWaits = !panes.includes(pane) && (pane === 'reading' ? !depthIn : pane === 'highlights' && !notesIn)
+  const shown: Pane = panes.includes(pane) ? pane : 'book'
+  // A row drawn while answers were still out stays, so nothing under it moves up.
+  const [rowHeld, setRowHeld] = useState(false)
+  if (below && !notesIn && !rowHeld) setRowHeld(true)
+  const tabRow = panes.length > 1 || rowHeld
+  const goPane = (to: Pane) => {
+    if (to === shown) return
+    setTurn(panes.indexOf(to) > panes.indexOf(shown) ? 1 : -1)
+    onPane(to)
+  }
+  const swipe = useSwipe(d => { const to = panes[panes.indexOf(shown) + d]; if (to) goPane(to) })
 
   const isDirty = editing && book != null && JSON.stringify(draft) !== JSON.stringify(book)
   // Same rule as the server: an admin changes any book, a member only the
@@ -691,7 +636,7 @@ function BookDetailView({ id, seed, next }: {
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [book?.description, editing, descExpanded, descMoving, loading, devicesIn, matchIn, settled, capped])
+  }, [book?.description, editing, descExpanded, descMoving, loading, devicesIn, matchIn, settled, capped, shown])
 
   const bookIn = book != null
   useEffect(() => {
@@ -765,7 +710,7 @@ function BookDetailView({ id, seed, next }: {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [navigate, book, editing, canEdit, quickLookId, libMenuOpen, downloadMenuOpen, kosyncPickerOpen, confirmDelete, swapping])
+  }, [navigate, book, editing, canEdit, quickLookId, libMenuOpen, downloadMenuOpen, kosyncPickerOpen, confirmDelete, swapping, shown])
 
   useEffect(() => {
     if (!id) return
@@ -774,7 +719,7 @@ function BookDetailView({ id, seed, next }: {
     document.querySelector('main')?.scrollTo(0, 0)
     const urls = bookRequests(id)
     // An answer that came with the page is in its state already; one on its way is taken, not asked again.
-    const load = <T,>(k: Exclude<SeedKey, 'series' | 'match'>): Promise<T> | null =>
+    const load = <T,>(k: Exclude<SeedKey, 'series' | 'depth' | 'match'>): Promise<T> | null =>
       known(k) ? null : ((seed?.pending[k] as Promise<T> | undefined) ?? api.get<T>(urls[k]))
     load<BookDetail>('book')
       ?.then(b => { setBook(b); setDraft(b); setLocalLibIds(b.library_ids ?? []) })
@@ -794,6 +739,7 @@ function BookDetailView({ id, seed, next }: {
       .catch(() => {})  // KOSync is optional - silent fail is fine
     load<Annotation[]>('annotations')?.then(setAnnotations).catch(() => {}).finally(() => settle('annotations'))
     load<ReadingStatsResponse>('stats')?.then(setReadingStats).catch(() => {}).finally(() => settle('stats'))
+    if (!known('depth')) ((seed?.pending.depth as Promise<BookDepthAnswer> | undefined) ?? fetchBookDepth(id)).then(setDepth).catch(() => {}).finally(() => settle('depth'))
     const paceToken = currentToken()
     load<BookEstimate>('estimate')?.then(e => { lastPace = { token: paceToken, value: e.pace }; setEstimate(e) }).catch(() => {}).finally(() => settle('estimate'))
     const cap = setTimeout(() => setCapped(true), REVEAL_CAP_MS)
@@ -975,6 +921,8 @@ function BookDetailView({ id, seed, next }: {
     setDraftTags(book.tags.map(t => t.tag))
     setDraftBookTypeId(book.book_type_id ?? null)
     setEditing(true)
+    // The fields to edit are the book's own.
+    goPane('book')
     api.get<Facets>('/books/facets').then(setFacets).catch(() => toast.error(t`Failed to load facets`))
   }
   function cancelEdit() {
@@ -1101,7 +1049,7 @@ function BookDetailView({ id, seed, next }: {
     const short = descShortH.current || 4 * parseFloat(getComputedStyle(el).lineHeight)
     const to = open ? el.scrollHeight : short
     el.style.overflow = 'hidden'
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS easing
+     
     const run = el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 220, easing: EASE_CSS })
     descRun.current = run
     run.onfinish = () => {
@@ -1112,8 +1060,10 @@ function BookDetailView({ id, seed, next }: {
     }
   }
 
-  const refreshStats = () =>
-    api.get<ReadingStatsResponse>(`/books/${id}/reading-stats?tz_offset=${new Date().getTimezoneOffset()}`).then(setReadingStats).catch(() => {})
+  const refreshStats = () => {
+    if (id) fetchBookDepth(id).then(setDepth).catch(() => {})
+    return api.get<ReadingStatsResponse>(`/books/${id}/reading-stats?tz_offset=${new Date().getTimezoneOffset()}`).then(setReadingStats).catch(() => {})
+  }
 
   async function deleteHighlight(annotationId: number | string) {
     try {
@@ -1147,17 +1097,10 @@ function BookDetailView({ id, seed, next }: {
     finally { setDownloadingId(null) }
   }
 
-  // The main column waits for its late answers (reading stats, highlights) so
-  // neither lands later and pushes the other; the rail also for the estimate.
-  const below = (settled.stats && settled.annotations) || capped
   // A book with a word count always gets an estimate: its slot is held (filled
   // at once from the last pace seen), so the rail need not wait for the answer.
   const pace = mine(lastPace)
   const shownEstimate = estimate ?? (book.word_count && pace ? estimateFromPace(book.word_count, pace) : null)
-  // Past the cap the sections still arrive in order: one never lands above one
-  // already shown (the reading blocks before highlights, both before the series).
-  const statsIn = settled.stats
-  const notesIn = statsIn && settled.annotations
   // On a phone the rail comes after the whole column, the series strip included.
   const belowRail = railBeside
     ? (below && (settled.estimate || !!book.word_count)) || capped
@@ -1167,8 +1110,6 @@ function BookDetailView({ id, seed, next }: {
   const readable = book.files.some(f => ['epub', 'cbz', 'cbr', 'pdf'].includes(f.format))
   const showProgress = progressPct != null && progressPct > 0 && bookStatus !== 'unread'
   const pctShown = Math.round(progressPercent(progressPct))
-  const own = readingStats?.own ?? null
-  const hasSessions = !!own && own.sessions > 0
   const typeLabel = bookTypes.find(bt => bt.id === book.book_type_id)?.label
   const seriesHref = book.series ? `/?tab=series&series_detail=${encodeURIComponent(book.series)}` : null
   const shortDay = (d: Date) => d.toLocaleDateString(i18n.locale, { month: 'short', day: 'numeric' })
@@ -1459,7 +1400,7 @@ function BookDetailView({ id, seed, next }: {
       {book.language && <Field label={t`Language`} value={book.language} />}
       {book.files.length > 0 && <Field label={t`Format`} value={book.files.map(f => f.format.toUpperCase()).join(', ')} />}
       {/* How long the whole book would take at your pace (#187). In-progress
-          books additionally get "Est. remaining" in the Reading section. */}
+          books additionally get "Est. remaining" among the reading facts. */}
       {shownEstimate?.seconds != null ? (
         <Field label={t`Est. read time`} value={
           <span title={[shownEstimate.days != null ? formatEstimateDays(shownEstimate.days) : null, describePace(shownEstimate.pace, shownEstimate.method)].filter(Boolean).join(' · ')}>
@@ -1548,13 +1489,22 @@ function BookDetailView({ id, seed, next }: {
       {fileLines}
     </div>
   )
-  const railDetails = (
+  const rail = (
     <m.aside className="order-3 mx-auto w-full max-w-[420px] lg:order-none lg:mx-0 lg:max-w-none lg:col-start-1 lg:row-start-2"
       initial={riseRail ? RISE_FROM : false} animate={RISE_TO}>
       <div className={dim} inert={!!next}>
-      <div className={cn(smallCaps, 'mb-3')}><Trans>Details</Trans></div>
-      <Swap id={editing ? 'edit' : 'view'}>{details}</Swap>
-      {genres && <Swap id={editing ? 'edit' : 'view'} className="mt-6">{genres}</Swap>}
+      {/* On "Your reading" the facts of the reading stand here in the same form. */}
+      <Swap id={shown === 'reading' ? 'reading' : 'book'}>
+      {paneWaits ? null : shown === 'reading' && readingStats ? (
+        <ReadingFacts own={readingStats.own} depth={depth} headClass={cn(smallCaps, 'mb-3')} />
+      ) : (
+        <>
+          <div className={cn(smallCaps, 'mb-3')}><Trans>Details</Trans></div>
+          <Swap id={editing ? 'edit' : 'view'}>{details}</Swap>
+          {genres && <Swap id={editing ? 'edit' : 'view'} className="mt-6">{genres}</Swap>}
+        </>
+      )}
+      </Swap>
       </div>
     </m.aside>
   )
@@ -1903,7 +1853,8 @@ function BookDetailView({ id, seed, next }: {
     </section>
   )
 
-  const readingSection = readingStats ? (
+  // A book nobody read yet has no reading tab: the way to log a session by hand stands here.
+  const unreadSection = readingStats ? (
     <section>
       <SectionTitle size={20} action={
         <Pill variant="quiet" className="-my-2 -mr-3" onClick={() => setShowPositionHistory(true)} title={t`Restore an earlier reading position after a bad sync`}>
@@ -1912,37 +1863,13 @@ function BookDetailView({ id, seed, next }: {
       }>
         <Trans>Reading</Trans>
       </SectionTitle>
-      {hasSessions && own ? (
-        <ReadingBody own={own} aggregate={readingStats.aggregate} bookId={Number(id)} onChange={refreshStats} />
-      ) : (
-        // No history yet: the manual-tracking entry point (paper / un-synced device).
-        <div className="mt-3 flex flex-col items-start gap-3">
-          <p className="max-w-[60ch] text-[15px] text-muted-foreground">
-            <Trans>No reading logged yet. Track time by hand, handy for a paper copy or a device that isn&apos;t synced.</Trans>
-          </p>
-          <ManualLogControls bookId={Number(id)} onChange={refreshStats} />
-        </div>
-      )}
-    </section>
-  ) : null
-
-  const sessionsSection = hasSessions && own ? (
-    <section>
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setSessionsOpen(o => !o)} aria-expanded={sessionsOpen}
-          className="flex items-center gap-2 text-left">
-          <h2 className="font-display text-[20px] font-bold leading-none text-foreground">
-            {(() => { const n = own.sessions; return <Trans>Sessions <span className="font-semibold text-muted-foreground">({n})</span></Trans> })()}
-          </h2>
-          <ChevronDown className={cn('h-5 w-5 text-muted-foreground transition-transform duration-200 ease-(--spring)', sessionsOpen && 'rotate-180')} />
-        </button>
-        <SessionLogHint />
+      <div className="mt-3 flex flex-col items-start gap-3">
+        <p className="max-w-[60ch] text-[15px] text-muted-foreground">
+          <Trans>No reading logged yet. Track time by hand, handy for a paper copy or a device that isn&apos;t synced.</Trans>
+        </p>
+        <ManualLogControls bookId={Number(id)} onChange={refreshStats} />
+        <AllReaders stats={readingStats} />
       </div>
-      <Unfold open={sessionsOpen}>
-        <div className="pt-4">
-          <SessionLog bookId={Number(id)} onChange={refreshStats} expected={own.sessions} />
-        </div>
-      </Unfold>
     </section>
   ) : null
 
@@ -2082,9 +2009,6 @@ function BookDetailView({ id, seed, next }: {
 
   return (
     <>
-      {/* Phones: the app-wide keyboard-shortcut button (App.tsx) sits over the
-          book's action pills, and a phone has no keyboard to use it with. */}
-      {/* eslint-disable-next-line lingui/no-unlocalized-strings -- CSS */}
       <PageBody width="wide">
         {/* The page header for a book: where you are on the left, the page's
             actions on the right. The hero's h1 is the title. */}
@@ -2099,27 +2023,39 @@ function BookDetailView({ id, seed, next }: {
           {railCover}
           <div className={MAIN_COL_CLS}>
             {hero}
-            {/* The sections arrive together once the late answers are in, rising a
-                little; arriving with the page from another book, they just show. */}
+            {/* What is under the title arrives together once the late answers are in,
+                rising a little; arriving with the page from another book, it just shows. */}
             {below && (
               <div className={dim} inert={!!next}>
-              <m.div className="flex flex-col gap-7" initial={rise ? RISE_FROM : false} animate={RISE_TO}>
-                {descriptionSection}
-                {statsIn && readingSection}
-                {statsIn && readingStats?.intensity && (
-                  <IntensityBlock data={readingStats.intensity} bookId={Number(id)} onChange={refreshStats} />
-                )}
-                {statsIn && readingStats?.chapters && readingStats.chapters.length > 0 && (
-                  <ChapterTimesBlock chapters={readingStats.chapters} />
-                )}
-                {statsIn && sessionsSection}
-                {notesIn && highlightsSection}
-                {notesIn && seriesSection}
-              </m.div>
+                <m.div className="flex flex-col gap-7" initial={rise ? RISE_FROM : false} animate={RISE_TO} {...swipe}>
+                  {tabRow && <BookTabs id={tabsId} panes={panes} shown={shown} highlights={annotations.length} onPick={goPane} />}
+                  {/* A tab's content comes in from the side it was opened from. */}
+                  <m.div
+                    key={shown}
+                    id={`${tabsId}-panel`}
+                    data-pane={shown}
+                    {...(tabRow ? { role: 'tabpanel', 'aria-labelledby': `${tabsId}-${shown}` } : {})}
+                    className="flex min-w-0 flex-col gap-7"
+                    initial={turn && !reduced() ? { x: turn * 28, opacity: 0.3 } : false}
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={{ duration: 0.2, ease: EASE }}
+                  >
+                    {paneWaits ? null : shown === 'highlights' ? highlightsSection
+                      : shown === 'reading' && readingStats ? (
+                        <ReadingTab stats={readingStats} depth={depth} bookId={Number(id)} onChange={refreshStats} onHistory={() => setShowPositionHistory(true)} />
+                      ) : (
+                        <>
+                          {descriptionSection}
+                          {statsIn && !hasReading && unreadSection}
+                          {notesIn && seriesSection}
+                        </>
+                      )}
+                  </m.div>
+                </m.div>
               </div>
             )}
           </div>
-          {belowRail && railDetails}
+          {belowRail && rail}
         </div>
       </PageBody>
 
@@ -2211,596 +2147,6 @@ function BookDetailView({ id, seed, next }: {
   )
 }
 
-// ── Reading stats sub-components ─────────────────────────────────────────────
-
-interface StatsLayoutProps {
-  own: BookReadingStats
-  aggregate: { total_seconds: number; total_sessions: number; distinct_readers: number } | null
-  bookId: number
-  onChange: () => void
-}
-
-/** Activity bars (minutes per reading day) + an optional progress lane below.
- *  The progress lane is the per-book "journey" - % complete over calendar time  - 
- *  drawn whenever the timeline carries 2+ progress points (the backend only
- *  emits progress_pct where a position is actually known). */
-export function ActivityChart({ timeline, bookId, onChange }: {
-  timeline: { date: string; seconds: number; pages: number; progress_pct?: number | null }[]
-  bookId?: number
-  onChange?: () => void
-}) {
-  const { t, i18n } = useLingui()
-  // Click-through: a bar opens that day's sessions for quick trim/delete  - 
-  // e.g. an accidentally imported sitting, without scrolling to the full log.
-  const [dayOpen, setDayOpen] = useState<string | null>(null)
-  // The day stays on screen while the dialog animates out.
-  const [shownDay, setShownDay] = useState<string | null>(null)
-  if (dayOpen && dayOpen !== shownDay) setShownDay(dayOpen)
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- ISO time suffix
-  const dayLabel = shownDay ? new Date(shownDay + 'T00:00:00').toLocaleDateString(i18n.locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''
-  if (timeline.length < 2) return null
-  // Real time axis: fill the calendar days between the first and last reading
-  // day with zero bars. Active-days-only bars, evenly spaced, misrepresent the
-  // span (two adjacent bars could be one day or a month apart) - and with 2-3
-  // reading days they rendered as giant full-width slabs. Capped at the last
-  // 365 days so a years-long log can't produce more bars than pixels.
-  const byDate = new Map(timeline.map(d => [d.date, d]))
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- ISO time suffix
-  const startD = new Date(timeline[0].date + 'T00:00:00')
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- ISO time suffix
-  const endD = new Date(timeline[timeline.length - 1].date + 'T00:00:00')
-  let days: typeof timeline = []
-  for (const d = new Date(startD); d <= endD; d.setDate(d.getDate() + 1)) {
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    days.push(byDate.get(key) ?? { date: key, seconds: 0, pages: 0 })
-  }
-  if (days.length > 365) days = days.slice(-365)
-  const max = Math.max(...days.map(d => d.seconds), 1)
-  const n = days.length
-  const first = days[0]
-  const last = days[days.length - 1]
-  const fmtDay = (iso: string) =>
-    new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  // Progress journey: % complete on each reading day, drawn as a slim lane below.
-  const hasJourney = days.some(d => d.progress_pct != null)
-  const lanePts = (days
-    .map((d, i) => (d.progress_pct != null
-      ? `${((i / (n - 1)) * 100).toFixed(2)},${(100 - d.progress_pct).toFixed(2)}`
-      : null))
-    .filter(Boolean) as string[])
-  const lastProgress = [...days].reverse().find(d => d.progress_pct != null)?.progress_pct ?? null
-  return (
-    // Always full card width - a narrower "day-sized bars" cap was tried and
-    // looked half-finished against the full-width card chrome. Big bars for a
-    // short history are fine; the gap-filled axis keeps the spacing honest.
-    <div className="flex flex-col">
-      <p className="text-[13px] text-muted-foreground/70 mb-1.5 shrink-0"><Trans>Activity</Trans></p>
-      {/* Fixed-height strip: flex-1 fill only works inside a sized flex parent,
-          and the hero wraps this in a plain div - flex-1 collapsed to 0px there
-          (bars rendered into no vertical space at all) */}
-      <div className="relative h-20">
-        {/* faint baseline rule */}
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-border/40" />
-        <div className={cn('absolute inset-0 flex items-end', n > 60 ? 'gap-px' : 'gap-1.5')}>
-          {days.map(d => {
-            const pct = d.seconds > 0 ? Math.max(d.seconds / max, 0.06) : 0
-            const mins = Math.round(d.seconds / 60)
-            const clickable = d.seconds > 0 && bookId != null
-            const dayStr = fmtDay(d.date)
-            const pages = d.pages, prog = d.progress_pct
-            const tip = t`${dayStr}: ${mins}m` +
-              (pages > 0 ? t`, ${pages} pages` : '') +
-              (prog != null ? t` · ${prog}% in` : '') +
-              (clickable ? t`, click for sessions` : '')
-            return (
-              <div
-                key={d.date}
-                className={cn(
-                  // Height runs to a new value after a log, trim or delete (not on arrival: the first paint has no "before").
-                  'flex-1 min-w-px bg-primary/60 hover:bg-primary transition-[background-color,height] duration-300 ease-(--spring) motion-reduce:transition-none rounded-t-sm',
-                  clickable && 'cursor-pointer',
-                )}
-                style={{ height: pct > 0 ? `${Math.round(pct * 100)}%` : '0%' }}
-                title={d.seconds > 0 ? tip : undefined}
-                onClick={clickable ? () => setDayOpen(d.date) : undefined}
-              />
-            )
-          })}
-        </div>
-      </div>
-      <div className="flex justify-between text-[13px] text-muted-foreground/50 mt-1 shrink-0">
-        <span>{first?.date ? fmtDay(first.date) : ''}</span>
-        <span>{last?.date ? fmtDay(last.date) : ''}</span>
-      </div>
-      {bookId != null && (
-        <ModalShell
-          open={dayOpen != null}
-          onClose={() => setDayOpen(null)}
-          eyebrow={<Trans>Sessions</Trans>}
-          title={dayLabel}
-          headerActions={<SessionLogHint />}
-          size="lg"
-          footer={<Pill variant="quiet" onClick={() => setDayOpen(null)}><Trans>Close</Trans></Pill>}
-        >
-          {shownDay && <SessionLog bookId={bookId} day={shownDay} onChange={onChange} />}
-        </ModalShell>
-      )}
-      {hasJourney && lanePts.length > 1 && (
-        <div className="mt-3">
-          <div className="flex items-center justify-between mb-1">
-            <span className="flex items-center gap-1">
-              <p className="text-[13px] text-muted-foreground/70"><Trans>Progress</Trans></p>
-              <InfoHint text={t`How far through the book you'd read by each date.`} />
-            </span>
-            {lastProgress != null && (
-              <p className="min-w-[3em] text-right text-[13px] proportional-nums text-muted-foreground/60"><RunningNumber value={Math.round(lastProgress)} className="proportional-nums" />%</p>
-            )}
-          </div>
-          <div className="relative h-7">
-            <div className="absolute bottom-0 left-0 right-0 h-px bg-border/40" />
-            <svg className="absolute inset-0 w-full h-full text-primary" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-              <polygon points={`0,100 ${lanePts.join(' ')} 100,100`} fill="currentColor" opacity={0.14} />
-              <polyline points={lanePts.join(' ')} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </svg>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Friendly label for a ReadingSession.device value.
-function sourceLabel(device: string): string {
-  if (!device || device === 'web-reader' || device === 'web') return t`Web reader`
-  if (device === 'manual') return t`Manual`
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- product name
-  if (device === 'koreader') return 'KOReader'
-  return device
-}
-
-const SOURCE_SHADES = ['bg-primary', 'bg-primary/65', 'bg-primary/40', 'bg-primary/25']
-
-// Where the reading time came from: a thin stacked bar + legend.
-export function SourceSplit({ sources }: { sources: { device: string; seconds: number; sessions: number }[] }) {
-  const total = sources.reduce((sum, s) => sum + s.seconds, 0)
-  // A single source is a full-width solid bar - pointless; only split when it splits.
-  if (total <= 0 || sources.length < 2) return null
-  return (
-    <div className="mt-4">
-      <p className="text-[13px] text-muted-foreground/70 mb-1.5"><Trans>Where you read</Trans></p>
-      {/* gap-px: adjacent primary shades are close - a hairline seam marks the split */}
-      <div className="flex gap-px h-2 rounded-full overflow-hidden bg-muted">
-        {sources.map((s, i) => (
-          <div
-            key={s.device}
-            className={cn(SOURCE_SHADES[Math.min(i, SOURCE_SHADES.length - 1)], 'transition-all')}
-            style={{ width: `${(s.seconds / total) * 100}%` }}
-            title={`${sourceLabel(s.device)}: ${formatDuration(s.seconds)}`}
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
-        {sources.map((s, i) => (
-          <div key={s.device} className="flex items-center gap-1.5">
-            <span className={cn('inline-block w-2 h-2 rounded-full', SOURCE_SHADES[Math.min(i, SOURCE_SHADES.length - 1)])} />
-            <span className="text-[13px] text-muted-foreground">{sourceLabel(s.device)}</span>
-            <span className="text-[13px] font-medium tabular-nums text-foreground">{formatDuration(s.seconds)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ── Reading intensity: per-page dwell across the book, from imported KOReader page-stats ─────
-
-export function IntensityBlock({ data, bookId, onChange }: { data: BookIntensity; bookId: number; onChange?: () => void }) {
-  const { t } = useLingui()
-  const max = Math.max(...data.curve, 1)
-  const finished = data.pct_read >= 99
-  const [confirmClear, setConfirmClear] = useState(false)
-  const [clearing, setClearing] = useState(false)
-  const clearImported = () => {
-    setClearing(true)
-    api.delete(`/books/${bookId}/imported-history`)
-      .then(() => { setConfirmClear(false); onChange?.() })
-      .catch(() => {})
-      .finally(() => setClearing(false))
-  }
-  return (
-    <section>
-      <ChartSectionTitle
-        title={<Trans>Reading intensity</Trans>}
-        hint={t`Where in the book your time went. Taller means more time spent on those pages.`}
-        foot={<>
-          <span className="font-medium tabular-nums text-foreground">{data.pages_read.toLocaleString()}</span>
-          {' '}{(() => { const totalPages = data.total_pages.toLocaleString(); return <Trans>of {totalPages} pages</Trans> })()}
-          {!finished && <span className="tabular-nums"> · {data.pct_read}%</span>}
-          {' · '}{(() => { const dur = formatDuration(data.total_seconds); return <Trans>{dur} on device</Trans> })()}
-        </>}
-        action={
-          <Pill variant="destructive" icon className="-my-2 -mr-2" onClick={() => setConfirmClear(o => !o)}
-            aria-label={t`Clear imported history`}
-            title={t`Clear imported history: remove this book's KOReader page data`}>
-            <Trash2 className="h-4 w-4" />
-          </Pill>
-        }
-      />
-      <Unfold open={confirmClear}>
-        <div className="flex flex-wrap items-center gap-2 pt-3 text-[14px]">
-          <span className="text-muted-foreground">
-            <Trans>Remove all of this book&apos;s imported KOReader history? Web and manual sessions stay. Reading it on the device again will re-import from there on.</Trans>
-          </span>
-          <Pill onClick={clearImported} disabled={clearing} className="bg-destructive text-white hover:bg-destructive/90">
-            {clearing ? t`Clearing…` : t`Clear`}
-          </Pill>
-          <Pill variant="quiet" onClick={() => setConfirmClear(false)}>
-            <Trans>Cancel</Trans>
-          </Pill>
-        </div>
-      </Unfold>
-      {/* Dwell across the book, 0% → 100%. Taller bar = more time spent there. */}
-      <div className="mt-4 relative h-16">
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-border/40" />
-        <div className="absolute inset-0 flex items-end gap-px">
-          {data.curve.map((secs, i) => {
-            const pct = secs > 0 ? Math.max(secs / max, 0.04) : 0
-            const at = Math.round((i / data.curve.length) * 100)
-            const dur = formatDuration(secs)
-            const tip = secs > 0 ? t`~${at}% in · ${dur}` : t`~${at}% in · not read`
-            return (
-              <div
-                key={i}
-                className="flex-1 min-w-px bg-primary/60 hover:bg-primary transition-colors rounded-t-[1px]"
-                style={{ height: pct > 0 ? `${Math.round(pct * 100)}%` : '0%' }}
-                title={tip}
-              />
-            )
-          })}
-        </div>
-      </div>
-      <div className="flex justify-between text-[13px] text-muted-foreground/50 mt-1">
-        <span>{t`start`}</span>
-        {data.reread_bins > 0 && (
-          <span className="text-muted-foreground/70">{plural(data.reread_bins, { one: '# stretch re-read', other: '# stretches re-read' })}</span>
-        )}
-        <span>{t`end`}</span>
-      </div>
-    </section>
-  )
-}
-
-// ── Time per chapter: page-stat dwell bucketed into the book's TOC boundaries ─────
-
-export function ChapterTimesBlock({ chapters }: { chapters: ChapterTime[] }) {
-  const { t } = useLingui()
-  const [showDetails, setShowDetails] = useState(false)
-  const max = Math.max(...chapters.map(c => c.seconds), 1)
-  const total = chapters.reduce((s, c) => s + c.seconds, 0)
-  return (
-    <section>
-      <ChartSectionTitle
-        title={<Trans>Time per chapter</Trans>}
-        hint={t`Device reading time mapped into the book's chapters. Hover the line for a chapter's time; a flat stretch hasn't been read on a synced device.`}
-        foot={(() => { const dur = formatDuration(total); const n = chapters.length; return <span className="tabular-nums">{t`${dur} across ${n} chapters`}</span> })()}
-      />
-      <ChapterLineChart chapters={chapters} />
-      <Unfold open={showDetails}>
-        <ul className="space-y-1.5 pt-3">
-          {chapters.map(c => (
-            <li
-              key={c.idx}
-              className="flex items-center gap-3 -mx-2 px-2 py-0.5 rounded-md hover:bg-muted/50 transition-colors"
-              title={[c.title, chapterReadSpan(c)].filter(Boolean).join(' · ')}
-            >
-              <span className="w-40 sm:w-56 shrink-0 truncate text-[13px] text-muted-foreground">
-                {c.title}
-              </span>
-              <span className="flex-1 h-2 rounded bg-muted/60 overflow-hidden">
-                <span
-                  className="block h-full rounded bg-primary/60"
-                  style={{ width: c.seconds > 0 ? `${Math.max(Math.round((c.seconds / max) * 100), 3)}%` : '0%' }}
-                />
-              </span>
-              <span className="w-14 shrink-0 text-right text-[13px] tabular-nums text-muted-foreground">
-                {c.seconds <= 0 ? '-' : c.seconds < 60 ? '<1m' : formatDuration(c.seconds)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Unfold>
-      <button
-        onClick={() => setShowDetails(v => !v)}
-        className="mt-3 text-[14px] font-medium text-primary hover:underline underline-offset-4"
-      >
-        {showDetails ? t`Hide details` : t`Show details`}
-      </button>
-    </section>
-  )
-}
-
-// Line/area rendering of time-per-chapter: one series, so no legend - the
-// block title names it. Hover snaps to the nearest chapter and shows a styled
-// tooltip (name + time) with a marker dot; both are HTML overlays positioned
-// in percent, because the SVG stretches (preserveAspectRatio="none") and
-// would distort anything drawn inside it.
-function ChapterLineChart({ chapters }: { chapters: ChapterTime[] }) {
-  const { t } = useLingui()
-  const W = 600, H = 80, PAD = 2
-  const n = chapters.length
-  const max = Math.max(...chapters.map(c => c.seconds), 1)
-  const [hover, setHover] = useState<number | null>(null)
-  const x = (i: number) => n === 1 ? W / 2 : PAD + (i / (n - 1)) * (W - 2 * PAD)
-  const y = (s: number) => H - PAD - (s / max) * (H - 2 * PAD)
-  const pts = chapters.map((c, i) => `${x(i).toFixed(1)},${y(c.seconds).toFixed(1)}`).join(' ')
-  const area = `${PAD},${H - PAD} ${pts} ${(W - PAD).toFixed(1)},${H - PAD}`
-
-  const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const frac = (e.clientX - rect.left) / rect.width
-    setHover(Math.min(Math.max(Math.round(frac * (n - 1)), 0), n - 1))
-  }
-  const h = hover !== null ? chapters[hover] : null
-  const hx = hover !== null ? (x(hover) / W) * 100 : 0
-  const hy = h ? (y(h.seconds) / H) * 100 : 0
-
-  return (
-    <div className="mt-3">
-      <div className="relative" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20 block" preserveAspectRatio="none" role="img" aria-label={t`Time per chapter, line view`}>
-          <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} className="stroke-border/60" strokeWidth="1" />
-          <polygon points={area} className="fill-primary/15" />
-          <polyline points={pts} className="stroke-primary/70 fill-none" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        {h && (
-          <>
-            <span
-              className="pointer-events-none absolute w-2 h-2 rounded-full bg-primary ring-2 ring-card -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${hx}%`, top: `${hy}%` }}
-            />
-            <div
-              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-card px-2.5 py-1.5 text-[13px] shadow-lg ring-1 ring-panel-ring"
-              style={{
-                left: `${Math.min(Math.max(hx, 10), 90)}%`,
-                top: `${Math.max(hy - 8, 0)}%`,
-                transform: 'translate(-50%, -100%)',
-              }}
-            >
-              <span className="text-foreground">{h.title}</span>
-              <span className="text-muted-foreground tabular-nums">
-                {' · '}{h.seconds <= 0 ? t`not read` : h.seconds < 60 ? '<1m' : formatDuration(h.seconds)}
-                {chapterReadSpanShort(h) && ` · ${chapterReadSpanShort(h)}`}
-              </span>
-            </div>
-          </>
-        )}
-      </div>
-      <div className="flex justify-between text-[13px] text-muted-foreground/50 mt-1">
-        <span><Trans>ch. 1</Trans></span>
-        <span><Trans>ch. {n}</Trans></span>
-      </div>
-    </div>
-  )
-}
-
-// ── Hero layout: large time-read headline + activity chart, bottom-pinned date/span stats ─────
-
-// Manual reading-log entry point: log a session by hand (paper / un-synced
-// device) and export the log. Used both in the stats hero and on books with no
-// reading history yet, so manual trackers always have a way in.
-export function ManualLogControls({ bookId, onChange, exportRows }: {
-  bookId: number
-  onChange: () => void
-  exportRows?: { date: string; seconds: number; pages: number; progress_pct: number | null }[]
-}) {
-  const { t } = useLingui()
-  const { toast } = useToast()
-  const [logging, setLogging] = useState(false)
-  const [minutes, setMinutes] = useState('')
-  const [pct, setPct] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  const submitLog = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const mins = parseFloat(minutes)
-    if (!mins || mins <= 0) return
-    setSaving(true)
-    try {
-      const body: { duration_minutes: number; end_progress?: number } = { duration_minutes: mins }
-      if (pct.trim() !== '') {
-        const p = parseFloat(pct)
-        if (!Number.isNaN(p)) body.end_progress = Math.min(Math.max(p / 100, 0), 1)
-      }
-      await api.post(`/books/${bookId}/sessions?tz_offset=${new Date().getTimezoneOffset()}`, body)
-      setMinutes(''); setPct(''); setLogging(false)
-      onChange()
-    } catch (e) {
-      toast.error((e as Error).message ?? t`Failed to log session`)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const exportSessions = (fmt: 'csv' | 'json') => {
-    const rows = exportRows ?? []
-    let content: string
-    let mime: string
-    if (fmt === 'csv') {
-      content = 'date,minutes,pages,progress_pct\n' +
-        rows.map(r => `${r.date},${Math.round(r.seconds / 60)},${r.pages},${r.progress_pct ?? ''}`).join('\n')
-      mime = 'text/csv'
-    } else {
-      content = JSON.stringify(rows, null, 2)
-      mime = 'application/json'
-    }
-    const blob = new Blob([content], { type: mime })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `reading-log-${bookId}.${fmt}`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
-  const canExport = exportRows != null && exportRows.length > 0
-
-  return (
-    <div>
-      <div className="-ml-3 flex flex-wrap items-center gap-1">
-        <Pill variant="quiet" onClick={() => setLogging(o => !o)} aria-expanded={logging}
-          className={cn(logging && 'bg-secondary text-foreground')}>
-          <Plus className="h-4 w-4" /> <Trans>Log session</Trans>
-        </Pill>
-        {canExport && (
-          <>
-            {/* eslint-disable-next-line lingui/no-unlocalized-strings -- file format names */}
-            <Pill variant="quiet" onClick={() => exportSessions('csv')} title={t`Export the reading log as CSV`}><Download className="h-4 w-4" />CSV</Pill>
-            {/* eslint-disable-next-line lingui/no-unlocalized-strings -- file format names */}
-            <Pill variant="quiet" onClick={() => exportSessions('json')} title={t`Export the reading log as JSON`}><Download className="h-4 w-4" />JSON</Pill>
-          </>
-        )}
-      </div>
-      <Unfold open={logging}>
-        <form onSubmit={submitLog} className="flex flex-wrap items-end gap-3 pt-3">
-          <div>
-            <FormLabel htmlFor={`log-minutes-${bookId}`}><Trans>Minutes</Trans></FormLabel>
-            <Input
-              id={`log-minutes-${bookId}`}
-              type="number" min="1" step="1" required autoFocus
-              value={minutes} onChange={e => setMinutes(e.target.value)}
-              className="w-24 tabular-nums"
-            />
-          </div>
-          <div>
-            <FormLabel htmlFor={`log-pct-${bookId}`} hint={t`optional`}><Trans>Progress %</Trans></FormLabel>
-            <Input
-              id={`log-pct-${bookId}`}
-              type="number" min="0" max="100" step="1"
-              value={pct} onChange={e => setPct(e.target.value)}
-              className="w-28 tabular-nums"
-            />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Pill variant="quiet" onClick={() => { setLogging(false); setMinutes(''); setPct('') }}>
-              <Trans>Cancel</Trans>
-            </Pill>
-            <Pill type="submit" variant="primary" disabled={saving || !minutes}>
-              {saving ? t`Saving…` : t`Add session`}
-            </Pill>
-          </div>
-        </form>
-      </Unfold>
-    </div>
-  )
-}
-
-function MomentumChip({ momentum }: { momentum: NonNullable<BookReadingStats['momentum']> }) {
-  const { t } = useLingui()
-  const Icon = momentum.direction === 'up' ? TrendingUp : momentum.direction === 'down' ? TrendingDown : Minus
-  const tone =
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes
-    momentum.direction === 'up' ? 'text-emerald-600 dark:text-emerald-400'
-      : momentum.direction === 'down' ? 'text-muted-foreground'
-        : 'text-muted-foreground'
-  const deltaStr = momentum.delta_pct != null ? `${momentum.delta_pct > 0 ? '+' : ''}${momentum.delta_pct}` : ''
-  const label = momentum.delta_pct != null
-    ? t`${deltaStr}% vs last week`
-    : t`new this week`
-  return (
-    <span
-      className={cn('flex items-center gap-1 text-[13px] font-medium', tone)}
-      title={(() => { const recent = formatDuration(momentum.recent_seconds); const prior = formatDuration(momentum.prior_seconds); return t`${recent} in the last 7 days vs ${prior} the week before` })()}
-    >
-      <Icon className="w-3.5 h-3.5" />
-      {label}
-    </span>
-  )
-}
-
-/** The Reading section's body: the numbers as a bare strip, the existing
- *  charts as they are, the dates as fields, then the manual log. */
-function ReadingBody({ own, aggregate, bookId, onChange }: StatsLayoutProps) {
-  const { t } = useLingui()
-  const h = Math.floor(own.total_seconds / 3600)
-  const m = Math.round((own.total_seconds % 3600) / 60)
-  const pace = own.pace_pages_per_min
-  const hours = (n: number) => { const h = Math.round(n); return t`${h}h` }
-
-  const dates: { label: string; value: string }[] = []
-  if (own.first_read) dates.push({ label: t`First read`, value: formatDate(own.first_read.slice(0, 10)) })
-  if (own.last_read) dates.push({ label: t`Last read`, value: formatDate(own.last_read.slice(0, 10)) })
-  if (own.finished_at) dates.push({ label: t({ message: 'Finished', context: 'reading' }), value: formatDate(own.finished_at.slice(0, 10)) })
-  if (own.session_timeline.length > 0) dates.push({ label: t`Reading days`, value: String(own.session_timeline.length) })
-  if (own.status === 'reading' && own.estimated_finish_seconds != null) {
-    dates.push({ label: t`Est. remaining`, value: formatDuration(own.estimated_finish_seconds) })
-  }
-  // Date at your recent per-day rate on this book; absent when it's paused.
-  if (own.status === 'reading' && own.estimated_finish_date) {
-    dates.push({ label: t`Est. finish`, value: formatDate(own.estimated_finish_date) })
-  }
-
-  return (
-    <div className="mt-5 flex flex-col gap-6">
-      <StatStrip cols={5} bordered={false} className="gap-y-6">
-        <Stat size={30} label={t`Time reading`}
-          value={h > 0 ? h : m} measure={h > 0 ? 'h' : 'min'}
-          format={h > 0 ? hours : undefined}
-          unit={h > 0 ? t`${m}m` : t`min`}
-          foot={own.momentum ? <MomentumChip momentum={own.momentum} /> : undefined} />
-        <Stat size={30} label={t`Sessions`} value={own.sessions} />
-        <Stat size={30} label={t`Pages`} value={own.pages_turned > 0 ? own.pages_turned : '-'} />
-        <Stat size={30} label={t`Avg session`} value={Math.round(own.avg_session_seconds / 60)} unit={t`min`} />
-        <Stat size={30} label={t`Pace`} value={pace ?? '-'} unit={pace != null ? t`pg/min` : undefined} />
-      </StatStrip>
-
-      {/* The charts, unchanged: activity on a real date axis, progress, where you read. */}
-      <div>
-        {own.session_timeline.length > 1 && (
-          <ActivityChart timeline={own.session_timeline} bookId={bookId} onChange={onChange} />
-        )}
-        {/* Current progress, only when the journey line doesn't actually render
-            (it needs 2+ progress points; a single point used to suppress BOTH,
-            leaving real progress displayed nowhere). Web books with a drawn line
-            show their % in its header, so this avoids two "Progress" rows. */}
-        {own.progress != null && own.progress > 0 &&
-          !(own.session_timeline.length > 1 &&
-            own.session_timeline.filter(d => d.progress_pct != null).length > 1) && (
-          <div className="mt-4">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[13px] text-muted-foreground/70"><Trans>Progress</Trans></span>
-              <span className="min-w-[3em] text-right text-[13px] font-medium proportional-nums text-foreground"><RunningNumber value={Math.round(own.progress * 100)} className="proportional-nums" />%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-(--spring)" style={{ width: `${Math.min(Math.round(own.progress * 100), 100)}%` }} />
-            </div>
-          </div>
-        )}
-        <SourceSplit sources={own.by_source} />
-      </div>
-
-      {dates.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
-          {dates.map(d => <Field key={d.label} label={d.label} value={<span className="tabular-nums">{d.value}</span>} />)}
-        </div>
-      )}
-
-      {/* Skip when the only reader is you: the line would just repeat the numbers.
-          Still shown when someone ELSE read a book you haven't touched. */}
-      {aggregate && (aggregate.distinct_readers > 1 || own.total_seconds === 0) && (
-        <p className="text-[13px] text-muted-foreground">
-          {(() => {
-            const dur = formatDuration(aggregate.total_seconds)
-            const days = plural(aggregate.total_sessions, { one: '# reading day', other: '# reading days' })
-            const readers = plural(aggregate.distinct_readers, { one: '# reader', other: '# readers' })
-            return t`All readers: ${dur} · ${days} · ${readers}`
-          })()}
-        </p>
-      )}
-
-      <ManualLogControls bookId={bookId} onChange={onChange} exportRows={own.session_timeline} />
-    </div>
-  )
-}
-
 function EditField({ label, value, onChange, type = 'text', placeholder = '' }: {
   label: string
   value: string
@@ -2813,22 +2159,6 @@ function EditField({ label, value, onChange, type = 'text', placeholder = '' }: 
     <div>
       <FormLabel htmlFor={id}>{label}</FormLabel>
       <Input id={id} type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
-    </div>
-  )
-}
-
-/** A section heading with the block's explainer beside it and an optional
- *  line of figures under it, for the reading charts. */
-function ChartSectionTitle({ title, hint, foot, action }: { title: ReactNode; hint: string; foot?: ReactNode; action?: ReactNode }) {
-  return (
-    <div>
-      <SectionTitle size={20} action={action}>
-        <span className="inline-flex items-center gap-2">
-          {title}
-          <span className="font-sans text-[14px] font-normal"><InfoHint text={hint} /></span>
-        </span>
-      </SectionTitle>
-      {foot && <div className="mt-2 text-[14px] text-muted-foreground">{foot}</div>}
     </div>
   )
 }

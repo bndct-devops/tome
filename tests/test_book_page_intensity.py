@@ -11,7 +11,7 @@ def test_none_without_pagestats(db, admin_user, make_book):
     assert compute_book_page_intensity(db, user_id=user.id, book_id=book.id) is None
 
 
-def test_curve_completion_and_reread(db, admin_user, make_book):
+def test_curve_and_completion(db, admin_user, make_book):
     user, _ = admin_user
     book = make_book()
     # 10-page book: dwell 60s on pages 1–5 (first half); page 1 revisited next day.
@@ -33,7 +33,8 @@ def test_curve_completion_and_reread(db, admin_user, make_book):
     assert it["curve"][0] == 90
     assert it["curve"][1:5] == [60, 60, 60, 60]
     assert sum(it["curve"][5:]) == 0
-    assert it["reread_bins"] == 1           # bin 0 read on two different days
+    # One page looked at again is no stretch read twice (see the tests below).
+    assert it["reread_bins"] == 0
 
 
 def test_pagination_change_is_robust(db, admin_user, make_book):
@@ -50,3 +51,57 @@ def test_pagination_change_is_robust(db, admin_user, make_book):
     assert it["curve"][0] == 100            # start of book
     assert it["curve"][79] == 100           # ~80% through
     assert it["total_pages"] == 100         # latest pagination wins as the denominator
+
+
+DAY = 86_400
+
+
+def _read(db, user, book, pages, day, total=500):
+    """One evening: these pages, a minute each."""
+    for n, page in enumerate(pages):
+        db.add(PageStat(user_id=user.id, book_id=book.id, page=page, total_pages=total,
+                        start_time=BASE + day * DAY + n * 60, duration_seconds=60, device="Kindle"))
+
+
+def test_a_book_read_straight_through_over_ten_evenings_has_no_stretch_read_twice(db, admin_user, make_book):
+    """Every evening begins on the page the last one ended on, and the two
+    pages before it are read again to find the way back in."""
+    user, _ = admin_user
+    book = make_book()
+    for evening in range(10):
+        first = evening * 50 + 1
+        _read(db, user, book, range(max(first - 2, 1), first + 50), evening)
+    db.flush()
+    it = compute_book_page_intensity(db, user_id=user.id, book_id=book.id)
+    assert it["pages_read"] == 500
+    assert it["reread_bins"] == 0
+
+
+def test_a_chapter_read_again_another_day_counts_as_read_twice(db, admin_user, make_book):
+    user, _ = admin_user
+    book = make_book()
+    _read(db, user, book, range(1, 201), 0)
+    _read(db, user, book, range(101, 131), 5)      # pages 101-130 again: three bins of ten pages
+    db.flush()
+    it = compute_book_page_intensity(db, user_id=user.id, book_id=book.id)
+    assert it["reread_bins"] == 3
+
+
+def test_a_stretch_read_again_in_another_font_size_still_counts(db, admin_user, make_book):
+    """KOReader counts the pages anew after a font change; the place in the book is the same."""
+    user, _ = admin_user
+    book = make_book()
+    _read(db, user, book, range(1, 201), 0)
+    _read(db, user, book, range(201, 261), 5, total=1000)   # the same 6% of the book, as 60 smaller pages
+    db.flush()
+    it = compute_book_page_intensity(db, user_id=user.id, book_id=book.id)
+    assert it["reread_bins"] == 3
+
+
+def test_a_stretch_read_twice_on_the_same_day_does_not_count(db, admin_user, make_book):
+    user, _ = admin_user
+    book = make_book()
+    _read(db, user, book, list(range(1, 101)) + list(range(41, 61)), 0)
+    db.flush()
+    it = compute_book_page_intensity(db, user_id=user.id, book_id=book.id)
+    assert it["reread_bins"] == 0

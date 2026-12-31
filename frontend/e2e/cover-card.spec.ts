@@ -32,11 +32,11 @@ test.describe('cover card', () => {
     await openCard(page, id)
 
     await expect(side(page)).toHaveAttribute('data-side', 'front')
-    await expect(page.getByText('Your reading')).toBeHidden()
+    await expect(side(page).getByText('Your reading')).toBeHidden()
     await page.getByRole('button', { name: 'Turn over' }).click()
     await expect(side(page)).toHaveAttribute('data-side', 'back')
     await expect(side(page)).toHaveAttribute('data-settled', '')
-    await expect(page.getByText('Your reading')).toBeVisible()
+    await expect(side(page).getByText('Your reading')).toBeVisible()
     await expect(page.locator('.cc-quote')).toContainText('Nobody on the Harrow road carried a light for themselves.')
     await expect(page.locator('.cc-tile')).toHaveCount(4)
 
@@ -81,7 +81,7 @@ test.describe('cover card', () => {
     // The description's first sentence is set as the hook (here it is the whole description).
     await expect(page.locator('.cc-hook')).toContainText('Every spring the sea comes')
     await expect(page.locator('.cc-foot')).toContainText('Lowtide Press')
-    await expect(page.getByText('Your reading')).toHaveCount(0)
+    await expect(side(page).getByText('Your reading')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Save as picture' })).toBeVisible()
   })
 

@@ -33,6 +33,10 @@ import { api } from '@/lib/api'
 import { cn, formatDuration } from '@/lib/utils'
 import type { StreakSummary } from '@/components/stats/shared'
 import { AttributedPagesMark } from '@/components/stats/AttributedPagesMark'
+import { CoverImage } from '@/components/CoverImage'
+import { wallClock } from '@/components/stats/depth/clock'
+import { SittingRow } from '@/components/stats/depth/SittingRow'
+import type { SittingsAnswer } from '@/components/stats/depth/types'
 import { coverSrc } from '@/lib/covers'
 import { firstJsDay, rowOfJsDay } from '@/lib/weekStart'
 
@@ -91,6 +95,8 @@ interface DayResponse {
   sittings: { book_id: number; start: number; end: number }[]
   streak: { day: number; length: number; start: string; end: string; is_best: boolean } | null
   is_month_best: boolean
+  // The day's sittings with page turns, oldest first (none without them), and the day's sums.
+  depth: SittingsAnswer
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
@@ -141,11 +147,11 @@ function ownCaches() {
   cacheToken = token
 }
 
-function ask<T>(path: string, store: (r: T) => void): Promise<unknown> {
+function ask<T>(path: string, store: (r: T) => void, get: (path: string) => Promise<T> = p => api.get<T>(p)): Promise<unknown> {
   if (asked.has(path)) return inflight.get(path) ?? Promise.resolve()
   asked.add(path)
   const token = currentToken()
-  const req = api.get<T>(path)
+  const req = get(path)
     // An answer for an account that is no longer the caches' owner is dropped.
     .then(r => { if (token !== cacheToken) return; store(r); cacheRev++; cacheSubs.forEach(f => f()) })
     // A failed answer may be asked again.
@@ -157,7 +163,13 @@ function ask<T>(path: string, store: (r: T) => void): Promise<unknown> {
 const loadMonth = (month: string) =>
   ask<MonthResponse>(`/stats/calendar?month=${month}&tz_offset=${tzOffset()}`, r => monthCache.set(month, r))
 const loadDay = (day: string) =>
-  ask<DayResponse>(`/stats/calendar/day?day=${day}&tz_offset=${tzOffset()}`, r => dayCache.set(day, r))
+  ask<DayResponse>(`/stats/calendar/day?day=${day}&tz_offset=${tzOffset()}`, r => dayCache.set(day, r), async path => {
+    // The page-turn sittings come with the day, so the card is drawn once, whole.
+    // Their failure leaves the day as it is without them.
+    const depth = api.get<SittingsAnswer>(`/stats/depth/sittings?day=${day}&tz_offset=${tzOffset()}`).catch(() => ({ sittings: [] }))
+    const r = await api.get<Omit<DayResponse, 'depth'>>(path)
+    return { ...r, depth: await depth }
+  })
 
 // A day under a resting pointer (or pressed) is asked before the click, so a
 // day away from the selection usually lands with it. A sweep across the grid
@@ -415,6 +427,9 @@ function Headline({ data, month }: { data: MonthResponse; month: string }) {
 // The desktop day card paints its own frame only once it has something to show.
 // No fade: it appears whole, and a switch only dims what is there.
 const CARD = 'rounded-[22px] bg-card'
+// The month grid's frame is rounded-xl, which this app sets to 14px (--radius-xl in index.css),
+// with a 1px border: its cells are clipped at 13px.
+const GRID_INNER_R = 13
 // The reader's week order (Settings › Week starts on); 2024-01-01 is a Monday, Dec 31, 2023 a Sunday.
 const weekdays = () => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i - (firstJsDay() === 0 ? 1 : 0)).toLocaleDateString(undefined, { weekday: 'short' }))
 const CELL = 'min-h-14 p-1.5 sm:min-h-24 sm:p-2'
@@ -442,6 +457,10 @@ function MonthGrid({ data, month, today, selected, fallback, held, onSelect, onJ
   const prevMonth = shiftMonth(month, -1), nextMonth = shiftMonth(month, 1)
   const prevCount = new Date(first.getFullYear(), first.getMonth(), 0).getDate()
   const trail = (7 - (lead + count) % 7) % 7
+  // The grid's frame is rounded and clips: the selection outline of a day in one of its four
+  // corners takes the frame's inner radius there, or the frame would cut the outline off.
+  const cells = lead + count + trail
+  const outlineCorners = (at: number) => [at === 0 ? GRID_INNER_R : 0, at === 6 ? GRID_INNER_R : 0, at === cells - 1 ? GRID_INNER_R : 0, at === cells - 7 ? GRID_INNER_R : 0] as const
   // Days of the neighbouring months that complete the first and last week; they jump there.
   const outside = (iso: string, n: number, col: number) => (
     <button key={iso} onClick={() => onJump(iso)} disabled={iso > today} aria-label={shortDay(iso)}
@@ -502,7 +521,7 @@ function MonthGrid({ data, month, today, selected, fallback, held, onSelect, onJ
             >
               {/* A 160 ms glide instead of the spring: it keeps up with a held arrow key. */}
               {isSelected && (
-                <Glide layoutId="cal-sel" radius={0} transition={held ? OUTLINE_HELD : OUTLINE}
+                <Glide layoutId="cal-sel" corners={outlineCorners(lead + i)} transition={held ? OUTLINE_HELD : OUTLINE}
                   className={cn('z-[1] shadow-[inset_0_0_0_1.5px_color-mix(in_oklch,var(--foreground)_28%,transparent)]', !selected && 'hidden lg:block')} />
               )}
               <span className="flex items-start justify-between gap-1">
@@ -715,6 +734,12 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
   const bookIdx = new Map(data.books.map((b, i) => [b.book_id, i]))
   const pastMidnight = data.sittings.some(s => s.end > midnight)
   const main = data.books[0]
+  const oneMore = data.depth.day?.one_more ?? 0
+  const oneMoreUntil = data.depth.day?.until
+  // Sittings the rows below already name are not listed a second time.
+  const drawn = (s: { book_id: number; start: number; end: number }) =>
+    data.depth.sittings.some(d => d.book_id === s.book_id && Date.parse(d.started_at) / 1000 < s.end && Date.parse(d.ended_at) / 1000 > s.start)
+  const plain = data.sittings.filter(s => !drawn(s))
   const finished = data.books.filter(b => b.finished)
   const started = data.books.filter(b => b.started && !b.finished)
 
@@ -741,7 +766,11 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
   }
   for (const b of finished) { const l = bookLabel(b); badges.push({ icon: CircleCheck, label: t`Finished ${l}` }) }
   for (const b of started) { const l = bookLabel(b); badges.push({ icon: BookOpen, label: t`Started ${l}` }) }
-  if (pastMidnight) badges.push({ icon: Moon, label: t`Past midnight` })
+  // The chapters read past lights-out say the same as "Past midnight", and more.
+  if (oneMore > 0 && oneMoreUntil) {
+    const until = wallClock(oneMoreUntil)
+    badges.push({ icon: Moon, label: plural(oneMore, { one: `# more chapter, until ${until}`, other: `# more chapters, until ${until}` }) })
+  } else if (pastMidnight) badges.push({ icon: Moon, label: t`Past midnight` })
 
   // No page count for the day (web reader sessions have none): leave pages
   // and speed out rather than show a 0 that reads like a measurement.
@@ -800,9 +829,14 @@ function DayCard({ day: dayProp, today, onClose }: { day: string | null; today: 
             <span key={h} className="absolute -translate-x-1/2" style={{ left: `${(h / 24) * 100}%` }}>{hhmm(axisStart + h * 3600)}</span>
           ))}
         </div>
-        <p className="mt-1 text-xs text-muted-foreground proportional-nums">
-          {data.sittings.map(s => `${hhmm(s.start)}\u00a0(${formatDuration(s.end - s.start).replace(/ /g, '\u00a0')})`).join(', ')}
-        </p>
+        {plain.length > 0 && <p className="mt-1 text-xs text-muted-foreground proportional-nums">
+          {plain.map(s => `${hhmm(s.start)}\u00a0(${formatDuration(s.end - s.start).replace(/ /g, '\u00a0')})`).join(', ')}
+        </p>}
+        {data.depth.sittings.length > 0 && (
+          <div className="mt-4 space-y-4">
+            {data.depth.sittings.map(s => <SittingRow key={`${s.book_id}-${s.started_at}`} sitting={s} title={data.books.length > 1 ? s.title : null} />)}
+          </div>
+        )}
       </div>
     </div>
     </CardFrame>
@@ -824,9 +858,9 @@ function DayBookRow({ b }: { b: DayBook }) {
   return (
     <BookLink book={{ id: b.book_id, title: b.title, author: b.author, series: b.series, series_index: b.series_index }}
       className="grid grid-cols-[48px_minmax(0,1fr)] gap-3 rounded-2xl bg-background p-3 transition-colors hover:bg-muted/40 touch-feedback">
-      {b.has_cover
-        ? <span data-cover-id={b.book_id} className="block h-[72px] w-12 overflow-hidden rounded-md shadow"><img src={coverUrl(b.book_id)} alt="" className="h-full w-full object-cover" /></span>
-        : <span className="grid h-[72px] w-12 place-items-center rounded-md bg-muted"><BookOpen className="h-4 w-4 text-muted-foreground" /></span>}
+      <span data-cover-id={b.has_cover ? b.book_id : undefined} className={cn('relative block h-[72px] w-12 overflow-hidden rounded-md', b.has_cover && 'shadow')}>
+        <CoverImage src={b.has_cover ? coverUrl(b.book_id) : null} alt="" iconClassName="h-4 w-4" />
+      </span>
       <div className="min-w-0">
         <p className="truncate font-display text-sm text-foreground">{b.title}</p>
         {b.series && <p className="truncate text-xs text-muted-foreground">{b.series}{b.series_index != null && ` #${+b.series_index}`}</p>}

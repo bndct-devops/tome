@@ -7,6 +7,44 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- **One more chapter.** Tome now counts the chapter ends you read straight
+  past at night: every time you reached the end of a chapter after your usual
+  lights-out and kept reading. Stats > Habits shows the count, the nights, your
+  record night, the time you read on past the first one, and how often you stop
+  in the middle of a chapter. The usual lights-out is worked out from your own
+  last 30 nights. The whole history is counted from the first day, from the
+  page turns KOReader already syncs, for EPUBs with a table of contents. The
+  Calendar's day card says how many more chapters a night had, a book's page
+  has its own count, and the Yearbook has a new page for the year's count,
+  your record night and the book that did it most
+  ([guide](https://tome.bndct.sh/docs/one-more-chapter)).
+- **KOReader plugin: "Good night" or "One more chapter".** Set a bedtime in the
+  TomeSync menu under Bedtime (or on Stats > Habits; it follows to the reader at
+  the next sync). After that time the reader waits for the chapter to end and
+  then asks, on a sheet at the foot of the page: the time, the chapter you
+  finished, how long you have been reading, how often you already said one
+  more tonight and about how long the next chapter would take you. "Good
+  night" puts the reader to sleep, "One more chapter" asks again at the next
+  chapter end. "Stop after this chapter" does the same once at any time of day
+  and can be put on a gesture. Nothing changes until you set a bedtime; books
+  without a table of contents never ask (plugin build 61, 1.24.0).
+- **Web reader: the same question, and its page turns count.** With a bedtime
+  set, the web reader asks "Good night" or "One more chapter" at a chapter end
+  too; Good night closes the book. It now also sends the timing of its page
+  turns (in the webtoon view and in PDFs one full screen counts as a page), so
+  reading in the browser takes part in the two figures above and below. That
+  timing is used for nothing else and adds no reading time.
+- **Deep reading, and a picture of every sitting.** Stats > Habits has a new
+  figure: the share of your reading time spent in unbroken stretches of 20
+  minutes or more, with your typical stretch and your breaks per hour. A break
+  is a pause of more than 45 seconds between page turns or a page left open far
+  longer than usual. A sitting can be opened to its picture on the Calendar's
+  day card, in a book's Sessions and on Stats > Sessions: a dot for every
+  chapter end, a ring before your bedtime and a filled dot for every one more
+  chapter after it, and next to them how much of the sitting was deep reading
+  and how many breaks it had. A sitting without a chapter end has no picture.
+  These figures need page-turn timing, which KOReader and the web reader send;
+  the iOS app and Xteink readers do not yet.
 - **Move the reading of a book without a file to the book in your library.**
   When your reader synced a book Tome had no file for and you have that book
   in your library under a slightly different title or as another edition, the
@@ -60,7 +98,39 @@ All notable changes to Tome are documented here. Format loosely follows
   and the book's first tags as a shelf line; a book with neither has no back. "Save as picture" saves the
   side that shows as a PNG. Changing the cover moved into the large view.
 
+### Changed
+- **The book page is on tabs.** Under the title, a book you have read in now
+  has **Book** (the description and the series), **Your reading** and, when it
+  has any, **Highlights**. Your reading shows three figures with a chart each:
+  the time, day by day; the pages, from the start of the book to its end (or
+  your progress by day when the book has no page data); and the four hours of
+  the day you read it most, on a chart from noon to noon. The smaller facts,
+  among them your longest sitting and the devices you read on, stand beside
+  them under the cover, and the sessions and the chapters open below. A click
+  on a day opens that day's sessions. The tab you are on stays when you go on
+  to the next volume, the arrow keys move between the tabs, and on a touch
+  screen a sideways swipe does. A book you have not read yet looks as before.
+- **Trimming a session is a small stepper.** The scissors open one line with
+  minus, minutes and plus in place of the old form, on the book page and in
+  Stats. It never goes above the session's own length.
+
 ### Fixed
+- **Trim starts at the length the session shows.** A session of 14 minutes and
+  40 seconds was offered as 15 minutes, which is longer than it was, so
+  confirming the form did nothing. It now starts at 14.
+- **Book page: "read twice" no longer counts what you read across two days.**
+  The note under the pages chart took every part of a book that you read on
+  two different days as read twice, so a book read straight through over ten
+  evenings said nine stretches. A part now counts only when most of it was
+  read again on a later day.
+- **A failed request on opening Tome no longer signs you out.** When Tome
+  could not ask the server who is signed in (the server was restarting, the
+  network dropped, or the page was reloaded or left before the answer came,
+  which Safari counts as an error), it threw the sign-in away and showed the
+  sign-in page. The sign-in is now kept; only the server refusing it ends it.
+- **Calendar: the outline of a selected day in a corner of the month is whole.**
+  The grid's rounded frame cut the outline off when the selected day sat in
+  one of its four corners; there the outline now follows the frame.
 - **KOReader plugin: a file in a library you cannot see no longer blocks
   sync.** When the plugin looked up a file that only a book in someone else's
   private library held, it was pointed at that book and could then not sync

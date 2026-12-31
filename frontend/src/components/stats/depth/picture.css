@@ -1,0 +1,38 @@
+/* The sitting picture (SittingPicture.tsx): a dot for every chapter end. A ring
+   is a chapter end, a filled dot one the reader read on past after bedtime. */
+.sp {
+  --sp-mark: color-mix(in oklab, var(--foreground) 38%, var(--background));
+  --sp-dot: 10px;
+  --sp-gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sp-groups { display: flex; align-items: flex-start; gap: 18px; }
+.sp-group { flex: none; max-width: 40%; }
+.sp-group-after { flex: 1 1 0; max-width: none; min-width: 0; }
+.sp-label { margin-bottom: 7px; font-size: 11.5px; line-height: 1.3; color: var(--muted-foreground); white-space: nowrap; }
+.sp-rule { align-self: stretch; border-left: 1px dashed color-mix(in oklab, var(--foreground) 45%, transparent); }
+
+.sp-run { display: flex; flex-wrap: wrap; gap: var(--sp-gap); }
+.sp-dot {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--sp-dot);
+  height: var(--sp-dot);
+  border: 1.5px solid var(--sp-mark);
+  border-radius: 999px;
+}
+.sp-dot.sp-more { border: 0; background: var(--chart-accent); }
+
+/* The small form: the dots alone on one line; what does not fit is cut off. */
+.sp-compact {
+  --sp-dot: 6px;
+  --sp-gap: 3px;
+  display: flex;
+  gap: 8px;
+  min-height: var(--sp-dot);
+  overflow: hidden;
+}
+.sp-compact .sp-run { flex-wrap: nowrap; }
+.sp-compact .sp-dot { border-width: 1px; }

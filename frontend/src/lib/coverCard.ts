@@ -43,12 +43,12 @@ const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 /**
  * The chart's bars from the per-day timeline: every calendar day from the
- * first reading day to the last when that span is 31 days or less (days
+ * first reading day to the last when that span is `maxDays` (31) or less (days
  * without reading are zero bars), else weeks starting on `firstJsDay`
  * (0 = Sunday, 1 = Monday), else, when that is still more than 30 bars,
  * months. Days with no seconds at either end are left out of the span.
  */
-export function buildBars(timeline: TimelineDay[], firstJsDay = 1): Bar[] {
+export function buildBars(timeline: TimelineDay[], firstJsDay = 1, maxDays = MAX_DAY_BARS): Bar[] {
   const days = timeline.filter(d => d.seconds > 0 && !Number.isNaN(toMs(d.date)))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   if (!days.length) return []
@@ -60,7 +60,7 @@ export function buildBars(timeline: TimelineDay[], firstJsDay = 1): Bar[] {
   const first = toMs(days[0].date), last = toMs(days[days.length - 1].date)
   const span = Math.round((last - first) / DAY_MS) + 1
 
-  if (span <= MAX_DAY_BARS) {
+  if (span <= maxDays) {
     const out: Bar[] = []
     for (let k = 0; k < span; k++) {
       const iso = toIso(first + k * DAY_MS)

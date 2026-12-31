@@ -161,8 +161,16 @@ logger = logging.getLogger(__name__)
 # Which books have no file comes with the resolve and position answers
 # (no_file) and is kept in tomesync_no_file. A Tome without the route answers
 # 404; the item then stays hidden until KOReader restarts.
-TOMESYNC_PLUGIN_BUILD = 60
-TOMESYNC_PLUGIN_SEMVER = "1.23.0"
+# BUILD 61: "One more chapter". With a bedtime set (TomeSync > Bedtime, or on
+# the web), or with "Stop after this chapter" armed, turning past the last page
+# of a chapter shows a card: "Good night" or "One more chapter". The answers
+# wait in KOReader's settings (tomesync_chapter_stops) and go to POST
+# /tome-sync/chapter-stops where the plugin talks to Tome anyway; the bedtime
+# is mirrored through /tome-sync/bedtime. Off by default; a Tome without the
+# routes is left alone. The card is one block of plain Lua (_BEDTIME_CARD_LUA)
+# with its ties to the plugin listed at its top.
+TOMESYNC_PLUGIN_BUILD = 61
+TOMESYNC_PLUGIN_SEMVER = "1.24.0"
 TOMESYNC_PLUGIN_VERSION = str(TOMESYNC_PLUGIN_BUILD)
 
 
@@ -2394,6 +2402,776 @@ def _lua_string(value: str) -> str:
     return '"' + "".join(out) + '"'
 
 
+# Plain Lua (no doubled braces), so the same text can go into any plugin.
+_BEDTIME_CARD_LUA = r'''-- BEDTIME_CARD_BEGIN
+-- ── One more chapter: bedtime and the card at a chapter end ─────────────────
+-- Past the bedtime (up to 04:00), or with "Stop after this chapter" armed,
+-- turning past the last page of a chapter shows a card: "Good night" or "One
+-- more chapter". With no bedtime set and nothing armed no card is ever shown
+-- and a page turn does nothing but remember the page number.
+--
+-- Self-contained: plain Lua, one local table. Its ties to the plugin around it
+-- are the four functions in BedtimeCard.host, set right after this block:
+--   host.request(method, path, body)  one call to Tome; path without "/api";
+--                                     returns the parsed answer (nil when there
+--                                     was none) and the HTTP status. Must return
+--                                     at once when offline and never turn WiFi on
+--   host.bookId(plugin)               Tome's id of the open book, or nil
+--   host.tracking(plugin)             false while the user paused tracking
+--   host.deviceName()                 the name this device reports to Tome
+-- plus the KOReader globals and modules it requires itself, G_reader_settings
+-- (keys tomesync_bedtime*, tomesync_chapter_stops) and plugin.ui.
+--
+-- The plugin calls:
+--   onTurn(plugin, pageno)    on PageUpdate and PosUpdate
+--   onLeave(plugin, closing)  on Suspend (closing nil) and CloseDocument (true)
+--   sync(plugin, force)       where it already talks to Tome: sends what is
+--                             owed and fetches the bedtime (at most every ten
+--                             minutes unless forced)
+--   flush(plugin)             the same, but only sends; no request when
+--                             nothing is owed
+--   menuItem(plugin)          the "Bedtime" entry
+--   registerAction()          the gesture; its event is TomeStopAfterChapter
+--   toggleStop(plugin)        what that event calls
+local BedtimeCard = {
+    host = nil,
+    SITTING_GAP  = 1800,      -- a longer pause starts a new sitting
+    QUEUE_CAP    = 200,       -- answers kept while offline; also one request
+    PULL_EVERY   = 600,       -- seconds between two looks at Tome's bedtime
+    PACE_PAGES   = 10,        -- pages turned before the next chapter gets an estimate
+    PACE_CAP     = 300,       -- the most one page counts for in that estimate
+    RETRY_ROUTES = 24 * 3600, -- a Tome without these routes is left alone
+}
+do  -- keeps the names below out of the plugin's own (Lua allows 200 per file)
+-- Shared by every plugin instance of this KOReader run (KOReader makes a new
+-- one per opened book): the sitting, the chapter ends already asked about
+-- tonight, the armed stop, the card on screen.
+local run = { asked = {}, pulled_at = 0 }
+
+local KEY = "tomesync_bedtime"           -- minutes after midnight; absent = off
+local OWED = "tomesync_bedtime_owed"     -- changed here, Tome not told yet
+local SLEEP = "tomesync_bedtime_sleep"   -- sleep after Good night, on unless false
+local MORE = "tomesync_bedtime_more"     -- { night, count } of "One more chapter"
+local NO_ROUTES = "tomesync_bedtime_no_routes"  -- when an older Tome was last asked
+local QUEUE = "tomesync_chapter_stops"   -- answers Tome does not have yet
+
+-- Minutes on the night's own clock, which runs from 04:00 to 04:00: half past
+-- midnight is later than 23:30, not earlier.
+function BedtimeCard.nightMinutes(minutes)
+    if minutes < 240 then return minutes + 1440 end
+    return minutes
+end
+
+function BedtimeCard.isLate(now)
+    local bedtime = G_reader_settings:readSetting(KEY)
+    if type(bedtime) ~= "number" then return false end
+    local t = os.date("*t", now)
+    return BedtimeCard.nightMinutes(t.hour * 60 + t.min) >= BedtimeCard.nightMinutes(bedtime)
+end
+
+-- The reading day an instant belongs to: the evening before until 04:00.
+function BedtimeCard.night(now)
+    return os.date("%Y-%m-%d", now - 4 * 3600)
+end
+
+function BedtimeCard.moreTonight(now)
+    local more = G_reader_settings:readSetting(MORE)
+    if type(more) == "table" and more.night == BedtimeCard.night(now) then
+        return more.count or 0
+    end
+    return 0
+end
+
+function BedtimeCard.clock(now)
+    return require("datetime").secondsToHour(now, G_reader_settings:isTrue("twelve_hour_clock"))
+end
+
+-- ── Bedtime card: when to ask ───────────────────────────────────────────────
+
+function BedtimeCard.isArmed(plugin)
+    local doc = plugin.ui and plugin.ui.document
+    return doc ~= nil and run.armed == doc.file
+end
+
+-- True when nothing lies over the book: no menu, no dialog, no card.
+function BedtimeCard.isBookOnTop(ui)
+    local UIManager = require("ui/uimanager")
+    for n = 1, 20 do
+        local widget = UIManager:getNthTopWidget(n)
+        if not widget then return false end
+        if not widget.toast and not widget.invisible then return widget == ui end
+    end
+    return false
+end
+
+-- Was going from page `from` to page `to` one turn forward?
+function BedtimeCard.isOneTurn(ui, from, to)
+    if to <= from then return false end
+    local doc, step = ui.document, 1
+    if ui.view and ui.view.view_mode == "scroll" then
+        -- A screenful can hold the end of one page and all of a short one.
+        step = 3
+    elseif doc.getVisiblePageNumberCount then
+        -- Two pages side by side turn together.
+        step = math.max(doc:getVisiblePageNumberCount() or 1, 1)
+    end
+    if to - from <= step then return true end
+    -- Pages KOReader skips ("hide non-linear fragments") lie in between.
+    if doc.hasHiddenFlows and doc:hasHiddenFlows() then
+        local page = from
+        for _ = 1, step do page = doc:getNextPage(page) end
+        return page == to
+    end
+    return false
+end
+
+-- The chapter that ended when the reader left page `from` for page `to`:
+-- { index, title, start } with `start` the page the next chapter begins on.
+function BedtimeCard.endedChapter(ui, from, to)
+    local toc = ui.toc
+    local start
+    for page = to - 1, from, -1 do
+        if toc:isChapterEnd(page) then
+            start = page + 1
+            break
+        end
+    end
+    if not start then return nil end
+    toc:fillToc()
+    local ended
+    for index, entry in ipairs(toc.toc or {}) do
+        if entry.page and entry.page < start then
+            ended = { index = index, title = entry.title, start = start }
+        end
+    end
+    return ended  -- nil: only a cover or title page came before
+end
+
+-- Never lets an error of its own reach the page turn.
+function BedtimeCard.onTurn(plugin, pageno)
+    local ok, err = pcall(BedtimeCard.checkTurn, plugin, pageno)
+    if not ok then require("logger").warn("TomeSync: chapter end check failed:", err) end
+end
+
+function BedtimeCard.checkTurn(plugin, pageno)
+    local ui = plugin.ui
+    local doc = ui and ui.document
+    if not doc or type(pageno) ~= "number" then return end
+    local now = os.time()
+
+    if run.file ~= doc.file or not run.last_turn or now - run.last_turn > BedtimeCard.SITTING_GAP then
+        run.file = doc.file
+        run.sitting_start = now
+        run.armed = nil
+        run.read_seconds, run.pages_turned = 0, 0
+        run.last_turn = now
+    end
+    local gap = now - run.last_turn
+    run.last_turn = now
+
+    -- What the page number was before, and whether it still counts the same
+    -- pages: another font size renumbers them, a jump (table of contents,
+    -- search, link, go to) leaves a mark in KOReader's location history.
+    local pages = doc:getPageCount()
+    local jumps = ui.link and ui.link.location_stack and #ui.link.location_stack or 0
+    local before = plugin._bedtime_page
+    plugin._bedtime_page = { file = doc.file, page = pageno, pages = pages, jumps = jumps }
+    if not before or before.file ~= doc.file or before.page == pageno
+            or before.pages ~= pages or before.jumps ~= jumps then
+        return
+    end
+    if pageno > before.page and pageno - before.page <= 3 then
+        run.pages_turned = run.pages_turned + pageno - before.page
+        run.read_seconds = run.read_seconds + math.max(0, math.min(gap, BedtimeCard.PACE_CAP))
+    end
+
+    -- A part title is a page of its own right after the chapter: the turn
+    -- that follows an answer never asks again.
+    local just_asked = run.just_asked
+    run.just_asked = nil
+
+    local armed = run.armed == doc.file
+    if not armed and (just_asked or not BedtimeCard.isLate(now)) then return end
+    if not ui.toc or not BedtimeCard.isOneTurn(ui, before.page, pageno) then return end
+    local ended = BedtimeCard.endedChapter(ui, before.page, pageno)
+    if not ended or not BedtimeCard.isBookOnTop(ui) then return end
+
+    local night = BedtimeCard.night(now)
+    if run.asked.night ~= night then run.asked = { night = night } end
+    local key = doc.file .. "|" .. ended.index
+    if run.asked[key] then return end
+    run.asked[key] = true
+    if armed then run.armed = nil end
+    BedtimeCard.show(plugin, {
+        armed    = armed,
+        now      = now,
+        chapter  = ended.title,
+        fraction = pages > 0 and math.min((ended.start - 1) / pages, 1) or nil,
+        sitting  = now - run.sitting_start,
+        next_minutes = BedtimeCard.nextMinutes(ui, ended.start),
+    })
+end
+
+-- How long the chapter that begins on page `start` takes at the pace of this
+-- sitting; nil after too few pages. A part title of one page is no chapter.
+function BedtimeCard.nextMinutes(ui, start)
+    if run.pages_turned < BedtimeCard.PACE_PAGES then return nil end
+    local pages = ui.toc.getChapterPageCount and ui.toc:getChapterPageCount(start)
+    if type(pages) ~= "number" or pages < 2 then return nil end
+    return math.max(1, math.floor(pages * run.read_seconds / run.pages_turned / 60 + 0.5))
+end
+
+-- ── Bedtime card: the card ──────────────────────────────────────────────────
+
+-- What the card says, apart from how it is drawn: the time, the label beside
+-- it, the chapter's title (nil when it has none) and up to three numbers, each
+-- { parts, label } with the parts as { text, big }.
+function BedtimeCard.words(ask)
+    local function duration(minutes)
+        local parts = {}
+        if minutes >= 60 then
+            table.insert(parts, { tostring(math.floor(minutes / 60)), true })
+            table.insert(parts, { " h", false })
+            minutes = minutes % 60
+            if minutes == 0 then return parts end
+            table.insert(parts, { " " .. minutes, true })
+            table.insert(parts, { " m", false })
+            return parts
+        end
+        return { { tostring(minutes), true }, { " min", false } }
+    end
+    local cells = {}
+    if ask.sitting >= 60 then
+        table.insert(cells, { duration(math.floor(ask.sitting / 60)), "this sitting" })
+    end
+    local more = BedtimeCard.moreTonight(ask.now)
+    if more > 0 then table.insert(cells, { { { tostring(more), true } }, "more tonight" }) end
+    if ask.next_minutes then table.insert(cells, { duration(ask.next_minutes), "next chapter" }) end
+    local title
+    if type(ask.chapter) == "string" and ask.chapter:find("%S") then
+        title = ask.chapter:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    end
+    return {
+        time  = BedtimeCard.clock(ask.now),
+        label = ask.armed and "STOP AFTER THIS CHAPTER" or "BEDTIME " .. BedtimeCard.clockLabel(),
+        title = title,
+        cells = cells,
+        yes   = ask.armed and "Keep reading" or "One more chapter",
+    }
+end
+
+-- Sizes in pixels of a 1236 x 1648 page at 300 ppi; the type is a line of
+-- { size, line height }.
+local SHEET = {
+    MARGIN = 60, RADIUS = 24, EDGE = 10, LINE = 2,
+    GRIP_TOP = 16, GRIP_W = 80, GRIP_H = 8,
+    TIME = { 64, 72 }, CAPS = { 26, 34 }, TITLE = { 44, 52 }, NUMBER = { 44, 50 }, UNIT = 28,
+    LABEL = { 30, 40 }, BUTTON = 32,
+    CAPS_SPACING = 0.12,
+    TIME_TOP = 36, BAND_BOTTOM = 22, BODY_TOP = 32, CAPS_GAP = 6, BOX_GAP = 28,
+    BOX_PAD = 14, CELL_PAD = 24, BOX_RADIUS = 12, SHADOW_X = 5, SHADOW_Y = 8,
+    BUTTONS_GAP = 40, PILL_H = 88, PILL_GAP = 24, BOTTOM = 44,
+}
+
+-- The sheet rising from the bottom edge. pick(1) = Good night, pick(2) = the
+-- other button. Drawn directly: KOReader has no widget for most of its parts.
+function BedtimeCard.sheet(words, pick)
+    local Blitbuffer     = require("ffi/blitbuffer")
+    local Device         = require("device")
+    local Font           = require("ui/font")
+    local Geom           = require("ui/geometry")
+    local GestureRange   = require("ui/gesturerange")
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local RenderText     = require("ui/rendertext")
+    local TextBoxWidget  = require("ui/widget/textboxwidget")
+    local TextWidget     = require("ui/widget/textwidget")
+    local UIManager      = require("ui/uimanager")
+    local Screen         = Device.screen
+    local floor, max     = math.floor, math.max
+
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    -- As large in the hand on every screen, but always 1000 design px wide.
+    local k = math.min(Screen:getDPI() / 300, math.min(W, H) / 1000)
+    local function S(v) return max(1, floor(v * k + 0.5)) end
+    local per_size = Screen:scaleBySize(1000) / 1000
+    local function face(bold, px) return Font:getFace(bold and "tfont" or "infofont", px * k / per_size) end
+
+    local INK, GREY = Blitbuffer.Color8(0x11), Blitbuffer.Color8(0x44)
+    local ON_BAND, HAIR = Blitbuffer.Color8(0xc8), Blitbuffer.Color8(0xcf)
+    local SHADOW, EDGE, WHITE = Blitbuffer.Color8(0xb4), Blitbuffer.Color8(0x2e), Blitbuffer.Color8(0xff)
+
+    local x0, inner = S(SHEET.MARGIN), W - 2 * S(SHEET.MARGIN)
+    local title = words.title and TextBoxWidget:new{
+        text = words.title,
+        face = face(true, SHEET.TITLE[1]),
+        width = inner,
+        line_height = SHEET.TITLE[2] / SHEET.TITLE[1] - 1,
+        fgcolor = INK,
+        auto_para_direction = true,
+        height = S(2 * SHEET.TITLE[2] + 4),
+        height_adjust = true,
+        height_overflow_show_ellipsis = true,
+    }
+
+    -- From the sheet's top edge down.
+    local band_h = S(SHEET.TIME_TOP) + S(SHEET.TIME[2]) + S(SHEET.BAND_BOTTOM)
+    local caps_y = band_h + S(SHEET.BODY_TOP)
+    local y = caps_y + S(SHEET.CAPS[2])
+    local title_y = y + S(SHEET.CAPS_GAP)
+    if title then y = title_y + title:getSize().h end
+    local box_y, box_h = y + S(SHEET.BOX_GAP), 2 * S(SHEET.BOX_PAD) + S(SHEET.NUMBER[2]) + S(SHEET.LABEL[2])
+    if #words.cells > 0 then y = box_y + box_h end
+    local pill_y, pill_h = y + S(SHEET.BUTTONS_GAP), S(SHEET.PILL_H)
+    local height = pill_y + pill_h + S(SHEET.BOTTOM)
+    local top = H - height
+
+    local pill_w = floor((inner - S(SHEET.PILL_GAP)) / 2)
+    local pills = {
+        { text = "Good night", x = x0, filled = true },
+        { text = words.yes, x = x0 + inner - pill_w },
+    }
+
+    -- One number alone gets a box as wide as a button, not a row of empty space.
+    local box_w = #words.cells == 1 and pill_w or inner
+
+    local card = InputContainer:new{ dimen = Geom:new{ x = 0, y = 0, w = W, h = H } }
+    card.region = Geom:new{ x = 0, y = top - S(SHEET.EDGE), w = W, h = height + S(SHEET.EDGE) }
+    card.pick = pick
+
+    -- One line of text centred in a line box; returns its width.
+    local function text(bb, x, line_top, line_h, str, font, color, max_width)
+        local widget = TextWidget:new{ text = str, face = font, fgcolor = color, padding = 0, max_width = max_width }
+        if bb then widget:paintTo(bb, x, line_top + floor((line_h - widget:getSize().h) / 2)) end
+        local width = widget:getWidth()
+        widget:free()
+        return width
+    end
+    -- Small letter-spaced capitals; right-aligned when `right` is given.
+    local function caps(bb, x, base, str, color, right)
+        local font, spacing = face(true, SHEET.CAPS[1]), SHEET.CAPS_SPACING * SHEET.CAPS[1] * k
+        local pads = {}
+        for i = 1, #str do pads[i] = spacing end
+        if right then
+            x = right - floor(RenderText:sizeUtf8Text(0, W * 2, font, str, true, false).x + spacing * (#str - 1))
+        end
+        RenderText:renderUtf8Text(bb, x, base, font, str, true, false, color, nil, pads)
+    end
+    -- Where letters stand in a line box (Noto Sans: 1.069 em above, 0.293 below).
+    local function baseline(line_top, line) return line_top + floor((line[2] / 2 + line[1] * 0.388) * k + 0.5) end
+
+    local function paintBand(bb, sheet_y)
+        -- Night mode inverts the page. A black band would light up white, so
+        -- there the sheet stays plain and comes out dark from top to bottom.
+        local night = Screen.night_mode
+        local ink = night and INK or WHITE
+        bb:paintRoundedRect(0, sheet_y - S(SHEET.EDGE), W, S(100), SHADOW, S(SHEET.RADIUS))
+        bb:paintRoundedRect(0, sheet_y, W, S(100), INK, S(SHEET.RADIUS))
+        if night then
+            bb:paintRoundedRect(0, sheet_y + S(SHEET.LINE), W, S(100), WHITE, S(SHEET.RADIUS))
+            bb:paintRect(0, sheet_y + S(60), W, height - S(60), WHITE)
+            bb:paintRect(x0, sheet_y + band_h - S(SHEET.LINE), inner, S(SHEET.LINE), INK)
+        else
+            bb:paintRect(0, sheet_y + S(60), W, band_h - S(60), INK)
+            bb:paintRect(0, sheet_y + band_h, W, height - band_h, WHITE)
+        end
+        bb:paintRoundedRect(floor((W - S(SHEET.GRIP_W)) / 2), sheet_y + S(SHEET.GRIP_TOP),
+            S(SHEET.GRIP_W), S(SHEET.GRIP_H), ink, S(SHEET.GRIP_H / 2))
+        local time_y = sheet_y + S(SHEET.TIME_TOP)
+        text(bb, x0, time_y, S(SHEET.TIME[2]), words.time, face(true, SHEET.TIME[1]), ink)
+        caps(bb, nil, baseline(time_y, SHEET.TIME), words.label, night and GREY or ON_BAND, x0 + inner)
+    end
+
+    local function paintBox(bb, by)
+        local r = S(SHEET.BOX_RADIUS)
+        bb:paintRoundedRect(x0 + S(SHEET.SHADOW_X), by + S(SHEET.SHADOW_Y), box_w, box_h, SHADOW, r)
+        bb:paintRoundedRect(x0 - 1, by - 1, box_w + 2, box_h + 2, EDGE, r + 1)
+        bb:paintRoundedRect(x0, by, box_w, box_h, WHITE, r)
+        local cell_w, pad = box_w / #words.cells, S(SHEET.BOX_PAD)
+        for i, cell in ipairs(words.cells) do
+            local cx = x0 + floor((i - 1) * cell_w)
+            if i > 1 then bb:paintRect(cx, by + pad, S(SHEET.LINE), box_h - 2 * pad, HAIR) end
+            cx = cx + S(SHEET.CELL_PAD)
+            local px, base = cx, baseline(by + pad, SHEET.NUMBER)
+            for _, part in ipairs(cell[1]) do
+                local widget = TextWidget:new{ text = part[1], fgcolor = INK, padding = 0,
+                    face = face(true, part[2] and SHEET.NUMBER[1] or SHEET.UNIT) }
+                widget:paintTo(bb, px, base - widget:getBaseline())
+                px = px + widget:getWidth()
+                widget:free()
+            end
+            text(bb, cx, by + pad + S(SHEET.NUMBER[2]), S(SHEET.LABEL[2]), cell[2], face(false, SHEET.LABEL[1]),
+                GREY, floor(cell_w) - 2 * S(SHEET.CELL_PAD))
+        end
+    end
+
+    local function paintPill(bb, py, pill, focused)
+        local r, line = floor(pill_h / 2), S(SHEET.LINE)
+        if focused then  -- moved to with the keys: a ring around it
+            local out = 3 * line
+            bb:paintRoundedRect(pill.x - out, py - out, pill_w + 2 * out, pill_h + 2 * out, INK, r + out)
+            bb:paintRoundedRect(pill.x - 2 * line, py - 2 * line, pill_w + 4 * line, pill_h + 4 * line, WHITE, r + 2 * line)
+        end
+        bb:paintRoundedRect(pill.x, py, pill_w, pill_h, INK, r)
+        if not pill.filled then
+            bb:paintRoundedRect(pill.x + line, py + line, pill_w - 2 * line, pill_h - 2 * line, WHITE, r - line)
+        end
+        local font = face(true, SHEET.BUTTON)
+        local room = pill_w - 2 * S(SHEET.CELL_PAD)
+        local width = text(nil, 0, 0, 0, pill.text, font, INK, room)
+        text(bb, pill.x + floor((pill_w - width) / 2), py, pill_h, pill.text, font, pill.filled and WHITE or INK, room)
+    end
+
+    function card:paintTo(bb, _, oy)
+        local sheet_y = oy + top
+        paintBand(bb, sheet_y)
+        caps(bb, x0, baseline(sheet_y + caps_y, SHEET.CAPS), "CHAPTER DONE", GREY)
+        if title then title:paintTo(bb, x0, sheet_y + title_y) end
+        if #words.cells > 0 then paintBox(bb, sheet_y + box_y) end
+        for i, pill in ipairs(pills) do paintPill(bb, sheet_y + pill_y, pill, self.focused == i) end
+    end
+
+    -- Taps beside the buttons do nothing: the finger that turned the page must
+    -- not answer the question.
+    if Device:isTouchDevice() then
+        card.ges_events.Tap = { GestureRange:new{ ges = "tap", range = card.dimen } }
+    end
+    function card:onTap(_, ges)
+        local reach = floor(S(SHEET.PILL_GAP) / 2)
+        for i, pill in ipairs(pills) do
+            if ges.pos.x >= pill.x - reach and ges.pos.x < pill.x + pill_w + reach
+                    and ges.pos.y >= top + pill_y - reach and ges.pos.y < top + pill_y + pill_h + reach then
+                pick(i)
+                break
+            end
+        end
+        return true
+    end
+
+    -- Readers with keys: left and right choose, the middle key presses, Back
+    -- closes the card without an answer.
+    if Device:hasKeys() then
+        card.key_events.Close = { { Device.input.group.Back } }
+        card.key_events.Choose1 = { { "Left" }, event = "Choose", args = 1 }
+        card.key_events.Choose2 = { { "Right" }, event = "Choose", args = 2 }
+        card.key_events.Press = { { "Press" } }
+        if Device.hasDPad and Device:hasDPad() then card.focused = 1 end
+    end
+    function card:onChoose(i)
+        self.focused = i
+        UIManager:setDirty(self, function() return "ui", self.region end)
+        return true
+    end
+    function card:onPress()
+        if self.focused then pick(self.focused) end
+        return true
+    end
+    function card:onClose()
+        BedtimeCard.close()
+        return true
+    end
+    function card:onShow()
+        UIManager:setDirty(self, function() return "ui", self.region end)
+    end
+    function card:onCloseWidget()
+        -- A full flash: the black band would leave a ghost on the page.
+        UIManager:setDirty(nil, function() return "flashui", self.region end)
+        if title then title:free() end
+    end
+    return card
+end
+
+function BedtimeCard.show(plugin, ask)
+    local card = BedtimeCard.sheet(BedtimeCard.words(ask), function(i)
+        BedtimeCard.close()
+        run.just_asked = true
+        if i == 1 then
+            BedtimeCard.record(plugin, ask, ask.armed and "stop" or "night")
+            BedtimeCard.sleep()
+        elseif not ask.armed then
+            BedtimeCard.record(plugin, ask, "more")
+        end
+    end)
+    run.card = card
+    require("ui/uimanager"):show(card)
+    -- Drop taps made before the card is really on the screen.
+    local input = require("device").input
+    if input.inhibitInputUntil then input:inhibitInputUntil(true) end
+end
+
+function BedtimeCard.close()
+    local card = run.card
+    run.card = nil
+    if card then require("ui/uimanager"):close(card) end
+end
+
+function BedtimeCard.canSleep()
+    local Device = require("device")
+    return Device.canSuspend ~= nil and Device:canSuspend() and true or false
+end
+
+function BedtimeCard.sleep()
+    if not G_reader_settings:nilOrTrue(SLEEP) or not BedtimeCard.canSleep() then return end
+    local UIManager = require("ui/uimanager")
+    UIManager:scheduleIn(0.5, function() UIManager:suspend() end)
+end
+
+-- The device went to sleep or the book closed with the card still open: it
+-- goes away without an answer. A closed book also ends the armed stop.
+function BedtimeCard.onLeave(plugin, closing)
+    BedtimeCard.close()
+    if closing then
+        run.armed = nil
+        run.just_asked = nil
+        plugin._bedtime_page = nil
+    end
+end
+
+-- ── Bedtime card: answers and the bedtime on Tome ───────────────────────────
+
+function BedtimeCard.record(plugin, ask, choice)
+    local now = os.time()
+    if choice == "more" then
+        G_reader_settings:saveSetting(MORE, {
+            night = BedtimeCard.night(now), count = BedtimeCard.moreTonight(now) + 1 })
+    end
+    if BedtimeCard.host.tracking(plugin) then
+        local queue = G_reader_settings:readSetting(QUEUE) or {}
+        table.insert(queue, {
+            uuid     = require("random").uuid(true),
+            book_id  = tonumber(BedtimeCard.host.bookId(plugin)),
+            at       = now,
+            choice   = choice,
+            fraction = ask.fraction,
+            chapter  = type(ask.chapter) == "string" and ask.chapter or nil,
+            device   = BedtimeCard.host.deviceName(),
+        })
+        while #queue > BedtimeCard.QUEUE_CAP do table.remove(queue, 1) end
+        G_reader_settings:saveSetting(QUEUE, queue)
+    end
+    -- KOReader writes its settings only on a clean exit; an answer should
+    -- outlive a flat battery.
+    G_reader_settings:flush()
+end
+
+-- Minutes the way KOReader's settings keep them, from "23:30"; nil otherwise.
+function BedtimeCard.parse(text)
+    if type(text) ~= "string" then return nil end
+    local hour, min = text:match("^(%d%d?):(%d%d)$")
+    hour, min = tonumber(hour), tonumber(min)
+    if not hour or hour > 23 or min > 59 then return nil end
+    return hour * 60 + min
+end
+
+-- Minutes to add to local time to get UTC, as JavaScript counts them.
+function BedtimeCard.tzOffset()
+    local now = os.time()
+    local utc, here = os.date("!*t", now), os.date("*t", now)
+    utc.isdst = here.isdst
+    return math.floor(os.difftime(os.time(utc), os.time(here)) / 60 + 0.5)
+end
+
+function BedtimeCard.set(minutes)
+    if minutes then
+        G_reader_settings:saveSetting(KEY, minutes)
+    else
+        G_reader_settings:delSetting(KEY)
+    end
+end
+
+-- No answer Tome would give: 404 or 405 from a Tome without the route, or its
+-- web page instead of JSON. Such a Tome is left alone for a day, restarts of
+-- KOReader included, and what is owed stays owed.
+local function routeMissing(code)
+    G_reader_settings:saveSetting(NO_ROUTES, os.time())
+    require("logger").info("TomeSync: this Tome has no bedtime routes yet", tostring(code))
+end
+
+local function leftAlone()
+    local asked = G_reader_settings:readSetting(NO_ROUTES)
+    if type(asked) ~= "number" then return false end
+    local age = os.time() - asked
+    if age >= 0 and age < BedtimeCard.RETRY_ROUTES then return true end
+    G_reader_settings:delSetting(NO_ROUTES)  -- over, or the clock was set back
+    return false
+end
+
+-- Refused for good (not signed out, not busy): sending it again cannot help.
+local function refused(code)
+    return code == 400 or code == 413 or code == 422
+end
+
+function BedtimeCard.sendOwed()
+    local request = BedtimeCard.host.request
+    local queue = G_reader_settings:readSetting(QUEUE)
+    if type(queue) == "table" and #queue > 0 then
+        local answer, code = request("POST", "/tome-sync/chapter-stops", { events = queue })
+        if type(answer) == "table" and answer.stored ~= nil or refused(code) then
+            G_reader_settings:delSetting(QUEUE)
+            G_reader_settings:flush()
+        elseif code == 404 or code == 405 or code == 200 then
+            return routeMissing(code)
+        else
+            return  -- offline, backing off, or an error that may pass
+        end
+    end
+    if G_reader_settings:isTrue(OWED) then
+        local minutes = G_reader_settings:readSetting(KEY)
+        local body = { bedtime = minutes
+            and string.format("%02d:%02d", math.floor(minutes / 60), minutes % 60)
+            or require("rapidjson").null }
+        local answer, code = request("PUT",
+            "/tome-sync/bedtime?tz_offset=" .. BedtimeCard.tzOffset(), body)
+        if type(answer) == "table" and answer.bedtime ~= nil or refused(code) then
+            G_reader_settings:delSetting(OWED)
+            G_reader_settings:flush()
+            run.pulled_at = os.time()
+        elseif code == 404 or code == 405 or code == 200 then
+            routeMissing(code)
+        end
+    end
+end
+
+function BedtimeCard.flush(plugin)
+    if not BedtimeCard.host.tracking(plugin) or leftAlone() then return end
+    BedtimeCard.sendOwed()
+end
+
+-- The last change wins: a bedtime set on this device goes to Tome first; only
+-- when nothing is owed does Tome's value replace the one here.
+function BedtimeCard.sync(plugin, force)
+    if not BedtimeCard.host.tracking(plugin) then return end
+    -- "Sync now" always asks: Tome may just have been updated.
+    if force then G_reader_settings:delSetting(NO_ROUTES) end
+    if leftAlone() then return end
+    BedtimeCard.sendOwed()
+    if G_reader_settings:isTrue(OWED) or leftAlone() then return end
+    if not force and os.time() - run.pulled_at < BedtimeCard.PULL_EVERY then return end
+    local answer, code = BedtimeCard.host.request("GET", "/tome-sync/bedtime")
+    if type(answer) == "table" and answer.bedtime ~= nil then
+        run.pulled_at = os.time()
+        -- JSON null (not a string) = no bedtime.
+        BedtimeCard.set(BedtimeCard.parse(answer.bedtime))
+    elseif code == 404 or code == 405 or code == 200 then
+        routeMissing(code)
+    end
+end
+
+-- ── Bedtime card: menu and gesture ──────────────────────────────────────────
+
+function BedtimeCard.changeBedtime(minutes)
+    BedtimeCard.set(minutes)
+    G_reader_settings:makeTrue(OWED)
+    G_reader_settings:flush()
+end
+
+function BedtimeCard.clockLabel()
+    local minutes = G_reader_settings:readSetting(KEY)
+    if type(minutes) ~= "number" then return "Off" end
+    return BedtimeCard.clock(os.time{ year = 2024, month = 1, day = 15,
+        hour = math.floor(minutes / 60), min = minutes % 60 })
+end
+
+function BedtimeCard.pickTime(touchmenu)
+    local UIManager = require("ui/uimanager")
+    local minutes = G_reader_settings:readSetting(KEY)
+    local function done()
+        if touchmenu then touchmenu:updateItems() end
+    end
+    local picker
+    picker = require("ui/widget/datetimewidget"):new{
+        hour       = math.floor((minutes or 23 * 60) / 60),
+        min        = (minutes or 23 * 60) % 60,
+        title_text = "Bedtime",
+        info_text  = "From this time until 4 in the morning, a card asks at "
+                  .. "the end of each chapter whether to read one more.",
+        ok_text    = "Set bedtime",
+        callback   = function(time)
+            BedtimeCard.changeBedtime(time.hour * 60 + time.min)
+            done()
+        end,
+        extra_text = minutes and "Turn off" or nil,
+        extra_callback = function()
+            UIManager:close(picker)
+            BedtimeCard.changeBedtime(nil)
+            done()
+        end,
+    }
+    UIManager:show(picker)
+end
+
+function BedtimeCard.hasChapters(plugin)
+    local ui = plugin.ui
+    if not (ui and ui.document and ui.toc) then return false end
+    ui.toc:fillToc()
+    return ui.toc.toc ~= nil and #ui.toc.toc > 0
+end
+
+-- Arms or disarms the one-shot stop. Returns what to tell the reader.
+function BedtimeCard.toggleStop(plugin, quiet)
+    local text
+    if BedtimeCard.isArmed(plugin) then
+        run.armed = nil
+        text = "Stop after this chapter: off"
+    elseif not (plugin.ui and plugin.ui.document) then
+        text = "Open a book first."
+    elseif not BedtimeCard.hasChapters(plugin) then
+        text = "This book has no table of contents."
+    elseif plugin.ui.toc.pageno and not plugin.ui.toc:getNextChapter(plugin.ui.toc.pageno) then
+        text = "This is the last chapter."
+    else
+        run.armed = plugin.ui.document.file
+        if quiet then return end
+        text = "Stop after this chapter: on"
+    end
+    if quiet and text:find("^Stop") then return end
+    require("ui/uimanager"):show(require("ui/widget/notification"):new{ text = text })
+end
+
+function BedtimeCard.registerAction()
+    require("dispatcher"):registerAction("tome_stop_after_chapter", {
+        category = "none",
+        event    = "TomeStopAfterChapter",
+        title    = "TomeSync: Stop after this chapter",
+        reader   = true,
+    })
+end
+
+function BedtimeCard.menuItem(plugin)
+    return {
+        text = "Bedtime",
+        help_text = "After this time a card at the end of each chapter asks "
+                 .. "whether to read one more.",
+        sub_item_table = {
+            {
+                text_func      = function() return "Time: " .. BedtimeCard.clockLabel() end,
+                keep_menu_open = true,
+                callback       = function(touchmenu) BedtimeCard.pickTime(touchmenu) end,
+            },
+            {
+                text         = "Sleep the reader after Good night",
+                enabled_func = BedtimeCard.canSleep,
+                checked_func = function() return G_reader_settings:nilOrTrue(SLEEP) end,
+                callback     = function()
+                    G_reader_settings:saveSetting(SLEEP,
+                        not G_reader_settings:nilOrTrue(SLEEP))
+                end,
+            },
+            {
+                text         = "Stop after this chapter",
+                help_text    = "Shows the card once, at the end of the chapter "
+                            .. "you are in, at any time of day.",
+                enabled_func = function() return BedtimeCard.hasChapters(plugin) end,
+                checked_func = function() return BedtimeCard.isArmed(plugin) end,
+                callback     = function(touchmenu) BedtimeCard.toggleStop(plugin, touchmenu ~= nil) end,
+            },
+        },
+    }
+end
+end
+-- BEDTIME_CARD_END
+'''
+
+
 def _main_impl_lua(server_url: str, api_key: str, username: str) -> str:
     return f'''--[[
 TomeSync KOReader Plugin — implementation (replaced in place by self-update).
@@ -2963,6 +3741,17 @@ end
 
 -- ── Plugin widget ────────────────────────────────────────────────────────────
 
+{_BEDTIME_CARD_LUA}
+BedtimeCard.host = {{
+    request    = function(method, path, body)
+        local ok, answer, code = pcall(apiRequest, method, path, body)
+        if ok then return answer, code end
+    end,
+    bookId     = function(plugin) return plugin.book_id end,
+    tracking   = function(plugin) return plugin.enabled end,
+    deviceName = deviceName,
+}}
+
 local TomeSync = WidgetContainer:extend{{
     name        = "tomesync",
     is_doc_only = false,
@@ -3081,6 +3870,7 @@ function TomeSync:init()
     if not status_sync_launched and self.enabled then
         status_sync_launched = true
         UIManager:scheduleIn(25, function() pcall(function() self:_syncStatuses(false) end) end)
+        UIManager:scheduleIn(27, function() pcall(BedtimeCard.sync, self) end)
     end
 end
 
@@ -3239,6 +4029,12 @@ function TomeSync:onDispatcherRegisterActions()
         title    = "TomeSync: Show sync code",
         general  = true,
     }})
+    BedtimeCard.registerAction()
+end
+
+function TomeSync:onTomeStopAfterChapter()
+    BedtimeCard.toggleStop(self)
+    return true
 end
 
 function TomeSync:onTomeShowSyncCode()
@@ -3321,7 +4117,15 @@ function TomeSync:_afterOpen()
     UIManager:scheduleIn(1, function() pcall(function() self:_pullRatingAtOpen() end) end)
 end
 
+-- Scroll mode reports positions instead of page turns.
+function TomeSync:onPosUpdate(_, pageno)
+    BedtimeCard.onTurn(self, pageno)
+end
+
 function TomeSync:onPageUpdate(pageno)
+    -- Before anything that may wait for the network: the card belongs to the
+    -- page turn (and works while tracking is paused).
+    BedtimeCard.onTurn(self, pageno)
     if not self.enabled then return end
     if pageno == false then return end
 
@@ -3396,11 +4200,13 @@ function TomeSync:_heartbeatNow()
     -- Flush any offline sessions while we know WiFi is up
     self:_flushPendingSessions()
     self:_flushPendingRatings()
+    BedtimeCard.flush(self)
 end
 
 function TomeSync:onSuspend()
     UIManager:unschedule(self._heartbeat_task)
     self._heartbeat_armed = false
+    BedtimeCard.onLeave(self)
     if not self.enabled then return end
 
     if self.book_id then
@@ -3432,6 +4238,7 @@ function TomeSync:onSuspend()
             self:_postSessionOrQueue(session)
         end
     end
+    BedtimeCard.flush(self)
 
     self:_suspendSync()
 end
@@ -3451,6 +4258,7 @@ function TomeSync:_suspendSync()
     local function catchUp()
         self:_flushPendingSessions()
         self:_flushPendingRatings()
+        BedtimeCard.flush(self)
         if G_reader_settings:isTrue("tomesync_auto_sync_stats") then
             pcall(function() self:_syncReadingStats(false) end)
         end
@@ -3473,6 +4281,7 @@ function TomeSync:onResume()
     -- Statuses changed from another device while this one slept (issue #296).
     if self.enabled then
         UIManager:scheduleIn(8, function() pcall(function() self:_syncStatuses(false) end) end)
+        UIManager:scheduleIn(9, function() pcall(BedtimeCard.sync, self) end)
     end
     if not self.enabled or not self.book_id then return end
 
@@ -3517,6 +4326,7 @@ function TomeSync:onNetworkConnected()
         UIManager:scheduleIn(6, function() pcall(function() self:_syncMetadata(false) end) end)
     end
     UIManager:scheduleIn(8, function() pcall(function() self:_syncStatuses(false) end) end)
+    UIManager:scheduleIn(9, function() pcall(BedtimeCard.sync, self) end)
 end
 
 -- ── KOReader statistics.sqlite3 import (reading-history backfill) ────────────
@@ -4280,6 +5090,7 @@ end
 function TomeSync:onCloseDocument()
     UIManager:unschedule(self._heartbeat_task)
     self._heartbeat_armed = false
+    BedtimeCard.onLeave(self, true)
     if not self.enabled or not self.book_id then return end
 
     local pct      = self:_getCurrentPercentage()
@@ -4309,6 +5120,7 @@ function TomeSync:onCloseDocument()
             session_uuid     = string.format("%d-%d-%s", self.book_id, self.session_start or 0, dev),
         }})
     end
+    BedtimeCard.flush(self)
 
     self.book_id        = nil
     self.session_start  = nil
@@ -8080,6 +8892,7 @@ function TomeSync:_menuItems()
                     self:_flushPendingRatings()
                     self:_pushDeviceBooks(true)
                     pcall(function() self:_syncStatuses(true) end)
+                    pcall(BedtimeCard.sync, self, true)
                     local pending = #self.pending_sessions
                     local msg
                     if self.book_id then
@@ -8177,6 +8990,7 @@ function TomeSync:_menuItems()
                  .. "and Tome ignores what it already has.",
         callback = function() self:_showSyncCode() end,
     }})
+    table.insert(sub_items, BedtimeCard.menuItem(self))
     table.insert(sub_items, {{
         text           = "Settings",
         sub_item_table = settings_items,

@@ -356,6 +356,8 @@ local function apiRequest(method, path, body)
     if a[1] == 200 then return { book_id = a[2] }, 200 end
     return nil, a[1]
 end
+-- The card at a chapter end has its own tests (test_bedtime_card.py).
+local BedtimeCard = { onTurn = function() end }
 local TomeSync = {}
 TomeSync.__index = TomeSync
 """

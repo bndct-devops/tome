@@ -263,5 +263,6 @@ def test_build_bumped_for_rebake():
     # book record without a file, so a sideloaded book syncs from the plugin.
     # 1.23.0 / build 60 (#375): "Upload this book to Tome" for a book Tome
     # holds no file for.
-    assert TOMESYNC_PLUGIN_BUILD >= 60
-    assert TOMESYNC_PLUGIN_SEMVER == "1.23.0"
+    # 1.24.0 / build 61: bedtime and the "One more chapter" card.
+    assert TOMESYNC_PLUGIN_BUILD >= 61
+    assert TOMESYNC_PLUGIN_SEMVER == "1.24.0"

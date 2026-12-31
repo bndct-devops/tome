@@ -156,6 +156,23 @@ export interface YearbookData {
     after_3: number
     after_4: number
   } | null
+  /** Chapter ends read past after lights-out, and deep reading (absent in links made before the page existed). */
+  one_more?: {
+    count: number
+    nights: number
+    reading_nights: number
+    past_seconds: number
+    /** `until`: the clock time the night's reading ended ("HH:MM"). Null when no visible book has one. */
+    record: { date: string; count: number; until: string; book: BookId } | null
+    books: { book: BookId; count: number }[]
+    usual_lights_out: string | null
+    deep: {
+      share: number | null
+      seconds: number
+      total_seconds: number
+      longest: { seconds: number; date: string; book: BookId } | null
+    }
+  } | null
   spans: { fastest: YbSpan | null; longest: YbSpan | null; books: number } | null
   pace: YbPace | null
   comeback: { days: number; from: string; to: string; book: BookId | null; seconds_since: number } | null
@@ -171,4 +188,4 @@ export interface YearbookData {
 
 export type PageId =
   | 'open' | 'books' | 'eras' | 'gantt' | 'gaps' | 'binge' | 'comeback'
-  | 'night' | 'pace' | 'fast' | 'days' | 'proj' | 'favs' | 'onestar' | 'card'
+  | 'night' | 'onemore' | 'pace' | 'fast' | 'days' | 'proj' | 'favs' | 'onestar' | 'card'

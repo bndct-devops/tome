@@ -1,9 +1,9 @@
-// Story pages, second half: night, pace, fast, days, proj, favs, onestar, card.
+// Story pages, second half: night, onemore, pace, fast, days, proj, favs, onestar, card.
 import type { CSSProperties, ReactNode } from 'react'
 import { Trans, Plural } from '@lingui/react/macro'
 import { BookOpen, Star } from 'lucide-react'
 import type { Model } from './model'
-import { cardStrip, favourites, oneStar, COMEBACK_MIN_DAYS } from './model'
+import { cardStrip, favourites, oneMoreCover, oneStar, COMEBACK_MIN_DAYS } from './model'
 import type { YbOneStar, YbSpan } from './types'
 import { Cover } from './Cover'
 import { FAVS_SHOWN, ONESTAR_SHOWN } from './covers'
@@ -41,6 +41,59 @@ export function NightPage({ m }: { m: Model }) {
         </div>
       </div>
       <div className="vis in" style={i(3)}><Clock m={m} /></div>
+    </>
+  )
+}
+
+export function OneMorePage({ m }: { m: Model }) {
+  const o = m.d.one_more!
+  const count = o.count
+  const rec = o.record
+  const recordDate = rec ? dateLong(rec.date) : ''
+  const recordUntil = rec?.until ?? ''
+  const recordTitle = rec ? bookName(m.book(rec.book)) : ''
+  const nights = o.nights
+  const most = o.books[0]
+  const cover = oneMoreCover(m.d)
+  const deepShare = pct(o.deep.share ?? 0)
+  const longest = o.deep.longest ? hm(o.deep.longest.seconds) : ''
+  return (
+    <>
+      <div className="txt">
+        <div className="kicker in"><Trans>One more chapter</Trans></div>
+        <Trans comment="A big number, then the sentence it starts: 936 / times you reached the end of a chapter...">
+          <div className="big in" style={i(1)}><Count value={count} /></div>
+          <div className="lead in" style={i(2)}>times you reached the end of a chapter after <span className="nb">lights-out</span> and kept reading.</div>
+        </Trans>
+        {o.deep.seconds > 0 && (
+          <div className="sub in" style={i(3)}>
+            {longest
+              ? <Trans><b>{deepShare}</b> of your reading this year was in unbroken stretches of 20 minutes or more; the longest ran <span className="nb">{longest}</span>.</Trans>
+              : <Trans><b>{deepShare}</b> of your reading this year was in unbroken stretches of 20 minutes or more.</Trans>}
+          </div>
+        )}
+      </div>
+      <div className="vis in" style={i(3)}>
+        {cover != null && <div className="tiltbox onemore-cv"><Cover m={m} id={cover} slot="big" style={{ width: '100%' }} /></div>}
+        <div className="facts">
+          {rec && (
+            <div className="fact">
+              <div><span><Trans>Your record in one night</Trans></span><small><Trans comment="The record night: its date, the clock time the reading ended, the book">{recordDate}, until {recordUntil}, {recordTitle}</Trans></small></div>
+              <b>{num(rec.count)}</b>
+            </div>
+          )}
+          <div className="fact">
+            <div><span><Trans>Read on past the first one</Trans></span><small><Plural value={nights} one="on # night" other="on # nights" /></small></div>
+            <b>{secsPhrase(o.past_seconds)}</b>
+          </div>
+          {most && (
+            <div className="fact">
+              <div><span><Trans>The book that did it most</Trans></span><small>{bookName(m.book(most.book))}</small></div>
+              <b>{num(most.count)}</b>
+            </div>
+          )}
+        </div>
+      </div>
     </>
   )
 }

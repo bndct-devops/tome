@@ -77,8 +77,8 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
   <h3>Highlights &amp; notes sync</h3>
   <p>
     Highlights and notes you make in KOReader sync to Tome — and to your other KOReader
-    devices. They also show up in a <strong>Highlights &amp; Notes</strong> section on the
-    book's detail page (the highlighted text, your note, and the chapter). The highlight's
+    devices. They also show up on the <strong>Highlights</strong> tab of the
+    book's page (the highlighted text, your note, and the chapter). The highlight's
     position is its identity, so the same passage marked on two devices is one highlight;
     edits resolve last-write-wins and deletes propagate (a highlight removed on one device
     won't reappear from another). Device-to-device sync needs both devices to have the
@@ -91,11 +91,11 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
     locates the passage natively and turns it into a first-class KOReader highlight. Note edits
     and deletes made on the web win on every device at its next sync.
   </p>
-  <ThemedShot client:load name="koreader-highlights" alt="KOReader highlights and notes shown on a book's detail page in Tome" className="w-full block" />
+  <ThemedShot client:load name="koreader-highlights" alt="The Highlights tab of a book page in Tome with three passages from KOReader, one with a note" className="w-full block" />
   <figure style="margin: 1.5rem auto; max-width: 320px; text-align: center;">
     <ThemedShot client:load name="koreader-highlight" alt="A line highlighted in KOReader on the device" className="w-full block" />
     <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.7;">
-      Highlighting a line in KOReader — it syncs to the detail page above.
+      Highlighting a line in KOReader — it syncs to the book page above.
     </figcaption>
   </figure>
 
@@ -187,10 +187,8 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
 
   <h3 id="not-in-tome">Books Tome does not have</h3>
   <p>
-    A book you copied to the reader yourself and never uploaded to Tome is added to Tome
-    <strong>without a file</strong>, so its position, reading time, highlights and rating sync
-    like any other book. This happens after three page turns in the book, or at once with
-    <strong>Sync now</strong>; a file you only open and close adds nothing.
+    A book you copied to the reader yourself and never uploaded to Tome is added to Tome <strong>without a file</strong>, so its position, reading time, highlights and rating sync
+    like any other book. This happens after three page turns in the book, or at once with <strong>Sync now</strong>; a file you only open and close adds nothing.
   </p>
   <ul>
     <li>The entry is made from the file's own title, author, series and ISBN. It shows in your
@@ -198,8 +196,7 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
     <li>If exactly one book in your library has the same title and the same authors, the file
       is linked to that book and no second entry appears. If several match, Tome does not
       choose: link the file by hand on the book page.</li>
-    <li>It is the same kind of entry an <a href="/docs/xteink">Xteink</a> or other
-      <a href="/docs/sync-clients">KOSync reader</a> makes, and the same file on both devices
+    <li>It is the same kind of entry an <a href="/docs/xteink">Xteink</a> or other <a href="/docs/sync-clients">KOSync reader</a> makes, and the same file on both devices
       lands on the same entry.</li>
     <li>An entry you delete in Tome is not made again from that file.</li>
     <li>If you upload the book to Tome later, the reading moves to the uploaded book and the
@@ -208,13 +205,11 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
       another edition of the file, open the entry without a file in Tome: it names the book in
       your library it probably is. <em>Move my reading there</em> moves sessions, progress,
       highlights and rating to that book (one you rated already keeps its rating) and removes
-      the entry; <em>Choose another book</em>
-      (or <em>Choose a book</em> when Tome suggests none) lets you pick it yourself. Either way
+      the entry; <em>Choose another book</em> (or <em>Choose a book</em> when Tome suggests none) lets you pick it yourself. Either way
       the reader follows to the uploaded book on its next sync.</li>
   </ul>
   <p>
-    <strong>Upload it from the reader.</strong> While such a book is open, the TomeSync menu has
-    <strong>Upload this book to Tome</strong> (plugin 1.23.0). It shows the size, asks, and sends
+    <strong>Upload it from the reader.</strong> While such a book is open, the TomeSync menu has <strong>Upload this book to Tome</strong> (plugin 1.23.0). It shows the size, asks, and sends
     the file. The entry then becomes a normal book in your library with your reading still on it;
     what you set on the entry is kept, and the file fills in the rest. Members and admins can
     upload, guests cannot, and nothing is ever uploaded without the tap. The largest file is set
@@ -324,7 +319,7 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
   </ul>
   <p>Sessions shorter than 10 seconds are filtered out.</p>
 
-  <h3>Reading-history backfill</h3>
+  <h3 id="reading-history">Reading-history backfill</h3>
   <p>
     KOReader's built-in statistics plugin records every page you dwell on — going back to long
     before Tome existed. TomeSync can push that database to your server: <strong>TomeSync → Settings → Auto-sync reading history on launch</strong>, or run it once
@@ -334,7 +329,7 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
   </p>
   <p>
     Once a book has imported history, that history becomes the source of truth for its device
-    reading: it feeds the per-page <strong>Reading intensity</strong> and <strong>Time per chapter</strong> charts on the book page, and its sittings appear in the <a href={withBase("/docs/stats")}>session lists</a> tagged <em>imported</em>. The plugin's
+    reading: it feeds the <strong>Pages read</strong> chart and the time per chapter under <strong>Chapters</strong>, both on the <a href={withBase("/docs/books#your-reading")}>Your reading</a> tab of the book page, and its sittings appear in the <a href={withBase("/docs/stats")}>session lists</a> tagged <em>imported</em>. The plugin's
     own live sessions for the same sittings are excluded from the totals so nothing is counted
     twice; reading of that book on another device that has not synced its history still counts
     through its live sessions.
@@ -364,7 +359,7 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
     backfill without restarting KOReader.
   </p>
 
-  <h2>Keeping the plugin updated</h2>
+  <h2 id="updating">Keeping the plugin updated</h2>
   <p>
     Once installed, TomeSync updates itself from your server — no re-download, no file copying.
     In KOReader's <strong>TomeSync</strong> menu:
