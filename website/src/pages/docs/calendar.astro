@@ -49,14 +49,16 @@ import { withBase } from '../../lib/path'
     in a streak, reading past midnight), then the day's time, pages, number of sittings and pace.
   </p>
   <div class="docs-shot">
-    <ThemedShot client:load name="calendar-day" alt="A day card: a summary line, badges, the day's totals, each book read with chapters and progress, and a timeline of when you read" />
+    <ThemedShot client:load name="calendar-day" alt="A day card: a summary line, badges, the day's totals, each book read with chapters and progress, a timeline of when you read, and a line for each sitting with a dot per chapter end" />
   </div>
   <p>
     <strong>What you read</strong> lists each book with the time spent, pages, pace, the chapters
     you covered, and the progress you made that day on its bar. Under it, how that day's pace
     compares with your usual for that book. <strong>When</strong> is a timeline of the day's
     sittings from 4 am to 4 am, so a session that ran past midnight stays with the evening it
-    belongs to.
+    belongs to. Below it is a line for each sitting. Where Tome has its page turns, small dots show
+    the chapter ends, filled for each <a href={withBase("/docs/one-more-chapter")}>one more chapter</a>.
+    Click a line with dots to open the full picture of that sitting.
   </p>
   <p>
     Books you had open for under a minute are not listed, though their time still counts toward

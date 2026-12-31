@@ -57,7 +57,8 @@ import { withBase } from '../../lib/path'
       middle of a chapter, and a chart over time.</li>
     <li><strong>The day card in the <a href={withBase("/docs/calendar")}>Calendar</a></strong> says
       how many more chapters you read that night and until when.</li>
-    <li><strong>The book page</strong> has the count for that book in its Reading section.</li>
+    <li><strong>The book page</strong> has the count for that book on its <strong>Your reading</strong> tab,
+      with the facts under the cover.</li>
     <li><strong>The Yearbook</strong> has a page for it: the year's count, your record night and
       the book that did it most.</li>
   </ul>
@@ -123,33 +124,32 @@ import { withBase } from '../../lib/path'
   <p>
     <strong>Deep reading</strong> on Stats › Habits is the share of your reading time spent in deep
     stretches. Under it are your typical stretch and your breaks per hour. The book page
-    shows the share for that book.
+    shows the share for that book on its <strong>Your reading</strong> tab.
   </p>
 
   <h2>The picture of a sitting</h2>
   <p>
-    Each sitting with page turns can be opened to its picture: a dot for every chapter end, in
-    the order you read them. A <strong>ring</strong> is a chapter end; a <strong>filled dot</strong>
-    is one more chapter, a chapter end you read on past after your bedtime (or your usual
+    Each sitting that has a chapter end can be opened to its picture: a dot for every chapter end, in
+    the order you read them. A <strong>ring</strong> is a chapter end; a <strong>filled dot</strong> is one more chapter, a chapter end you read on past after your bedtime (or your usual
     lights-out when no bedtime was set). The two groups, before and after that time, stand side
     by side, so a night can be counted at a glance. A ring at the very end of the filled dots is
     the chapter end you stopped at.
   </p>
   <div class="docs-shot">
-    <ThemedShot client:load name="one-more-chapter-picture" alt="The picture of one sitting: a few rings for the chapter ends before the usual lights-out, a dashed rule, then a filled dot for every chapter end read past after it, and a line of text with the deep reading time and the breaks" />
+    <ThemedShot client:load name="one-more-chapter-picture" alt="An opened sitting in a book's session list: three rings for the chapter ends before bedtime, a dashed rule, five filled dots after bedtime at 23:00, and beside them One more chapter 5, Deep reading 1h 55m of 2h 13m and 3 breaks" />
   </div>
   <p>
-    Under the dots, one line says how many more chapters the night had, how much of the sitting
-    was deep reading, and how many breaks you took. You find the picture on the Calendar's day
-    card, on the book page when you open <strong>Sessions</strong>, and on Stats › Sessions when
-    you open a row. A closed row shows the dots small.
+    Next to the dots (below them where there is little room) are three figures: how many more
+    chapters the night had, how much of the sitting was deep reading, and how many breaks you took.
+    You find the picture on the Calendar's day card, on Stats › Sessions, and on a book's page
+    under <strong>Your reading</strong> when you open <strong>Sessions</strong>. A closed row shows the
+    dots small; click the row to open it.
   </p>
 
   <h2>What it needs</h2>
   <ul>
     <li><strong>KOReader with the TomeSync plugin, or Tome's web reader.</strong> The timing of
-      page turns comes from KOReader's own statistics: turn on the
-      <a href={withBase("/docs/koreader#reading-history")}>reading-history sync</a> to send it to
+      page turns comes from KOReader's own statistics: turn on the <a href={withBase("/docs/koreader#reading-history")}>reading-history sync</a> to send it to
       Tome, and your older KOReader reading counts too. The web reader sends its page turns by
       itself, from this version on. In a scrolling view one full screen of text counts as a page.</li>
     <li><strong>Not yet in these figures:</strong> reading in the iOS app or on Xteink readers.

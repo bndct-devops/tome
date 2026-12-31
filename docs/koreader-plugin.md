@@ -346,8 +346,8 @@ The bedtime is the same one as in Tome: a change on either side reaches the othe
 ## Highlights & notes sync
 
 Highlights and notes you make in KOReader sync to Tome — and **to your other
-KOReader devices**. They also appear in a **Highlights & Notes** section on the
-book's detail page (the highlighted text, your note, and the chapter). Sync happens
+KOReader devices**. They also appear on the **Highlights** tab of the
+book's page (the highlighted text, your note, and the chapter). Sync happens
 automatically alongside position sync — when you open a book (pulls others'
 highlights), on suspend, on closing the book, and via **Sync now** — and can be
 triggered manually with the **TomeSync: Sync highlights** gesture.
@@ -360,7 +360,7 @@ Device→device sync needs both devices to have the **Tome-served copy** of the 
 (identical file → matching positions); a sideloaded different copy won't line up.
 
 Rendering highlights *inside the web reader* is a separate, later step — for now
-the web side shows them as a list on the detail page.
+the web side shows them as a list on that tab.
 
 ---
 

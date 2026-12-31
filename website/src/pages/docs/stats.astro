@@ -89,18 +89,16 @@ import { withBase } from '../../lib/path'
     The same place takes a <strong>CrossPoint Sync account export</strong> (experimental). A
     CrossInk reader hands each reading session to one sync server and then deletes it, so
     reading synced to CrossPoint Sync before you switched to Tome only exists there. Export it
-    there (Settings, Account migration, Export account data) and choose the file under
-    <strong>Settings → Import reading history</strong>. You get a preview first: for every book
+    there (Settings, Account migration, Export account data) and choose the file under <strong>Settings → Import reading history</strong>. You get a preview first: for every book
     what would happen (linked to a library book, a new book without a file, or left unlinked
     and why), how many sessions and how much reading time, clippings, the reader's page counts,
     and what is skipped. Nothing is written until you press Import. The import is all or
     nothing, importing the same file again adds nothing twice, and nothing already in Tome is
     changed or lowered. The report can be copied as text, which is what to send along if
-    something in it looks wrong. See <a href={withBase("/docs/xteink")}>Xteink readers</a>
-    for what the live CrossInk sync does.
+    something in it looks wrong. See <a href={withBase("/docs/xteink")}>Xteink readers</a> for what the live CrossInk sync does.
   </p>
 
-  <h2>Fixing a runaway session</h2>
+  <h2 id="runaway-session">Fixing a runaway session</h2>
   <p>
     A device that never actually went to sleep can sync a session hours longer than the reading
     it contains — 15 minutes of pages, then a night of idle screen. The <a href={withBase("/docs/koreader")}>TomeSync plugin</a> prevents this at the source with its
@@ -110,13 +108,13 @@ import { withBase } from '../../lib/path'
   </p>
   <p>
     Any session list lets you fix one: <strong>trim</strong> (the scissors icon) shortens the
-    session to what you actually read, while delete removes it entirely. The trim editor
-    pre-fills a suggestion — the session's own page turns priced at your median seconds-per-page,
+    session to what you actually read, while delete removes it entirely. The scissors open a line
+    under the session, <strong>Shorten to</strong>, with the minutes to set. Where Tome can
+    estimate it, they start at a suggestion: the session's own page turns priced at your median seconds-per-page,
     computed from your recent plausible sessions so the runaways can't skew their own baseline.
-    It's only ever a pre-fill; nothing is changed until you confirm. Session lists live in
+    Nothing is changed until you press <strong>Trim</strong>. Session lists live in
     the <strong>Sessions</strong> tab (sortable longest-first), in each row of the Library page's book
-    table, and in a
-    collapsible <strong>Sessions</strong> section under Reading Stats on every book page;
+    table, and under <strong>Sessions</strong> on the <a href={withBase("/docs/books#your-reading")}>Your reading</a> tab of a book's page;
     a <strong>Recent sessions</strong> tile on one of your own boards works the same way.
   </p>
 
@@ -148,9 +146,10 @@ import { withBase } from '../../lib/path'
     session list explains all labels in place.
   </p>
   <p>
-    For getting at one stray day quickly, the <strong>Activity</strong> chart on a book's
-    Reading Stats block is clickable: each bar opens a popup with the sittings that started on
-    that day, with the same trim and delete actions — no scrolling the full log.
+    To get at one stray day quickly, open <strong>Your reading</strong> on the book's page and click
+    that day's bar in the <strong>Time reading</strong> chart. The session list below opens with only
+    the sittings that started on that day, with the same trim and delete actions. <strong>Show all
+    sessions</strong> brings back the full list.
   </p>
   <Callout variant="info" title="Deleted history stays deleted">
     The device only ever uploads statistics newer than its last sync, so a deleted sitting is
@@ -200,13 +199,12 @@ import { withBase } from '../../lib/path'
       records: longest session, biggest reading day, most pages in a day, longest daily streak and
       longest weekly streak.</li>
   </ul>
-  <Callout variant="tip" title="Shelving a book you've set aside">
-    Every book has reading-status pills — <strong>Unread / Reading / Read</strong>, plus a fourth
-    set slightly apart: <strong>Shelved</strong>. Shelving a book pulls it off Currently Reading,
+  <Callout variant="tip" title="Putting a book on hold">
+    Every book has reading-status pills — <strong>Unread / Reading / Read</strong>, plus <strong>Want to read</strong> and <strong>On hold</strong>. Putting a book on hold pulls it off Currently Reading,
     Series Progress, and the completion stats, but <em>keeps your exact position</em> (progress and
     CFI), so picking it back up later resumes where you left off. It's the middle ground between
     leaving a stalled book cluttering your "reading" list and marking it <strong>Unread</strong>
-    — which clears your progress entirely. Find shelved titles again with the <strong>Shelved</strong> filter in the library. Reading the book again on any device automatically moves it back to
+    — which clears your progress entirely. Find these titles again with the <strong>On hold</strong> filter in the library. Reading the book again on any device automatically moves it back to
     Reading.
   </Callout>
 
@@ -394,18 +392,22 @@ import { withBase } from '../../lib/path'
     as described above. The log ignores the range, so the range pills are hidden on this tab.
   </p>
 
-  <h2>Page insights on a book</h2>
+  <h2>Your reading of one book</h2>
   <p>
-    On each book's page, a <strong>Reading intensity</strong> strip shows where your time went across
-    the book — page by page — with a real &ldquo;X of Y pages&rdquo; read and a note when you've
-    re-read stretches.
+    A book you have read in has a <strong>Your reading</strong> tab on its page, with three figures:
+    the time you read by day, the pages you read and where in the book your time went, and the hours
+    of the day in which you read it the most.
   </p>
   <div class="docs-shot-bare">
-    <ThemedShot client:load name="book-intensity" alt="Reading intensity strip on a book page: per-page dwell across the book, pages read, and re-read stretches" />
+    <ThemedShot client:load name="book-intensity" alt="The three figures on the Your reading tab of a book page: time reading with a bar for each day, pages read with the time spent from the start of the book to its end, and the hours between 21:00 and 01:00 on a chart from noon to noon" />
   </div>
   <p>
-    The same per-book view carries a full <strong>reading log</strong>: every session with device,
-    duration and pages, your day-by-day progress, and a per-book time total. You can <strong>log a session by hand</strong> (paper reading, or a device that wasn't synced) and <strong>export</strong> a book's log to CSV or JSON.
+    Pages read comes from KOReader's page history. A book without it shows your progress by reading
+    day instead. Under the figures, <strong>Sessions</strong> opens the book's log: every session
+    with date, duration, pages and device. There you can <strong>log a session by hand</strong> (paper
+    reading, or a device that wasn't synced) and <strong>export</strong> the reading days to CSV or
+    JSON. <strong>Chapters</strong> shows the time per chapter. The whole tab is described under <a href={withBase("/docs/books#your-reading")}>Managing
+    books</a>.
   </p>
 
   <h2>Charts that aren't here yet</h2>

@@ -56,15 +56,69 @@ import { withBase } from '../../lib/path'
     Tome understands patterns like <code>Berserk v01 (1990).cbz</code> and <code>Title - Author (Year).epub</code>. See <a href={withBase("/docs/series")}>Series & arcs</a> for the full list of supported patterns.
   </Callout>
 
+  <h2 id="book-page">The book page</h2>
+  <p>
+    Click a book to open its page. The cover is on the left. Next to it are the title, the reading
+    status, your progress, the buttons to read, send and download the book, and your rating. The
+    rest of the page is in tabs under the rating:
+  </p>
+  <ul>
+    <li><strong>Book</strong>: the description and the other volumes of the series. The details
+      (year, language, format, publisher, ISBN, genres) are under the cover.</li>
+    <li><strong>Your reading</strong>: how long, how far and at what time of day you read this
+      book. It is there once you have read in it.</li>
+    <li><strong>Highlights</strong>: your highlights and notes in this book, with their number on
+      the tab. It is there once the book has any.</li>
+  </ul>
+  <p>
+    Click a tab to open it, or move between the tabs with the arrow keys once one has the focus. On
+    a touch screen, swipe sideways. The tab you chose stays open when you go on to another book. A
+    book with nothing but the first tab shows no tab row.
+  </p>
+
+  <h3 id="your-reading">Your reading</h3>
+  <div class="docs-shot">
+    <ThemedShot client:load name="book-reading-tab" alt="A book page with the Your reading tab open: time reading by day, pages read through the book and the hours with the most reading side by side, the lines Sessions and Chapters under them, and first read, pace, longest sitting and more under the cover" />
+  </div>
+  <p>
+    Three figures stand side by side, each with a chart whose tallest bar carries its value:
+  </p>
+  <ul>
+    <li><strong>Time reading</strong>, by day (by week or month for a long read). Click a bar to
+      see the sessions of that day.</li>
+    <li><strong>Pages read</strong>, from the start of the book to its end: a high bar is a part
+      you spent more time on. This needs KOReader's page history (see <a href={withBase("/docs/koreader#reading-history")}>Reading-history backfill</a>). Without it you
+      see <strong>Progress</strong>, how far each reading day got, when Tome knows it.</li>
+    <li>The four hours of the day in which you read this book the most, for example <strong>Between
+      21:00 and 01:00</strong>. The chart runs from noon to noon, so an evening that goes past
+      midnight stays in one piece.</li>
+  </ul>
+  <p>
+    Under the cover are the smaller facts: first and last read, reading days, sittings, pace, the
+    longest sitting, and an estimate of the time left for a book you are reading. <a href={withBase("/docs/one-more-chapter")}>Deep
+    reading and One more chapter</a> are there too when there are page turns to work them out from.
+  </p>
+  <p>
+    <strong>Sessions</strong> and <strong>Chapters</strong> open below. Sessions lists every
+    session of the book, and is where you <a href={withBase("/docs/stats#runaway-session")}>trim or delete</a> one,
+    log a session by hand, export the log and find <strong>Position history</strong>, which restores
+    an earlier position after a bad sync. Chapters shows the time each chapter took, for an EPUB
+    with page history and a table of contents.
+  </p>
+  <p>
+    A book you have not read yet has a short <strong>Reading</strong> part under the description
+    instead, with <strong>Log session</strong> for a paper copy or a device that isn't synced.
+  </p>
+
   <h2>Editing metadata</h2>
   <p>
-    Open a book's detail page and click <strong>Edit</strong>. The inline editor lets you change
+    Open a book's page and click <strong>Edit</strong>. The inline editor lets you change
     title, author, subtitle, series, series index, year, publisher, language, ISBN, description,
     and tags. Changes save immediately.
   </p>
 
   <div class="docs-shot">
-    <ThemedShot client:load name="book-detail-edit" alt="Book detail page with metadata editor open" />
+    <ThemedShot client:load name="book-detail-edit" alt="A book page with the metadata editor open: fields for title, subtitle, author, series and volume, the details under the cover, and the description on the Book tab" />
   </div>
 
   <h2>Fetching metadata</h2>
@@ -140,7 +194,7 @@ import { withBase } from '../../lib/path'
   <h2>Reading status</h2>
   <p>
     Every book has a per-user reading status: <strong>unread</strong>, <strong>reading</strong>, <strong>read</strong>,
-    plus <strong>want to read</strong> for the queue and <strong>shelved</strong> for
+    plus <strong>want to read</strong> for the queue and <strong>on hold</strong> for
     books set aside with their progress kept. Set it with the status pills on the book page.
     Progress from the web reader or from <a href={withBase("/docs/koreader")}>TomeSync</a> moves a
     book to reading and to read on its own.

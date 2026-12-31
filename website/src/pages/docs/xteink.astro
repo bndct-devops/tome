@@ -63,12 +63,10 @@ import { withBase } from '../../lib/path'
     <li>In <strong>Settings → Xteink readers</strong>, choose <strong>Download plugin ZIP</strong>.</li>
     <li>Unpack it into the <code>plugins</code> folder on the reader's SD card, so that the
       card has a folder <code>/plugins/tome</code>.</li>
-    <li>On the reader, turn on <strong>Plugins</strong> in the settings, open
-      <strong>Plugins</strong> on Home and choose <strong>Tome</strong>. It says that a sign-in
+    <li>On the reader, turn on <strong>Plugins</strong> in the settings, open <strong>Plugins</strong> on Home and choose <strong>Tome</strong>. It says that a sign-in
       is required; choose <strong>Sign in</strong>.</li>
     <li>The reader shows a QR code and a six-character code. Scan the QR code with your phone,
-      sign in to Tome if asked, check that the code matches and choose
-      <strong>Connect reader</strong>. Without a camera, open <code>/link-reader</code> on your
+      sign in to Tome if asked, check that the code matches and choose <strong>Connect reader</strong>. Without a camera, open <code>/link-reader</code> on your
       Tome server and type the code.</li>
     <li>A few seconds later the reader shows "Linked to" with your user name. Done.</li>
   </Steps>
@@ -84,8 +82,7 @@ import { withBase } from '../../lib/path'
   <ul>
     <li>The ZIP holds your server's address and nothing about your account. It is the same for
       every user of your server.</li>
-    <li>A connected reader gets a key of its own. It is listed under
-      <strong>Settings → Access</strong> as "CrossPoint reader" and can be revoked there; the
+    <li>A connected reader gets a key of its own. It is listed under <strong>Settings → Access</strong> as "CrossPoint reader" and can be revoked there; the
       reader then asks you to sign in again and keeps its sessions until you do.</li>
     <li><strong>Settings → Xteink readers</strong> shows the connected readers and when the last
       session arrived. Opening <strong>Plugins → Tome</strong> on the reader shows the same.</li>
@@ -110,12 +107,10 @@ import { withBase } from '../../lib/path'
   <Steps>
     <li>Set a sync password in <strong>Settings → Access</strong> if you have none. An account
       registered from the reader itself is not tied to a Tome user and gets no stats.</li>
-    <li>On the reader, set the KOReader Sync server to <code>https://your-server/api/v1</code>
-      with your Tome username and the sync password (<strong>Settings → Xteink readers</strong> shows
+    <li>On the reader, set the KOReader Sync server to <code>https://your-server/api/v1</code> with your Tome username and the sync password (<strong>Settings → Xteink readers</strong> shows
       them to copy), and <strong>Authenticate</strong>. That is
       when it checks what the server supports.</li>
-    <li>Turn on <strong>Reading Stats</strong> under <strong>What to Sync</strong>, then sync.{' '}
-      <strong>Clippings</strong> can be switched on there too.</li>
+    <li>Turn on <strong>Reading Stats</strong> under <strong>What to Sync</strong>, then sync. <strong>Clippings</strong> can be switched on there too.</li>
   </Steps>
 
   <h3>What arrives</h3>
@@ -162,10 +157,7 @@ import { withBase } from '../../lib/path'
       to CrossPoint Sync, and reading it already sent there is not sent to Tome.</li>
     <li><strong>A book Tome can't identify:</strong> its sessions count toward your totals and
       are listed as "(book not linked yet)". They appear on the calendar once the file is
-      linked: by itself for a book you downloaded from Tome or, with{' '}
-      <strong>Send Document Metadata</strong> on, for any book (see{' '}
-      <a href={withBase("/docs/sync-clients")}>KOSync apps</a>), or by hand with{' '}
-      <em>Link KOReader sync</em> on the book's page.</li>
+      linked: by itself for a book you downloaded from Tome or, with <strong>Send Document Metadata</strong> on, for any book (see <a href={withBase("/docs/sync-clients")}>KOSync apps</a>), or by hand with <em>Link KOReader sync</em> on the book's page.</li>
     <li><strong>Your edits stay:</strong> a session you trim or delete in Tome stays that way,
       even when the reader sends it again.</li>
     <li><strong>Known firmware bug:</strong> on CrossInk 2.0.0-rc, <strong>Sync Reading
@@ -178,8 +170,7 @@ import { withBase } from '../../lib/path'
     A clipping is a passage you save on the reader. With <strong>Clippings</strong> switched on
     under <strong>What to Sync</strong>, the reader uploads its clippings to Tome and restores
     the ones made on your other CrossInk readers; a clipping deleted on one reader is removed
-    everywhere. In Tome they appear on the <strong>Highlights</strong> page and in the book's
-    <em>Highlights and notes</em>, marked as CrossInk clippings, as soon as the file is linked
+    everywhere. In Tome they appear on the <strong>Highlights</strong> page and on the <strong>Highlights</strong> tab of the book's page, marked as CrossInk clippings, as soon as the file is linked
     to a book. They are read-only here: change or delete them on the reader. They are not sent
     to KOReader devices and the iOS app does not show them yet.
   </p>
@@ -193,11 +184,9 @@ import { withBase } from '../../lib/path'
       2.0.0 needs Tome 3.5.0 or newer. Update Tome and sync again; the reader kept the
       sessions and days it could not send.</li>
     <li><strong>The plugin sends nothing</strong>: check that Plugins is turned on, that the
-      folder on the card is <code>/plugins/tome</code> with <code>config.json</code> in it, that
-      <strong>Plugins → Tome</strong> on the reader says it is linked, and that the reader has a
+      folder on the card is <code>/plugins/tome</code> with <code>config.json</code> in it, that <strong>Plugins → Tome</strong> on the reader says it is linked, and that the reader has a
       saved Wi-Fi network from which it reaches your server.</li>
-    <li><strong>The reader says the sign-in failed</strong>: a code lasts ten minutes. Choose
-      <strong>Sign in</strong> again for a new one. The address in <code>config.json</code> must
+    <li><strong>The reader says the sign-in failed</strong>: a code lasts ten minutes. Choose <strong>Sign in</strong> again for a new one. The address in <code>config.json</code> must
       be one your phone can open too, since the QR code points at it.</li>
     <li><strong>A session shows as "(book not linked yet)"</strong>: Tome does not know which
       book the file is. Link it with <em>Link KOReader sync</em> on the book's page.</li>
