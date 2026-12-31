@@ -424,14 +424,23 @@ def _fsync_dir(folder: Path) -> None:
         os.close(fd)
 
 
-def place_new(tmp: Path, dest: Path) -> Path:
+def place_new(tmp: Path, dest: Path, taken: Optional[Callable[[Path], bool]] = None) -> Path:
     """Give the temp file its final name without ever replacing a file:
     ``dest``, else ``dest (2)``, ``dest (3)`` ... A hard link fails when the
     name exists, so no check-then-write race; on a filesystem without hard
-    links the name is checked and the temp file renamed with os.replace."""
+    links the name is checked and the temp file renamed with os.replace.
+    ``taken`` names further names to pass over, although no file is there.
+
+    Once the file has its name, a temp file that cannot be removed is only
+    logged: some network shares let Tome create files but not delete them. A
+    rename needs that right too, so there the file is copied to its name."""
     stem, suffix, parent = dest.stem, dest.suffix, dest.parent
     candidate, n = dest, 2
     while True:
+        if taken is not None and taken(candidate):
+            candidate = parent / f"{stem} ({n}){suffix}"
+            n += 1
+            continue
         try:
             os.link(tmp, candidate)
         except FileExistsError:
@@ -443,12 +452,39 @@ def place_new(tmp: Path, dest: Path) -> Path:
                 candidate = parent / f"{stem} ({n}){suffix}"
                 n += 1
                 continue
-            os.replace(tmp, candidate)
+            try:
+                os.replace(tmp, candidate)
+            except PermissionError:
+                try:
+                    _copy_new(tmp, candidate)
+                except FileExistsError:
+                    continue
+                _remove_temp(tmp)
             _fsync_dir(parent)
             return candidate
-        tmp.unlink()
+        _remove_temp(tmp)
         _fsync_dir(parent)
         return candidate
+
+
+def _copy_new(src: Path, dest: Path) -> None:
+    """Copy to a name that must be free, for a folder where nothing can be
+    renamed. A failed copy is taken away again as far as the folder allows."""
+    with open(src, "rb") as fin, open(dest, "xb") as fout:
+        try:
+            shutil.copyfileobj(fin, fout, COPY_CHUNK)
+            fout.flush()
+            os.fsync(fout.fileno())
+        except BaseException:
+            _remove_temp(dest)
+            raise
+
+
+def _remove_temp(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("could not remove %s: %s", path, exc)
 
 
 def _registered(db: Session, path: Path) -> bool:

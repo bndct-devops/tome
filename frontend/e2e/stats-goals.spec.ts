@@ -610,10 +610,30 @@ test('A year goal\'s years: a year without data says so and is never "missed"', 
 })
 
 test('Burn-up legend: each mark is drawn exactly as its line in the plot', async ({ page }) => {
-  // The year chart falls back to its legend once "today" leaves no room at the end (late in the year).
-  test.skip(new Date().getMonth() < 9, 'the year chart only falls back to its legend late in the year')
   seed('goals')
   await login(page)
+  // The chart says its two end labels in a legend when they have no free place at the end of
+  // their lines. Whether they have one depends on the day of the year, so the test sets the
+  // day itself: ten days before the year's end the "today" marker runs through both places,
+  // at every width. A projection is given too, so the legend holds both marks.
+  await page.route(HISTORY_RE, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    if (body.kind === 'books_per_year' && body.current?.days?.length) {
+      const days: { date: string; value: number; cumulative: number }[] = body.current.days
+      const first = Date.parse(days[0].date + 'T00:00:00Z')
+      const y = new Date(first).getUTCFullYear()
+      const total = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86_400_000
+      const sum = days[days.length - 1].cumulative
+      body.current.days = Array.from({ length: total - 10 }, (_, i) => ({
+        date: new Date(first + i * 86_400_000).toISOString().slice(0, 10),
+        value: i === 100 ? sum : 0,
+        cumulative: i >= 100 ? sum : 0,
+      }))
+      body.current.projection = sum + 2
+    }
+    await route.fulfill({ response: res, json: body })
+  })
   await openTab(page, 'Goals')
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -629,7 +649,7 @@ test('Burn-up legend: each mark is drawn exactly as its line in the plot', async
         return { mark, legend: look(m), plot: look(line) }
       })
     })
-    expect(styles.length).toBeGreaterThan(0)
+    expect(styles.map((s) => s.mark), `marks at ${width}`).toEqual(['pace', 'proj'])
     for (const s of styles) expect(s.legend, `${s.mark} at ${width}`).toBe(s.plot)
   }
 })

@@ -94,6 +94,37 @@ class BookDetailOut(BookOut):
         from_attributes = True
 
 
+class BookBriefOut(BaseModel):
+    """What a picker row needs to show a book."""
+    id: int
+    title: str
+    author: Optional[str] = None
+    series: Optional[str] = None
+    series_index: Optional[float] = None
+    cover_path: Optional[str] = None
+    cover_color: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class LikelyBookOut(BookBriefOut):
+    # The title says itself which volume it is ("Vol. 3").
+    volume_in_title: bool = False
+
+
+class LibraryMatchOut(BaseModel):
+    """Which library book an entry without a file probably is."""
+    suggestion: Optional[LikelyBookOut] = None
+    candidates: list[LikelyBookOut] = []
+    more: bool = False
+
+
+class MoveReadingRequest(BaseModel):
+    target_book_id: int
+
+
 class BookUpdate(BaseModel):
     title: Optional[str] = None
     subtitle: Optional[str] = None

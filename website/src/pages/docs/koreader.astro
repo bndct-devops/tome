@@ -205,12 +205,33 @@ const deviceSnippet  = '# Mount the device, then copy:\nunzip tomesync.koplugin.
     <li>If you upload the book to Tome later, the reading moves to the uploaded book and the
       entry without a file goes. With the very same file this happens by itself: at once when
       you upload it yourself, at the reader's next sync when someone else added it. With
-      another edition of the file, open the uploaded book in Tome and use
-      <em>Link KOReader sync</em>; the entry is offered there. Either way the reader follows
-      to the uploaded book on its next sync.</li>
+      another edition of the file, open the entry without a file in Tome: it names the book in
+      your library it probably is. <em>Move my reading there</em> moves sessions, progress,
+      highlights and rating to that book (one you rated already keeps its rating) and removes
+      the entry; <em>Choose another book</em>
+      (or <em>Choose a book</em> when Tome suggests none) lets you pick it yourself. Either way
+      the reader follows to the uploaded book on its next sync.</li>
   </ul>
   <p>
-    Switch it off under <strong>Settings &rarr; Add books Tome does not have</strong>. It needs
+    <strong>Upload it from the reader.</strong> While such a book is open, the TomeSync menu has
+    <strong>Upload this book to Tome</strong> (plugin 1.23.0). It shows the size, asks, and sends
+    the file. The entry then becomes a normal book in your library with your reading still on it;
+    what you set on the entry is kept, and the file fills in the rest. Members and admins can
+    upload, guests cannot, and nothing is ever uploaded without the tap. The largest file is set
+    by <a href="/docs/configuration"><code>TOME_MAX_UPLOAD_MB</code></a> on the server (4096 MB by
+    default); a reverse proxy in front of Tome may have a lower limit of its own, and the plugin
+    says so when a file is over it. If your library already holds the very same file, nothing is
+    sent and your reading moves to that book. A failed upload changes nothing and can be tried
+    again.
+  </p>
+  <p>
+    An admin's upload is visible to everyone on the server. A member's stays with that member (and
+    admins) until it is filed into a library others can see. Comics and manga go into the library
+    of their type, as they do from the web. When everyone will see the book, the question before
+    the upload says so.
+  </p>
+  <p>
+    Switch the entries off under <strong>Settings &rarr; Add books Tome does not have</strong>. They need
     plugin 1.21.0 and a Tome server from the same release or newer.
   </p>
 
