@@ -26,6 +26,7 @@ side, is never matched: "Unknown" and "Volume 1" are not identities.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -588,6 +589,47 @@ def _replace(db: Session, user: User, old_id: int, new_id: int) -> bool:
     return True
 
 
+def file_name_id(filename: str) -> str:
+    """The id a reader derives from a file's name instead of its content:
+    MD5 of the base name, extension included. "" without a name."""
+    name = (filename or "").rsplit("/", 1)[-1]
+    return hashlib.md5(name.encode("utf-8")).hexdigest() if name else ""
+
+
+def known_by_name_only(db: Session, user: User, book: Book, filename: str) -> bool:
+    """Is ``book`` linked by the name of this file, and by no document that
+    could be a file's content id? Where a reader told the name behind a
+    document, that settles which of the two it is."""
+    documents = {d.lower() for d in documents_of(db, user, book)}
+    if file_name_id(filename) not in documents:
+        return False
+    told = db.query(KOSyncDocumentMeta.document, KOSyncDocumentMeta.filename).filter(
+        KOSyncDocumentMeta.user_id == user.id, KOSyncDocumentMeta.document.in_(documents))
+    by_name = {file_name_id(filename)} | {d.lower() for d, name in told if file_name_id(name or "") == d.lower()}
+    return documents <= by_name
+
+
+def documents_of(db: Session, user: User, book: Book) -> list[str]:
+    """The ids under which this user's readers know ``book``."""
+    return [
+        d for (d,) in db.query(KOSyncDocumentMap.document)
+        .filter(KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.book_id == book.id)
+        .order_by(KOSyncDocumentMap.id)
+    ]
+
+
+def take_over_all(db: Session, user: User, old: Book, new: Book) -> bool:
+    """``take_over`` for every document on ``old``: the user said that this
+    file-less book is ``new``, so nothing stays behind on it. True when
+    ``old`` is gone. Commits."""
+    old_id = old.id
+    for document in documents_of(db, user, old):
+        if not take_over(db, user, old, new, document):
+            return False
+    db.commit()
+    return db.get(Book, old_id) is None
+
+
 def _drop(db: Session, user: User, book: Book, merged_into: int) -> None:
     """Delete an emptied file-less book inside the running transaction. It has
     no file on disk. Does not commit."""
@@ -1047,10 +1089,7 @@ def same_file_book(db: Session, user: User, book: Book) -> Optional[tuple[Book, 
 
     if book.status != BOOK_NO_FILE or book.added_by != user.id:
         return None
-    documents = [
-        d for (d,) in db.query(KOSyncDocumentMap.document)
-        .filter(KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.book_id == book.id)
-    ]
+    documents = documents_of(db, user, book)
     if not documents:
         return None
     hits = (

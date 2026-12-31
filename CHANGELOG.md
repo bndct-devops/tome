@@ -34,6 +34,19 @@ All notable changes to Tome are documented here. Format loosely follows
   the plugin made. The reader follows to the real
   book on its next sync. Switch it off under Settings > "Add books Tome does
   not have" (plugin build 58, 1.21.0) (#371).
+- **KOReader plugin: upload a book from the reader.** For a book you read on
+  the reader that Tome has no file for, the TomeSync menu now offers "Upload
+  this book to Tome". It names the size, asks, and sends the file; the entry
+  without a file then becomes a normal book in your library, with your
+  position, reading time, highlights and rating still on it. What you
+  corrected on the entry is kept, and the file fills in the rest (cover,
+  description, year). If your library already has the very same file, nothing
+  is sent and your reading moves to that book. Only a tap uploads, never a
+  sync; it needs the right to upload (members and admins) and keeps to
+  `TOME_MAX_UPLOAD_MB`. The question before the upload says when everyone on
+  the server will see the book, and a file that
+  is too large for a proxy in front of Tome is named as that (plugin build 60,
+  1.23.0) (#375).
 - **See a book's cover large, and turn it over.** A click on the cover on a
   book page (or Enter on it) now opens the cover as large as the window
   allows, for everyone. It tilts a little with the pointer and can be turned

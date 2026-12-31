@@ -152,8 +152,17 @@ logger = logging.getLogger(__name__)
 # first. Asked for after three page turns or by "Sync now"; setting
 # tomesync_add_unknown_books (on unless switched off). A Tome without the
 # route answers 405 and the plugin stops asking until KOReader restarts.
-TOMESYNC_PLUGIN_BUILD = 58
-TOMESYNC_PLUGIN_SEMVER = "1.21.0"
+# BUILD 60 (#375): "Upload this book to Tome". For
+# a book Tome holds no file for, the menu offers to send the file; the entry
+# becomes a library book under the same id. By tap only. The plugin first asks
+# GET /tome-sync/upload/{book_id} (role, format, size limit, same file already
+# there), then streams the file as the raw body of the POST; when sending
+# breaks off it still reads the answer, so a proxy's size limit is named.
+# Which books have no file comes with the resolve and position answers
+# (no_file) and is kept in tomesync_no_file. A Tome without the route answers
+# 404; the item then stays hidden until KOReader restarts.
+TOMESYNC_PLUGIN_BUILD = 60
+TOMESYNC_PLUGIN_SEMVER = "1.23.0"
 TOMESYNC_PLUGIN_VERSION = str(TOMESYNC_PLUGIN_BUILD)
 
 
@@ -300,6 +309,18 @@ def _is_syncable(book: Optional[Book], user: User) -> bool:
     return book.status == BOOK_ACTIVE or (book.status == BOOK_NO_FILE and book.added_by == user.id)
 
 
+def _resolved(book: Book, method: Optional[str] = None) -> dict:
+    """A resolve answer. ``no_file`` is there only for a book Tome holds no
+    file for; the plugin (build 60+) then offers to upload it."""
+    from backend.models.book import BOOK_NO_FILE
+    out: dict = {"book_id": book.id}
+    if method:
+        out["method"] = method
+    if book.status == BOOK_NO_FILE:
+        out["no_file"] = True
+    return out
+
+
 def _kosync_linked_book(db: Session, user: User, filename: str, ko_md5: str) -> Optional[int]:
     """The book this user's KOSync client linked the same file to, or None.
 
@@ -308,14 +329,10 @@ def _kosync_linked_book(db: Session, user: User, filename: str, ko_md5: str) -> 
     sync (``_is_syncable``) and can see, and never through a link that was a
     guess.
     """
-    import hashlib
     from backend.models.kosync import KOSyncDocumentMap
+    from backend.services.kosync_books import file_name_id
 
-    name = (filename or "").rsplit("/", 1)[-1]
-    ids = [d for d in (
-        (ko_md5 or "").strip().lower(),
-        hashlib.md5(name.encode("utf-8")).hexdigest() if name else "",
-    ) if d]
+    ids = [d for d in ((ko_md5 or "").strip().lower(), file_name_id(filename)) if d]
     for document in ids:
         row = (
             db.query(KOSyncDocumentMap)
@@ -371,7 +388,7 @@ def resolve_book(
     #     link is never followed.
     linked = _kosync_linked_book(db, user, filename, ko_md5)
     if linked is not None:
-        return {"book_id": linked, "method": "kosync_document"}
+        return _resolved(db.get(Book, linked), "kosync_document")
 
     stem = filename.rsplit(".", 1)[0] if "." in filename else filename
     stem_l = stem.lower()
@@ -425,13 +442,13 @@ def resolve_book(
     if vol_num is not None:
         exact = [b for b in candidates if b.series_index == vol_num]
         if len(exact) == 1:
-            return {"book_id": exact[0].id}
+            return _resolved(exact[0])
         raise HTTPException(
             status_code=404, detail="Ambiguous filename; could not resolve uniquely"
         )
 
     if len(candidates) == 1:
-        return {"book_id": candidates[0].id}
+        return _resolved(candidates[0])
 
     if candidates:
         # Most-specific title wins: the longest book title present in the filename
@@ -439,7 +456,7 @@ def resolve_book(
         # genuinely ambiguous — refuse rather than clobber another book's progress.
         candidates.sort(key=lambda b: len(b.title or ""), reverse=True)
         if len(candidates[0].title) > len(candidates[1].title):
-            return {"book_id": candidates[0].id}
+            return _resolved(candidates[0])
         raise HTTPException(
             status_code=404, detail="Ambiguous filename; could not resolve uniquely"
         )
@@ -451,7 +468,7 @@ def resolve_book(
     if vol_num is not None:
         reverse = [b for b in reverse if b.series_index == vol_num]
     if len(reverse) == 1:
-        return {"book_id": reverse[0].id}
+        return _resolved(reverse[0])
 
     raise HTTPException(status_code=404, detail="No matching book found")
 
@@ -542,10 +559,7 @@ def resolve_or_add_book(
     if not _is_syncable(book, user) or not user_can_see_book(db, user, book):
         raise HTTPException(status_code=404, detail="No matching book found")
     from backend.models.book import BOOK_NO_FILE
-    return {
-        "book_id": book.id,
-        "method": "device_book" if book.status == BOOK_NO_FILE else "device_metadata",
-    }
+    return _resolved(book, "device_book" if book.status == BOOK_NO_FILE else "device_metadata")
 
 
 def _visible_book(db: Session, user: User, book_id: int) -> Book:
@@ -625,6 +639,7 @@ def get_position(
                     "percentage": ks.percentage,
                     "device": ks.device or "kosync",
                     "updated_at": datetime.utcfromtimestamp(ks.timestamp).isoformat() + "Z",
+                    "no_file": book.status == BOOK_NO_FILE,
                 }
 
     if not pos:
@@ -636,6 +651,7 @@ def get_position(
         "percentage": pos.percentage,
         "device": pos.device,
         "updated_at": pos.updated_at.isoformat() + "Z",
+        "no_file": book.status == BOOK_NO_FILE,
     }
 
 
@@ -675,7 +691,10 @@ def put_position(
     # book_id: the book the position went to. It differs from the id in the
     # path when that one was a record without a file that a library book has
     # replaced; the plugin (build 58+) then keeps the new id for the file.
-    return {"ok": True, "timestamp": datetime.utcnow().isoformat() + "Z", "book_id": book_id}
+    # no_file: Tome holds no file for that book (build 60+ offers the upload).
+    from backend.models.book import BOOK_NO_FILE
+    return {"ok": True, "timestamp": datetime.utcnow().isoformat() + "Z", "book_id": book_id,
+            "no_file": book.status == BOOK_NO_FILE}
 
 
 # ── Rating endpoints ──────────────────────────────────────────────────────────
@@ -1904,6 +1923,80 @@ def download_book_via_api_key(
     )
 
 
+# ── Upload from the reader ────────────────────────────────────────────────────
+# "Upload this book to Tome" (plugin build 60): the file of a book Tome holds
+# without one. The rules live in backend/services/reader_upload.py.
+
+@router.get("/tome-sync/upload/{book_id}")
+def check_upload(
+    book_id: int,
+    filename: str = "",
+    size: int = 0,
+    ko_md5: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(_get_api_key_user),
+):
+    """Asked before a byte is sent: would Tome take this file for this book?
+
+    A 200 with ``can_upload``, or with ``reason`` and ``message``.
+    ``in_library`` says that a library book already has the very file;
+    ``book_id`` is that book. ``shared`` says that everyone on this server
+    will see the book once it is uploaded. A book this user has no entry for is the usual
+    404 "Book not found"; the plugin tells it by that text from the 404 of a
+    server without this route."""
+    from backend.services import reader_upload
+    book = _syncable_book(db, user, book_id)
+    return reader_upload.check(db, user, book, filename=filename, size=size, ko_md5=ko_md5)
+
+
+@router.post("/tome-sync/upload/{book_id}")
+async def upload_from_reader(
+    book_id: int,
+    request: Request,
+    filename: str = "",
+    ko_md5: str = "",
+    db: Session = Depends(get_db),
+    user: User = Depends(_get_api_key_user),
+):
+    """The file itself, as the raw request body: the plugin streams it from
+    disk with a Content-Length, Tome streams it to disk. Of ``filename`` only
+    the extension is used to store the file. ``ko_md5`` (optional) is the
+    file's content id, so that a book which has another file by now is refused
+    before the bytes. Answers with the book's id, which differs from the one
+    in the path when a library book took the entry over."""
+    from starlette.concurrency import run_in_threadpool
+    from starlette.requests import ClientDisconnect
+    from backend.models.book import BOOK_NO_FILE
+    from backend.services import reader_upload
+
+    def gate() -> None:
+        # Whatever can be refused without the bytes is refused before them.
+        reader_upload.require_member(user)
+        book = _syncable_book(db, user, book_id)
+        if book.status == BOOK_NO_FILE:
+            reader_upload.file_format(filename)
+        elif ko_md5:
+            reader_upload.require_same_file(db, book, ko_md5)
+        reader_upload.require_room(int(request.headers.get("content-length") or 0))
+        db.commit()  # nothing stays open while a slow reader sends
+
+    def finish(received: "reader_upload.Received") -> dict:
+        try:
+            return {"ok": True, **reader_upload.finish(
+                db, user, lambda: _syncable_book(db, user, book_id), received, filename=filename)}
+        finally:
+            received.discard()
+
+    try:
+        await run_in_threadpool(gate)
+        received = await reader_upload.receive(request.stream())
+        return await run_in_threadpool(finish, received)
+    except reader_upload.UploadRefused as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+    except ClientDisconnect:
+        raise HTTPException(status_code=400, detail="The connection broke off during the upload.")
+
+
 # ── API key management (JWT-authed, for the web UI) ───────────────────────────
 
 @router.get("/plugin/api-keys")
@@ -2616,15 +2709,14 @@ local function apiRequest(method, path, body, opts)
     if not ok then return nil, code end
 
     local resp_body = table.concat(resp_chunks)
-    if code == 404 then return nil, 404 end
     if code >= 200 and code < 300 then
         local ok2, parsed = pcall(rapidjson.decode, resp_body)
         if ok2 then return parsed, code end
         return {{}}, code
     end
 
-    logger.warn("TomeSync: HTTP", code, resp_body)
-    return nil, code
+    if code ~= 404 then logger.warn("TomeSync: HTTP", code, resp_body) end
+    return nil, code, resp_body
 end
 
 -- ── Format preference & download helpers ────────────────────────────────────
@@ -2933,6 +3025,9 @@ function TomeSync:init()
     -- Status sync baseline: device path -> file hash + the Tome status last
     -- seen for it (see the "Status sync" section). Pruned with book_map.
     self.status_base = self.state:readSetting("tomesync_status_base") or {{}}
+    -- Books Tome holds no file for: book_id (string) -> true, as the server
+    -- last said (see _noteNoFile). Pruned with book_map.
+    self.no_file = self.state:readSetting("tomesync_no_file") or {{}}
     self:_pruneState()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
@@ -2997,6 +3092,7 @@ local STATE_KEYS = {{
     "tomesync_repair_map", "tomesync_annot_baseline", "tomesync_rating_baseline",
     "tomesync_pending_ratings", "tomesync_meta_ledger",
     "tomesync_pending_positions", "tomesync_scan_mark", "tomesync_status_base",
+    "tomesync_no_file",
 }}
 
 function TomeSync:_saveState(key, value)
@@ -3075,6 +3171,7 @@ function TomeSync:_pruneState()
     pruneById(self.annot_baseline)
     pruneById(self.rating_baseline)
     pruneById(self.repair_map)
+    pruneById(self.no_file or {{}})
     -- Sweep ledger is keyed by file path directly.
     local sweep = self.state:readSetting("tomesync_sweep")
     if sweep and sweep.done then
@@ -3105,6 +3202,7 @@ function TomeSync:_pruneState()
         self.state:saveSetting("tomesync_annot_baseline", self.annot_baseline)
         self.state:saveSetting("tomesync_rating_baseline", self.rating_baseline)
         self.state:saveSetting("tomesync_repair_map", self.repair_map)
+        self.state:saveSetting("tomesync_no_file", self.no_file or {{}})
         self.state:flush()
         logger.info("TomeSync: pruned state for books no longer on disk")
     end
@@ -3830,6 +3928,7 @@ function TomeSync:_followMovedBook(sent, now)
     end
     if changed then self:_saveState("tomesync_book_map", self.book_map) end
     if tonumber(self.book_id) == sent then self.book_id = now end
+    self:_noteNoFile(sent, false)
     logger.info("TomeSync: book", sent, "is now", now)
 end
 
@@ -3839,7 +3938,10 @@ function TomeSync:_putPosition(book_id, progress, pct, dev)
     }})
     local key = tostring(book_id)
     if ok and resp and type(code) == "number" and code < 300 then
-        self:_followMovedBook(book_id, type(resp) == "table" and resp.book_id or nil)
+        if type(resp) == "table" then
+            self:_followMovedBook(book_id, resp.book_id)
+            self:_noteNoFile(resp.book_id, resp.no_file)
+        end
         if self.pending_positions[key] ~= nil then
             self.pending_positions[key] = nil
             self:_saveState("tomesync_pending_positions", self.pending_positions)
@@ -4248,6 +4350,17 @@ function TomeSync:_addUnknownBooks()
         and not TomeSync.add_unsupported
 end
 
+-- Whether Tome holds no file for this book, as a resolve or position answer
+-- says. nil (a Tome from before build 60) says nothing and changes nothing.
+function TomeSync:_noteNoFile(book_id, no_file)
+    if type(no_file) ~= "boolean" or not book_id then return end
+    self.no_file = self.no_file or {{}}
+    local key = tostring(book_id)
+    if (self.no_file[key] or false) == no_file then return end
+    self.no_file[key] = no_file or nil
+    self:_saveState("tomesync_no_file", self.no_file)
+end
+
 -- What KOReader read from the open file, for the entry Tome makes.
 function TomeSync:_deviceMetadata()
     local out = {{}}
@@ -4308,6 +4421,9 @@ function TomeSync:_tryResolve(add)
         self.book_id = result.book_id
         self.book_map[doc.file] = self.book_id
         self:_saveState("tomesync_book_map", self.book_map)
+        -- "device_book" is how a Tome from before build 60 says the same.
+        self:_noteNoFile(self.book_id,
+            result.no_file == true or result.method == "device_book")
         logger.info("TomeSync: resolved to book_id", self.book_id, result.method or "")
         self._resolve_miss = nil
     else
@@ -4365,6 +4481,7 @@ function TomeSync:_pullPositionAtOpen(book_id)
     local ok, pos, code = pcall(apiRequest, "GET", "/tome-sync/position/" .. book_id)
     if self.book_id ~= book_id or not (self.ui and self.ui.document) then return end
     if ok and pos and code == 200 then
+        self:_noteNoFile(book_id, pos.no_file)
         local server_pct = pos.percentage or 0
         local local_pct  = self:_getCurrentPercentage()
         -- Pull-conflict strategy (like stock kosync): forward and backward
@@ -4470,6 +4587,7 @@ end
 function TomeSync:_syncPositionNow()
     local ok, pos, code = pcall(apiRequest, "GET", "/tome-sync/position/" .. self.book_id)
     if ok and pos and code == 200 then
+        self:_noteNoFile(self.book_id, pos.no_file)
         local server_pct = pos.percentage or 0
         local local_pct  = self:_getCurrentPercentage()
         -- Shifts the session's start by the jump so the jumped-over range is
@@ -4515,6 +4633,299 @@ function TomeSync:_syncPositionNow()
     end
     self:_pushPosition()
 end
+
+-- TOMESYNC_UPLOAD_BEGIN
+-- ── Upload the open book (build 60) ──────────────────────────────────────────
+-- For a book Tome only has an entry for: send the file, and the entry becomes
+-- a library book under the same id, so the reading stays where it is. Only
+-- ever by a tap; nothing here runs from a sync, a suspend or a close.
+-- Class fields, not locals: see ADD_AFTER_TURNS.
+
+-- Set when the server has no upload route (a Tome from before this build);
+-- the menu item then stays away until KOReader restarts.
+TomeSync.upload_unsupported = false
+-- Seconds one send or the wait for the answer may take. No total limit: a
+-- large file over slow WiFi is fine as long as something moves.
+TomeSync.UPLOAD_STALL = 120
+TomeSync.UPLOAD_CHUNK = 65536
+-- Once sending has failed, an answer is there already or never comes.
+TomeSync.UPLOAD_LAST_WORD = 10
+
+function TomeSync:_canOfferUpload()
+    return not TomeSync.upload_unsupported and self.book_id ~= nil
+        and self.ui ~= nil and self.ui.document ~= nil
+        and (self.no_file or {{}})[tostring(self.book_id)] == true
+end
+
+function TomeSync:_uploadSay(text, timeout)
+    UIManager:show(InfoMessage:new{{ text = text, timeout = timeout or 6 }})
+end
+
+function TomeSync._fmtSize(n)
+    if n < 1048576 then return string.format("%d KB", math.max(1, math.floor(n / 1024 + 0.5))) end
+    return string.format("%.1f MB", n / 1048576)
+end
+
+-- Why an upload could not be started or did not go through, in plain words.
+-- code: an HTTP status, or the network layer's word for "no answer"; raw: the
+-- body of the answer. Only Tome's own words for "no such route" mean a Tome
+-- that cannot take uploads; the same status from a proxy says nothing.
+function TomeSync:_uploadFailure(code, raw)
+    if code == "offline" then
+        return "This device is offline. Connect to WiFi and try again."
+    end
+    local dok, res = pcall(rapidjson.decode, raw or "")
+    local detail = dok and type(res) == "table" and jstr(res.detail) or nil
+    if code == 404 and detail == "Book not found" then
+        return "Tome has no entry for this book any more."
+    end
+    if (code == 404 and detail == "Not Found")
+        or (code == 405 and detail == "Method Not Allowed") then
+        TomeSync.upload_unsupported = true
+        return "This Tome server cannot take uploads from the reader. "
+            .. "It needs a newer version of Tome."
+    end
+    if code == 401 then
+        return "Tome did not accept this device's sign-in. Use Settings > \\"Sign in with code\\"."
+    end
+    if code == 404 or code == 502 or code == 503 or code == 504
+        or (type(code) == "number" and code < 400) then
+        return "Your Tome server did not answer as expected. Try again later."
+    end
+    if detail then return detail end
+    if code == 413 then
+        -- Tome names its own limit; without that the answer is a proxy's.
+        return "The file is too large for a proxy in front of your Tome server."
+    end
+    if type(code) == "number" then
+        return "Tome could not take the file (HTTP " .. code .. ")."
+    end
+    return "Your Tome server did not answer. Try again later."
+end
+
+-- Tome has the file now: keep the id it answered with for this file.
+function TomeSync:_uploadSettled(book_id, now)
+    self:_followMovedBook(book_id, now)
+    self:_noteNoFile(book_id, false)
+end
+
+function TomeSync:_uploadBook()
+    whenConnected(function()
+        if not self:_canOfferUpload() then return end
+        local file, book_id = self.ui.document.file, self.book_id
+        local size = lfs.attributes(file, "size")
+        local mok, md5 = pcall(util.partialMD5, file)
+        if not size or not mok or type(md5) ~= "string" then
+            self:_uploadSay("The file of this book could not be read.")
+            return
+        end
+        local name = file:match("([^/]+)$") or file
+        local rok, res, code, raw = pcall(apiRequest, "GET", "/tome-sync/upload/" .. book_id
+            .. "?size=" .. string.format("%d", size) .. "&ko_md5=" .. md5
+            .. "&filename=" .. urlEncode(name))
+        if not rok then res, code = nil, nil end
+        if type(res) ~= "table" or type(res.can_upload) ~= "boolean" then
+            self:_uploadSay(self:_uploadFailure(code, raw))
+            return
+        end
+        if res.in_library then
+            self:_uploadSettled(book_id, res.book_id)
+            self:_uploadSay("Tome already has this file. Your reading is on that library book.")
+            return
+        end
+        if not res.can_upload then
+            self:_uploadSay(jstr(res.message) or "Tome cannot take this file.", 8)
+            return
+        end
+        local title = self:_deviceMetadata().title or name:gsub("%.[^.]+$", "")
+        UIManager:show(ConfirmBox:new{{
+            text = string.format("Upload \\"%s\\" (%s) to Tome?\\n\\n"
+                .. "It becomes a book in your Tome library. KOReader waits "
+                .. "until the upload is done.", title, TomeSync._fmtSize(size))
+                .. (res.shared == true
+                    and "\\n\\nEveryone on this Tome server will be able to see it." or ""),
+            ok_text = "Upload",
+            ok_callback = function()
+                -- After the box has closed; the upload holds the screen.
+                UIManager:scheduleIn(0.2, function()
+                    local why_not = self:_uploadOvertaken(file, book_id)
+                    if why_not then
+                        self:_uploadSay(why_not)
+                        return
+                    end
+                    self:_uploadSend(file, title, book_id,
+                        "?filename=" .. urlEncode(name) .. "&ko_md5=" .. md5)
+                end)
+            end,
+        }})
+    end)
+end
+
+-- The question can stay on the screen while the reader moves on. Why the file
+-- it was asked for is not sent any more, or nil to go ahead. Each opened book
+-- has a plugin instance of its own, so what is open now is KOReader's to say:
+-- with tracking paused this instance keeps its book_id when its book closes.
+function TomeSync:_uploadOvertaken(file, book_id)
+    local reader = package.loaded["apps/reader/readerui"]
+    local ui = reader and reader.instance
+    local open_file = ui and ui.document and ui.document.file
+    if not open_file then
+        return "Nothing was uploaded: the book is not open any more."
+    end
+    if open_file ~= file then
+        return "Nothing was uploaded: another book is open now."
+    end
+    if self.book_id and (self.book_id ~= book_id
+            or not (self.no_file or {{}})[tostring(book_id)]) then
+        return "Tome has this book in your library now. Nothing needed to be uploaded."
+    end
+    if not self.book_id or ui ~= self.ui then
+        return "Nothing was uploaded: the book was closed in the meantime."
+    end
+end
+
+-- A proxy that refuses a large file answers and hangs up while the file is
+-- still on its way. http.request stops at the send that fails and never reads
+-- the answer, so the reader would only see a broken connection. This makes the
+-- socket http.request would make for this address, with one difference: a send
+-- that fails is noted in keep.failed and passed off as done, and http.request
+-- goes on to read the answer that is waiting. keep.status is the status line
+-- as it came, should the rest of the answer be cut off. For the upload only.
+-- nil (http.request then uses its own socket) when the network library is not
+-- the one KOReader has today.
+function TomeSync._uploadSocket(address, keep)
+    local scheme = (http.PROXY or address):match("^(%a+):")
+    local kind = type(http.schemes) == "table" and http.schemes[(scheme or ""):lower()]
+    if type(kind) ~= "table" or type(kind.create) ~= "function" then return nil end
+    local cok, create = pcall(kind.create, {{}})
+    if not cok or type(create) ~= "function" then return nil end
+    return function()
+        local sock, err = create()
+        if not sock then return nil, err end
+        keep.sock = sock
+        local own = {{}}
+        function own.send(_, data, ...)
+            if keep.failed then return #data end
+            local n, serr, last = sock:send(data, ...)
+            if n then return n, serr, last end
+            keep.failed = serr or "closed"
+            pcall(function() sock:settimeout(TomeSync.UPLOAD_LAST_WORD) end)
+            return #data
+        end
+        function own.receive(_, ...)
+            local data, rerr, part = sock:receive(...)
+            if not keep.status and type(data) == "string" then
+                keep.status = tonumber(data:match("^HTTP/%d%.%d ([2-5]%d%d)"))
+            end
+            return data, rerr, part
+        end
+        return setmetatable(own, {{ __index = function(_, name)
+            local v = sock[name]
+            if type(v) ~= "function" then return v end
+            return function(_, ...) return v(sock, ...) end
+        end }})
+    end
+end
+
+function TomeSync:_uploadSend(file, title, book_id, query)
+    local fh = io.open(file, "rb")
+    local total = fh and fh:seek("end")
+    if not total then
+        if fh then fh:close() end
+        self:_uploadSay("The file of this book could not be read.")
+        return
+    end
+    fh:seek("set", 0)
+
+    local notice
+    local function show(line)
+        if notice then UIManager:close(notice) end
+        notice = InfoMessage:new{{
+            text = string.format("Uploading to Tome\\n%s\\n\\n%s", title, line),
+        }}
+        UIManager:show(notice)
+        UIManager:forceRePaint()
+    end
+    show("0% of " .. TomeSync._fmtSize(total))
+
+    -- One piece of the file at a time; the notice moves at most every 5%, so
+    -- e-ink is not flooded and a slow link still shows it is alive.
+    local sent, step, all_sent = 0, 0, false
+    local keep = {{}}
+    local function source()
+        if keep.failed then return nil end
+        local chunk = fh:read(TomeSync.UPLOAD_CHUNK)
+        if not chunk then
+            all_sent = sent >= total
+            pcall(show, "Sent. Tome is adding the book...")
+            return nil
+        end
+        local now = math.floor(sent * 20 / total)
+        if now ~= step then
+            step = now
+            pcall(show, string.format("%d%% of %s", now * 5, TomeSync._fmtSize(total)))
+        end
+        sent = sent + #chunk
+        return chunk
+    end
+
+    -- Not through serverRequest: the address that just answered the question
+    -- is the one to use, a file is not sent twice, and an upload that broke
+    -- off must not make the next syncs back off.
+    local answer = {{}}
+    local address = serverURL() .. "/api/tome-sync/upload/" .. book_id .. query
+    local request = {{
+        url     = address,
+        method  = "POST",
+        create  = TomeSync._uploadSocket(address, keep),
+        headers = {{
+            ["Authorization"]  = "Bearer " .. apiKey(),
+            ["Content-Type"]   = "application/octet-stream",
+            ["Accept"]         = "application/json",
+            ["Content-Length"] = string.format("%d", total),
+        }},
+        source  = source,
+        sink    = ltn12.sink.table(answer),
+    }}
+    socketutil:set_timeout(TomeSync.UPLOAD_STALL, -1)
+    local rok, ok, code = pcall(http.request, request)
+    socketutil:reset_timeout()
+    fh:close()
+    if keep.sock then
+        -- Closed already unless something raised; an https socket that never
+        -- got through its handshake can only be closed by its inner one.
+        if not pcall(function() keep.sock:close() end) then
+            pcall(function() keep.sock.sock:close() end)
+        end
+    end
+    if not (rok and ok) and keep.status then
+        rok, ok, code = true, 1, keep.status
+    end
+    if notice then UIManager:close(notice) end
+
+    local raw = table.concat(answer)
+    local jok, res = pcall(rapidjson.decode, raw)
+    if not jok or type(res) ~= "table" then res = {{}} end
+    if rok and ok and code == 200 and res.book_id then
+        self:_uploadSettled(book_id, res.book_id)
+        logger.info("TomeSync: uploaded book", book_id, tostring(res.result))
+        self:_uploadSay("Uploaded. It is in your Tome library now.")
+        return
+    end
+    logger.warn("TomeSync: upload failed:", tostring(ok), tostring(code), tostring(keep.failed))
+    if rok and ok then
+        self:_uploadSay(self:_uploadFailure(code, raw), 8)
+    elseif all_sent then
+        -- Tome has every byte and may be adding the book at this moment.
+        self:_uploadSay("The file was sent, but Tome has not answered yet. "
+            .. "Look in your Tome library in a moment before you try again.", 10)
+    else
+        self:_uploadSay("The upload did not finish: the connection to Tome broke off. "
+            .. "If this keeps happening with a large file, a proxy in front of Tome "
+            .. "may limit the upload size.", 10)
+    end
+end
+-- TOMESYNC_UPLOAD_END
 
 -- ── Rating sync (bidirectional, per open book) ───────────────────────────────
 -- KOReader's native Book status screen stores a 1–5 star rating + a free-text
@@ -7693,6 +8104,17 @@ function TomeSync:_menuItems()
                 end)
             end,
         }})
+        -- Only for a book Tome holds no file for.
+        if self:_canOfferUpload() then
+            table.insert(sub_items, {{
+                text      = "Upload this book to Tome",
+                help_text = "Tome has no file for this book, only your reading "
+                            .. "of it. This sends the file, and the book joins "
+                            .. "your Tome library with your reading on it. "
+                            .. "Nothing is ever uploaded without a tap here.",
+                callback  = function() self:_uploadBook() end,
+            }})
+        end
         table.insert(sub_items, {{
             text = self.enabled and "Tracking: on (tap to pause)"
                 or "Tracking: paused (tap to resume)",
