@@ -71,7 +71,7 @@ def test_same_file_name_finds_the_readers_book(plugin, db):
     _link(db, user, book, NAME_ID)
     r = _resolve(client, headers)
     assert r.status_code == 200
-    assert r.json() == {"book_id": book.id, "method": "kosync_document"}
+    assert r.json() == {"book_id": book.id, "method": "kosync_document", "no_file": True}
 
 
 def test_a_path_in_front_of_the_name_does_not_matter(plugin, db):

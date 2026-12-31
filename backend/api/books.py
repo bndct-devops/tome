@@ -30,6 +30,7 @@ from backend.core.permissions import (
 from backend.models.book import BOOK_ACTIVE, BOOK_NO_FILE, READING_STATUSES, Book, BookFile, BookTag
 from backend.models.user_book_status import UserBookStatus
 from backend.services.audit import audit
+from backend.services.book_files import add_embedded_tags, add_library_file
 from backend.services.book_filters import apply_word_count_bounds
 from backend.services import cover_thumbs
 from backend.services.cover_color import refresh_cover_color
@@ -2827,14 +2828,7 @@ def upload_book(
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(tmp_path), str(dest))
             _discard_upload(tmp_path)
-            db.add(BookFile(
-                book_id=existing.id,
-                file_path=str(dest.resolve()),
-                format=suffix,
-                file_size=dest.stat().st_size,
-                content_hash=content_hash,
-            ))
-            record_ko_hash(db, existing.id, ko_partial_md5(dest), "raw")
+            add_library_file(db, existing.id, dest, suffix, content_hash)
         else:
             _discard_upload(tmp_path)
         db.commit()
@@ -2883,26 +2877,10 @@ def upload_book(
     from backend.services.chapters import replace_book_chapters
     replace_book_chapters(db, book.id, meta.get("_chapters"))
 
-    db.add(BookFile(
-        book_id=book.id,
-        file_path=str(dest.resolve()),
-        format=suffix,
-        file_size=dest.stat().st_size,
-        content_hash=content_hash,
-    ))
-    record_ko_hash(db, book.id, ko_partial_md5(dest), "raw")
+    add_library_file(db, book.id, dest, suffix, content_hash)
 
     # Create genre tags from embedded metadata (epub dc:subject / CBZ ComicInfo)
-    if meta.get("_genres"):
-        from backend.models.book import BookTag
-        source = meta.get("_genre_source", "comic_info")
-        for genre in meta["_genres"]:
-            existing = db.query(BookTag).filter(
-                BookTag.book_id == book.id,
-                BookTag.tag == genre,
-            ).first()
-            if not existing:
-                db.add(BookTag(book_id=book.id, tag=genre, source=source))
+    add_embedded_tags(db, book.id, meta)
 
     db.flush()
     from backend.services.fts import index_book
