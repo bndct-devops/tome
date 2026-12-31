@@ -17,6 +17,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { MetadataFetchModal } from '@/components/MetadataFetchModal'
 import { CoverPickerModal } from '@/components/CoverPickerModal'
 import { PositionHistoryModal } from '@/components/PositionHistoryModal'
+import { MoveReadingDialog } from '@/components/MoveReadingDialog'
 import { ShareModal } from '@/components/ShareShelfModal'
 import { SendButton } from '@/components/SendButton'
 import { DevicePills } from '@/components/DevicePills'
@@ -26,8 +27,8 @@ import { AutocompleteInput } from '@/components/AutocompleteInput'
 import { AppShell } from '@/components/AppShell'
 import { QuickLook } from '@/components/QuickLook'
 import { Glide, GlideGroup, PageBody, SectionTitle, Field, Pill, Input, Select, Swap, Textarea, FormLabel, INPUT_CLASS, PRESS, PRESS_LABEL } from '@/components/page'
-import { BookLink, CoverLift, EASE, EASE_CSS, Pop, RunningNumber, SeriesLink, Unfold, listItem, useSeriesNav, type BookPreview } from '@/components/motion'
-import { bookRequests, dropBookSeed, fetchBookDepth, fetchBookSeed, heroCoverSrc, hintSeries, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
+import { BookLink, CoverLift, EASE, EASE_CSS, Pop, RunningNumber, SeriesLink, Unfold, listItem, useBookNav, useSeriesNav, type BookPreview } from '@/components/motion'
+import { bookRequests, dropBookSeed, fetchBookDepth, fetchBookSeed, heroCoverSrc, hintSeries, libraryMatchUrl, peekBookSeed, prefetchSeries, seriesDetailUrl, type BookSeed, type BookSeedKey } from '@/components/motion/nav'
 import { isModalOpen } from '@/components/ModalShell'
 import { NamedIcon } from '@/lib/icons'
 import { coverSrc } from '@/lib/covers'
@@ -41,7 +42,7 @@ import { AllReaders, ReadingTab } from '@/components/bookReading/ReadingTab'
 import type { ReadingStatsResponse } from '@/components/bookReading/types'
 import type { BookDepthAnswer } from '@/components/stats/depth/types'
 import { api } from '@/lib/api'
-import type { BookDetail, BookFile, Library as LibraryType, BookStatus, ReadingStatus } from '@/lib/books'
+import type { BookBrief, BookDetail, BookFile, Library as LibraryType, LibraryMatch, LikelyBook, BookStatus, ReadingStatus } from '@/lib/books'
 import { formatBytes } from '@/lib/books'
 import { useBookTypes } from '@/lib/bookTypes'
 import { progressPercent, cn } from '@/lib/utils'
@@ -296,7 +297,7 @@ interface Seed extends Pick<BookSeed, 'values' | 'pending'> {
   /** Handed over by a move from another book, which has waited for it already. */
   waited?: boolean
 }
-const SEED_KEYS: SeedKey[] = ['book', 'status', 'adjacent', 'kosync', 'annotations', 'stats', 'estimate', 'series']
+const SEED_KEYS: SeedKey[] = ['book', 'status', 'adjacent', 'kosync', 'annotations', 'stats', 'estimate', 'series', 'match']
 const complete = (s: BookSeed) => SEED_KEYS.every(k => k in s.values)
 
 // The longest the old page waits, dimmed, for the next book's answers.
@@ -304,6 +305,7 @@ const SWAP_CAP_MS = 1200
 // The longest a page that arrived on its own holds its sections back for the
 // late answers (reading stats, highlights) so they land together.
 const REVEAL_CAP_MS = 900
+const NO_MATCH: LibraryMatch = { suggestion: null, candidates: [], more: false }
 
 // Held per login (the token the answer was asked with), like useKosyncStatus:
 // signing out or impersonating does not reload the page, and another account's
@@ -386,6 +388,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
   const openSeries = useSeriesNav()
+  const openBook = useBookNav()
   const location = useLocation()
   // What the card that opened this page knew: the hero paints from it at once.
   // Read once: the router state moves on to the next book before this page goes.
@@ -467,6 +470,10 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
   const [kosyncPickerOpen, setKosyncPickerOpen] = useState(false)
   const [kosyncLinkDoc, setKosyncLinkDoc] = useState('')
   const [kosyncLinking, setKosyncLinking] = useState(false)
+  // The library book an entry without a file probably is; null until the answer is in.
+  const [libraryMatch, setLibraryMatch] = useState<LibraryMatch | null>(() => seeded<LibraryMatch | null>('match') ?? null)
+  const matchAsk = useRef(0)  // counts the questions: only the last one's answer is taken
+  const [moveOpen, setMoveOpen] = useState<{ target: BookBrief | null } | null>(null)
   const [annotations, setAnnotations] = useState<Annotation[]>(() => seeded<Annotation[]>('annotations') ?? [])
   const [confirmingHighlight, setConfirmingHighlight] = useState<number | string | null>(null)
   const [highlightsOpen, setHighlightsOpen] = useState(true)
@@ -599,6 +606,27 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
     }
   }, [downloadMenuOpen])
 
+  // Only the entry's owner can move its reading; an admin looking at it is not asked for a match.
+  const ownEntry = book?.status === 'no_file' && user != null && book.added_by === user.id
+  useEffect(() => {
+    if (!ownEntry || libraryMatch) return
+    const nth = ++matchAsk.current
+    const asked = (seed?.pending.match as Promise<LibraryMatch | null> | undefined) ?? api.get<LibraryMatch>(libraryMatchUrl(id))
+    asked.catch(() => null).then(r => { if (matchAsk.current === nth) setLibraryMatch(r ?? NO_MATCH) })
+    return () => { matchAsk.current++ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the entry is in
+  }, [ownEntry])
+  /** Asks again for the edited entry: its title, author, ISBN and volume decide the match. The
+   *  answer lands when it comes; without one the page keeps the match it had. */
+  function askMatchAgain() {
+    if (!ownEntry) return
+    const nth = ++matchAsk.current
+    api.get<LibraryMatch>(libraryMatchUrl(id)).catch(() => null)
+      .then(r => { if (matchAsk.current === nth) setLibraryMatch(had => r ?? had ?? NO_MATCH) })
+  }
+  // The hero waits for that answer (briefly) so its lines do not change under the reader.
+  const matchIn = !ownEntry || libraryMatch != null || capped
+
   // Before paint: "Show more" arriving a frame late would push the sections under it.
   useLayoutEffect(() => {
     const el = descRef.current
@@ -608,7 +636,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [book?.description, editing, descExpanded, descMoving, loading, devicesIn, settled, capped, shown])
+  }, [book?.description, editing, descExpanded, descMoving, loading, devicesIn, matchIn, settled, capped, shown])
 
   const bookIn = book != null
   useEffect(() => {
@@ -691,7 +719,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
     document.querySelector('main')?.scrollTo(0, 0)
     const urls = bookRequests(id)
     // An answer that came with the page is in its state already; one on its way is taken, not asked again.
-    const load = <T,>(k: Exclude<SeedKey, 'series' | 'depth'>): Promise<T> | null =>
+    const load = <T,>(k: Exclude<SeedKey, 'series' | 'depth' | 'match'>): Promise<T> | null =>
       known(k) ? null : ((seed?.pending[k] as Promise<T> | undefined) ?? api.get<T>(urls[k]))
     load<BookDetail>('book')
       ?.then(b => { setBook(b); setDraft(b); setLocalLibIds(b.library_ids ?? []) })
@@ -925,6 +953,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
         book_type_id: draftBookTypeId,
         content_type: draft.content_type,
       })
+      askMatchAgain()
       setBook(updated)
       setDraftTags(updated.tags.map(t => t.tag))
       setDraftBookTypeId(updated.book_type_id ?? null)
@@ -948,7 +977,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
   // Until the book is in: the page frame, its hero from the preview when a
   // link handed one over, else the cover's box and the title's lines held
   // empty (no loader in the middle of an empty page).
-  if (loading || !devicesIn) return (
+  if (loading || !devicesIn || !matchIn) return (
     <>
       <PageBody width="wide">
         <div className={cn(HEADER_CLS, 'content-start')} style={heldHeader ? { minHeight: heldHeader } : undefined}>
@@ -1620,10 +1649,43 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
   ) : null
 
   // A book Tome only knows from a reader's sync: nothing to read or download here.
+  const suggested = libraryMatch?.suggestion ?? null
+  /** A library book by name, with its volume when the server says the title leaves it out.
+   *  A book found by search comes without that word and keeps its plain title. */
+  const bookName = (b: BookBrief & Partial<LikelyBook>) => {
+    const { title, series_index: idx } = b
+    return idx != null && b.volume_in_title === false ? t`${title}, Vol. ${idx}` : title
+  }
   const actionRow = book.status === 'no_file' ? (
-    <p className="mt-5 max-w-[60ch] text-[14px] leading-relaxed text-muted-foreground">
-      <Trans>Tome has no file for this book. It was added from your reader's sync so the reading has a place. If you add the book to your library, use Link KOReader sync on its page to move the reading there.</Trans>
-    </p>
+    <div className="mt-5 max-w-[60ch]" aria-busy={ownEntry && !libraryMatch}>
+      {ownEntry && !libraryMatch ? (
+        // The answer is late: its lines and buttons keep their room.
+        <div className="h-[101px]" />
+      ) : (
+        <>
+          <p className="text-[14px] leading-relaxed text-muted-foreground text-pretty">
+            {suggested ? (
+              (() => { const title = bookName(suggested); return <Trans>Tome has no file for this book. Looks like <span className="font-medium text-foreground">{title}</span> in your library.</Trans> })()
+            ) : ownEntry ? (
+              <Trans>Tome has no file for this book. It was added from your reader's sync so the reading has a place. If the book is in your library, you can move the reading there.</Trans>
+            ) : (
+              <Trans>Tome has no file for this book. It was added from a reader's sync so the reading has a place.</Trans>
+            )}
+          </p>
+          {ownEntry && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {suggested && (
+                <Pill variant="primary" size="lg" onClick={() => setMoveOpen({ target: suggested })}><Trans>Move my reading there</Trans></Pill>
+              )}
+              {/* On a phone it wraps under the button: its text lines up with it there. */}
+              <Pill variant={suggested ? 'quiet' : 'secondary'} size="lg" className={cn(suggested && 'max-[440px]:-ml-5')} onClick={() => setMoveOpen({ target: null })}>
+                {suggested ? <Trans>Choose another book</Trans> : <Trans>Choose a book</Trans>}
+              </Pill>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   ) : (readable || book.files.length > 0) ? (
     <div className="mt-5 flex flex-wrap items-center gap-2">
       {readable && (
@@ -2009,7 +2071,7 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
         book={book}
         open={fetchModalOpen}
         onClose={() => setFetchModalOpen(false)}
-        onApplied={updated => { setBook(updated); setDraft(updated) }}
+        onApplied={updated => { setBook(updated); setDraft(updated); askMatchAgain() }}
       />
       <Suspense fallback={null}>
         {coverCardOpen && (
@@ -2026,6 +2088,31 @@ function BookDetailView({ id, pane, onPane, seed, next }: {
           />
         )}
       </Suspense>
+      {ownEntry && (
+        <MoveReadingDialog
+          entry={book}
+          open={moveOpen != null}
+          target={moveOpen?.target ?? null}
+          candidates={libraryMatch?.candidates ?? []}
+          more={libraryMatch?.more ?? false}
+          onClose={() => setMoveOpen(null)}
+          onMoved={to => {
+            const title = bookName(to)
+            setMoveOpen(null)
+            toast.success(t`Reading moved to ${title}`)
+            // The entry is gone: Back must not lead to it.
+            openBook({
+              id: to.id, title: to.title, author: to.author, series: to.series, series_index: to.series_index,
+              cover: to.cover_path ? coverSrc(to.id, { w: 160, v: to.updated_at }) : null, coverColor: to.cover_color,
+            }, null, { replace: true })
+          }}
+          onGone={() => {
+            setMoveOpen(null)
+            toast.info(t`This entry is gone. Its reading may already have been moved.`)
+            navigate('/?tab=books', { replace: true })
+          }}
+        />
+      )}
       <CoverPickerModal
         book={book}
         open={coverPickerOpen}

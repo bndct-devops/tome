@@ -55,9 +55,20 @@ A book you copied to the device yourself and never uploaded to Tome has nothing 
 - If exactly one book in your library has the same title and the same authors, the file is linked to that book and no second entry is made. If several match, Tome does not choose and the book stays unsynced; link it by hand on the book page, or rename the file so it holds the title.
 - The entry shows in your own Library with a **No file** badge. Only you see it. It is the same kind of entry an Xteink or other KOSync reader makes for a sideloaded book, and the same file on both devices lands on the same entry.
 - Delete the entry in Tome and it is not made again from that file.
-- If you upload the book to Tome later, the reading moves to the uploaded book and the entry without a file goes. With the very same file this happens by itself: at once when you upload it yourself, at the device's next sync when someone else added it. With another edition of the file (Tome cannot tell it is the same book), open the uploaded book in Tome and use **Link KOReader sync**; the entry is offered there. Either way the device follows to the uploaded book on its next sync, nothing to do on it.
+- If you upload the book to Tome later, the reading moves to the uploaded book and the entry without a file goes. With the very same file this happens by itself: at once when you upload it yourself, at the device's next sync when someone else added it. With another edition of the file, open the entry without a file in Tome: it names the book in your library it probably is. **Move my reading there** moves sessions, progress, highlights and rating to that book (one you rated already keeps its rating) and removes the entry; **Choose another book** (or **Choose a book** when Tome suggests none) lets you pick it yourself. Either way the device follows to the uploaded book on its next sync, nothing to do on it.
 
-Switch it off under **Settings → Add books Tome does not have**. It needs a Tome server from the same release or newer; on an older server the plugin behaves as before.
+**Upload it from the reader (build 60+).** While such a book is open, the TomeSync menu has **Upload this book to Tome**. The plugin first asks Tome whether it would take the file, shows the size, and sends it once you confirm; KOReader shows the progress and waits until it is done.
+
+- The entry itself becomes a book in your library, stored in the same folder layout as a web upload. Its position, reading time, highlights and rating stay on it. Title, author, series and anything else you set on the entry are kept; the file only fills in what is missing, such as the cover and the description.
+- Who can see it follows the rules of a web upload. A member's upload that is in no library is only visible to that member and to admins, until it is filed into a library others can see. An admin's upload that is in no library is visible to everyone on the server. Comics and manga go into the library of their type, which everyone can see unless you made it private. When everyone will see the book, the question before the upload says so.
+- Members and admins can upload, guests cannot. Nothing is ever uploaded without the tap.
+- The largest file is set by `TOME_MAX_UPLOAD_MB` on the server (4096 MB by default). A reverse proxy in front of Tome can have a lower limit of its own, for example `client_max_body_size` in nginx or `request_body max_size` in Caddy. The plugin then says that the file is too large for a proxy; when the proxy only cuts the connection, it says that the upload did not finish and names the limit as a possible reason. Raise the limit there; trying again does not help.
+- EPUB, PDF, CBZ, CBR and MOBI are accepted, and only the file the entry was made for. An entry that a KOSync client made by file name cannot be checked that way; upload that book in the web app. If your library already holds that very file, nothing is sent and your reading moves to that book.
+- If the upload fails, the entry stays as it was and you can try again. The menu item goes once Tome has the file.
+
+It needs a Tome server from the same release or newer; with an older server the plugin says so once and the menu item stays hidden until KOReader restarts.
+
+Switch the entries off under **Settings → Add books Tome does not have**. It needs a Tome server from the same release or newer; on an older server the plugin behaves as before.
 
 If no match is found, the plugin silently skips sync for that book.
 
@@ -263,7 +274,7 @@ The plugin menu is context-aware. It self-registers in the **wrench menu** (afte
 | **Sync closed books** | Library sweep: adopts status, rating and progress from books on the device TomeSync has never synced (read before Tome, sideloaded). Only fills what Tome doesn't already have. |
 | **Apply Tome metadata now** | Writes Tome's title, author, series, tags, description and cover for the books on this device into KOReader's custom metadata, then shows a summary. Runs regardless of the automatic setting. See [Metadata sync](#metadata-sync-tome---koreader). |
 | **Show sync code (N)** | Renders the unsent sessions, positions and ratings as a QR code for a phone to scan. N is how many unsent items are waiting (sessions, positions and ratings that could not be sent). See [Sync code](#sync-code-hand-offline-reading-to-your-phone). |
-| **Bedtime** | Submenu for the card at a chapter end (build 59+): the time, whether **Good night** puts the reader to sleep, and **Stop after this chapter**. See [Bedtime and the card at a chapter end](#bedtime-and-the-card-at-a-chapter-end). |
+| **Bedtime** | Submenu for the card at a chapter end (build 61+): the time, whether **Good night** puts the reader to sleep, and **Stop after this chapter**. See [Bedtime and the card at a chapter end](#bedtime-and-the-card-at-a-chapter-end). |
 | **Settings** | Submenu with persistent options and diagnostics (see below). |
 | **About** | Version info (semver + build). |
 
@@ -274,6 +285,7 @@ The plugin menu is context-aware. It self-registers in the **wrench menu** (afte
 | **Download full series** | Downloads all books in the current book's series. |
 | **Download rest of series** | Downloads books after the current volume only. |
 | **Sync now** | Pushes current position, highlights/notes, and flushes any pending offline sessions. |
+| **Upload this book to Tome** | Only while the open book is one Tome has no file for (build 60+). Sends the file, and the entry becomes a book in your library. See [Books Tome does not have](#books-tome-does-not-have). |
 | **Tracking: on / paused** | Pauses automatic session tracking and syncing for the current KOReader run. Resets to on at the next start — it is not a permanent setting. Manual actions (Sync now, downloads) still work while paused. |
 | **Pending sessions (N)** | Shows how many sessions are queued for sync. Tap for details. |
 

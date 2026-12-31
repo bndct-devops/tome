@@ -27,7 +27,7 @@ All notable changes to Tome are documented here. Format loosely follows
   night" puts the reader to sleep, "One more chapter" asks again at the next
   chapter end. "Stop after this chapter" does the same once at any time of day
   and can be put on a gesture. Nothing changes until you set a bedtime; books
-  without a table of contents never ask (plugin build 59, 1.22.0).
+  without a table of contents never ask (plugin build 61, 1.24.0).
 - **Web reader: the same question, and its page turns count.** With a bedtime
   set, the web reader asks "Good night" or "One more chapter" at a chapter end
   too; Good night closes the book. It now also sends the timing of its page
@@ -45,6 +45,17 @@ All notable changes to Tome are documented here. Format loosely follows
   and how many breaks it had. A sitting without a chapter end has no picture.
   These figures need page-turn timing, which KOReader and the web reader send;
   the iOS app and Xteink readers do not yet.
+- **Move the reading of a book without a file to the book in your library.**
+  When your reader synced a book Tome had no file for and you have that book
+  in your library under a slightly different title or as another edition, the
+  two stayed apart. The page of the book without a file now names the library
+  book it probably is and moves your reading there with one button: sessions
+  (also those logged by hand), progress, highlights, rating and review. A
+  library book you rated already keeps its rating, and two different reviews
+  are both kept. The entry without a file is then removed, and a KOReader
+  device follows to the library book on its next sync. "Choose another book" searches your library
+  when the suggestion is wrong or there is none. Tome only suggests; nothing
+  moves until you confirm (#374).
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
   answered "Book not resolved", and no reading time was recorded, unless an
@@ -56,10 +67,24 @@ All notable changes to Tome are documented here. Format loosely follows
   same file on a KOSync reader lands on the same one, and an entry you delete
   is not made again. When the book reaches your library later, the reading
   moves to it and the entry without a file goes: by itself when it is the
-  very same file, else with "Link KOReader sync" on the book's page, which
-  now also offers entries the plugin made. The reader follows to the real
+  very same file, else with "Move my reading there" on the entry's page, or
+  with "Link KOReader sync" on the book's page, which now also offers entries
+  the plugin made. The reader follows to the real
   book on its next sync. Switch it off under Settings > "Add books Tome does
   not have" (plugin build 58, 1.21.0) (#371).
+- **KOReader plugin: upload a book from the reader.** For a book you read on
+  the reader that Tome has no file for, the TomeSync menu now offers "Upload
+  this book to Tome". It names the size, asks, and sends the file; the entry
+  without a file then becomes a normal book in your library, with your
+  position, reading time, highlights and rating still on it. What you
+  corrected on the entry is kept, and the file fills in the rest (cover,
+  description, year). If your library already has the very same file, nothing
+  is sent and your reading moves to that book. Only a tap uploads, never a
+  sync; it needs the right to upload (members and admins) and keeps to
+  `TOME_MAX_UPLOAD_MB`. The question before the upload says when everyone on
+  the server will see the book, and a file that
+  is too large for a proxy in front of Tome is named as that (plugin build 60,
+  1.23.0) (#375).
 - **See a book's cover large, and turn it over.** A click on the cover on a
   book page (or Enter on it) now opens the cover as large as the window
   allows, for everyone. It tilts a little with the pointer and can be turned

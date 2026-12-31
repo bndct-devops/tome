@@ -84,7 +84,7 @@ def test_an_unknown_file_gets_a_book_record_without_a_file(client, db, kindle):
                                         "isbn": "9780000000002"})
     assert r.status_code == 200, r.text
     [book] = _no_file(db)
-    assert r.json() == {"book_id": book.id, "method": "device_book"}
+    assert r.json() == {"book_id": book.id, "method": "device_book", "no_file": True}
     assert (book.title, book.author, book.series, book.series_index, book.isbn) == (
         "Marrow Tide", "Ines Calder", "Saltwater", 2.0, "9780000000002")
     assert book.added_by == user.id and book.files == []
@@ -316,7 +316,7 @@ def test_the_plugin_lands_on_a_kosync_readers_record_under_another_name(client, 
     assert _lookup(client, headers, filename="kindle copy.epub").status_code == 404
     r = _add(client, headers, filename="kindle copy.epub")
     assert r.status_code == 200, r.text
-    assert r.json() == {"book_id": book.id, "method": "device_book"}
+    assert r.json() == {"book_id": book.id, "method": "device_book", "no_file": True}
     assert len(_no_file(db)) == 1
 
 
