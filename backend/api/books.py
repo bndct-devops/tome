@@ -17,6 +17,7 @@ from backend.services.safe_fetch import fetch_safe_image, UnsafeURLError
 from backend.services.ko_hash import ko_partial_md5, record_ko_hash, record_served_artifact
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import case
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from backend.core.config import settings
@@ -37,7 +38,7 @@ from backend.models.user import User
 from pydantic import BaseModel as PydanticBaseModel
 from backend.schemas.book import (
     ApplyMetadataRequest, BookDetailOut, BookOut, BookUpdate, BookWithDescriptionOut,
-    MetadataCandidateOut, ScanResultOut,
+    LibraryMatchOut, LikelyBookOut, MetadataCandidateOut, MoveReadingRequest, ScanResultOut,
 )
 from backend.services.scanner import import_incoming, scan_library
 from backend.services.metadata import extract_metadata, get_format, sha256_file
@@ -1507,6 +1508,70 @@ def _visible_book_or_404(db: Session, current_user: User, book_id: int) -> Book:
     if not book or book.status not in READING_STATUSES or not user_can_see_book(db, current_user, book):
         raise HTTPException(status_code=404, detail="Book not found")
     return book
+
+
+def _own_entry_without_file_or_404(db: Session, current_user: User, book_id: int) -> Book:
+    book = db.get(Book, book_id)
+    if not book or book.status != BOOK_NO_FILE or book.added_by != current_user.id:
+        raise HTTPException(status_code=404, detail="Book not found")
+    return book
+
+
+@router.get("/{book_id}/library-match", response_model=LibraryMatchOut)
+def get_library_match(
+    book_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Which library book the caller's own book without a file probably is.
+
+    One likely book is the ``suggestion``. With several none is suggested;
+    ``candidates`` lists the likely books either way, best first, and ``more``
+    says that there are more of them than listed. Reading only moves when the
+    user says so (``move-reading``)."""
+    from backend.services.kosync_books import likely_books, volume_in_title
+
+    entry = _own_entry_without_file_or_404(db, current_user, book_id)
+    books, more = likely_books(db, current_user, entry)
+    likely = [LikelyBookOut.model_validate(b) for b in books]
+    for book in likely:
+        book.volume_in_title = book.series_index is not None and volume_in_title(book.title, book.series_index)
+    return {"suggestion": likely[0] if len(likely) == 1 else None, "candidates": likely, "more": more}
+
+
+@router.post("/{book_id}/move-reading")
+def move_reading_to_library_book(
+    book_id: int,
+    body: MoveReadingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Move everything the caller read on their own book without a file to a
+    library book, and remove the entry. Not reversible."""
+    from backend.api.kosync import clear_pending_links
+    from backend.services.kosync_books import MoveBlocked, MoveGone, move_reading
+
+    entry = _own_entry_without_file_or_404(db, current_user, book_id)
+    target = db.get(Book, body.target_book_id)
+    if not target or target.status != BOOK_ACTIVE or not user_can_see_book(db, current_user, target):
+        raise HTTPException(status_code=404, detail="That book is not in your library")
+    target_id = target.id
+    try:
+        with db.begin_nested():  # the move and the settled download are one step
+            move_reading(db, current_user, entry, target)
+            clear_pending_links(db, current_user.id, target_id)
+        db.commit()
+    except MoveGone:
+        raise HTTPException(status_code=404, detail="Book not found")
+    except OperationalError as e:
+        if "locked" not in str(e.orig):
+            raise
+        raise HTTPException(status_code=503, detail="Tome is busy. Try again in a moment.")
+    except MoveBlocked:
+        raise HTTPException(
+            status_code=409,
+            detail="Something else is still linked to this entry, so nothing was moved.")
+    return {"book_id": target_id}
 
 
 @router.get("/{book_id}/position-history")

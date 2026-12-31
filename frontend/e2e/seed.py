@@ -5,7 +5,7 @@ so writing from a second process while uvicorn is up is fine). Every scenario
 starts from a clean slate: all book data, libraries and shelves wiped, library
 dir recreated, the `e2e` admin and one member and one guest ensured.
 
-Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reading-import|cover-card|reset> [count]
+Usage: seed.py <orphans|duplicates|many|race|shelves|sessions|stats|goals|goals-history|goal-entry|lengths|calibre|reading-import|cover-card|no-file|reset> [count]
 """
 import sys
 from pathlib import Path
@@ -463,6 +463,46 @@ def scenario_reading_import(db, admin_id):
               series_index=1, path="Ember Road/Ember Road 1.epub", fmt="epub")
 
 
+def scenario_no_file(db, admin_id):
+    """#374: books without a file, made from a reader's sync, next to a library
+    that holds one of them under a longer title, one of them twice and one of
+    them not at all, and two series whose volumes all share one title, the
+    second one a title that ends in a number."""
+    from datetime import datetime, timedelta
+    from backend.services.fts import index_book
+    _add_book(db, admin_id, "Harbour Lights (Serial), Volume 3: Tidewater", author="Mara Ellison", series_index=3,
+              path="Mara Ellison/Harbour Lights 3.epub", fmt="epub")
+    for edition in ("Digital", "Print"):
+        _add_book(db, admin_id, f"Copper Weather ({edition})", author="Odile Marsh",
+                  path=f"Odile Marsh/Copper Weather {edition}.epub", fmt="epub")
+    ferry = _add_book(db, admin_id, "The Glass Ferry", author="Bram Okonedo",
+                      path="Bram Okonedo/The Glass Ferry.epub", fmt="epub")
+    for n in range(12, 0, -1):
+        _add_book(db, admin_id, "Lantern Row", author="Tavi Brennick", series="Lantern Row", series_index=n,
+                  path=f"Lantern Row/Lantern Row {n}.epub", fmt="epub")
+    for n in (3, 8):
+        _add_book(db, admin_id, "Unit No. 8", author="Ines Calloway", series="Unit No. 8", series_index=n,
+                  path=f"Unit No. 8/Unit No. 8 {n}.epub", fmt="epub")
+    entries = {
+        title: Book(title=title, author=author, status="no_file", is_reviewed=True, added_by=admin_id)
+        for title, author in (("Harbour Lights, Volume 3: Tidewater", "Mara Ellison"),
+                              ("Copper Weather", "Odile Marsh"), ("Moss Road", "Tavi Brennick"),
+                              ("Lantern Row, Volume Ten", "Tavi Brennick"), ("Lantern Row (Web)", "Tavi Brennick"),
+                              ("Unit No. 8, Vol. 8", "Ines Calloway"))
+    }
+    db.add_all(entries.values())
+    db.flush()
+    for book in db.query(Book).all():  # the dialog's search reads the index
+        index_book(db, book)
+    read = entries["Harbour Lights, Volume 3: Tidewater"]
+    for day in (2, 3):
+        start = datetime.utcnow() - timedelta(days=day)
+        db.add(ReadingSession(user_id=admin_id, book_id=read.id, started_at=start,
+                              ended_at=start + timedelta(minutes=30), duration_seconds=1800, device="manual"))
+    db.add(UserBookStatus(user_id=admin_id, book_id=read.id, status="reading", progress_pct=0.6, rating=4))
+    db.add(UserBookStatus(user_id=admin_id, book_id=ferry.id, status="read", progress_pct=1.0, rating=3))
+
+
 def scenario_calibre(db, admin_id):
     """A Calibre library (built without Calibre, tests/calibre_lib.py) in
     e2e/.data/calibre for the Calibre import page: five importable books, one
@@ -515,6 +555,8 @@ def main():
             scenario_reading_import(db, admin_id)
         elif scenario == "cover-card":
             scenario_cover_card(db, admin_id)
+        elif scenario == "no-file":
+            scenario_no_file(db, admin_id)
         elif scenario == "reset":
             pass
         else:

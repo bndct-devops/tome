@@ -41,6 +41,21 @@ export interface Book {
   stack_cover_ids?: number[] | null
 }
 
+/** What a picker row needs to show a book. */
+export type BookBrief = Pick<Book, 'id' | 'title' | 'author' | 'series' | 'series_index' | 'cover_path' | 'cover_color' | 'updated_at'>
+
+/** `volume_in_title`: the title says itself which volume it is ("Vol. 3"). */
+export type LikelyBook = BookBrief & { volume_in_title: boolean }
+
+/** Which library book an entry without a file probably is
+ *  (GET /books/{id}/library-match): one likely book is suggested, several are only listed. */
+export interface LibraryMatch {
+  suggestion: LikelyBook | null
+  candidates: LikelyBook[]
+  /** More books are likely than `candidates` lists. */
+  more: boolean
+}
+
 export interface BookDetail extends Book {
   isbn: string | null
   publisher: string | null

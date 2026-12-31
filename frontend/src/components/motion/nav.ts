@@ -40,7 +40,7 @@ export const seriesPath = (name: string) => `/?tab=series&series_detail=${encode
 // book (or presses it, or a tap/Enter opens it) its page's requests start
 // then, not after the navigation, and the page mounts with whatever is in.
 
-export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series'
+export type BookSeedKey = 'book' | 'status' | 'adjacent' | 'kosync' | 'annotations' | 'stats' | 'estimate' | 'series' | 'match'
 export interface BookSeed {
   /** Answers already in. */
   values: Partial<Record<BookSeedKey, unknown>>
@@ -52,7 +52,7 @@ export interface BookSeed {
 }
 
 const tzOffset = () => new Date().getTimezoneOffset()
-export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series'>, string> {
+export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, 'series' | 'match'>, string> {
   return {
     book: `/books/${id}`,
     status: `/books/${id}/status`,
@@ -63,6 +63,7 @@ export function bookRequests(id: number | string): Record<Exclude<BookSeedKey, '
     estimate: `/books/${id}/estimate?tz_offset=${tzOffset()}`,
   }
 }
+export const libraryMatchUrl = (id: number | string) => `/books/${id}/library-match`
 export const seriesDetailUrl = (name: string) => `/books/series-detail?name=${encodeURIComponent(name)}`
 /** The hero's full-size cover for a book answer. */
 export const heroCoverSrc = (b: { id: number; updated_at: string }) => `/api/books/${b.id}/cover?v=${encodeURIComponent(b.updated_at)}`
@@ -71,9 +72,11 @@ export const heroCoverSrc = (b: { id: number; updated_at: string }) => `/api/boo
 export function fetchBookSeed(id: number | string): BookSeed {
   const pending: BookSeed['pending'] = {}
   for (const [k, url] of Object.entries(bookRequests(id)) as [BookSeedKey, string][]) pending[k] = api.get(url)
-  const book = pending.book as Promise<{ id: number; series?: string | null; cover_path?: string | null; updated_at: string }>
+  const book = pending.book as Promise<{ id: number; status?: string; series?: string | null; cover_path?: string | null; updated_at: string }>
   pending.series = book.then(b =>
     b.series ? api.get<{ books?: unknown[] }>(seriesDetailUrl(b.series)).then(d => d.books ?? []) : [])
+  // Only a book without a file has a library book to look for.
+  pending.match = book.then(b => (b.status === 'no_file' ? api.get(libraryMatchUrl(id)) : null))
   book.then(b => { if (b.cover_path) new Image().src = heroCoverSrc(b) }, () => {})
   const values: BookSeed['values'] = {}
   const all = Promise.all((Object.entries(pending) as [BookSeedKey, Promise<unknown>][])

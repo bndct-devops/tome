@@ -7,6 +7,17 @@ All notable changes to Tome are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- **Move the reading of a book without a file to the book in your library.**
+  When your reader synced a book Tome had no file for and you have that book
+  in your library under a slightly different title or as another edition, the
+  two stayed apart. The page of the book without a file now names the library
+  book it probably is and moves your reading there with one button: sessions
+  (also those logged by hand), progress, highlights, rating and review. A
+  library book you rated already keeps its rating, and two different reviews
+  are both kept. The entry without a file is then removed, and a KOReader
+  device follows to the library book on its next sync. "Choose another book" searches your library
+  when the suggestion is wrong or there is none. Tome only suggests; nothing
+  moves until you confirm (#374).
 - **KOReader plugin: a book that is not in Tome syncs too.** A book you copied
   to the reader yourself and never uploaded had nothing to sync to: "Sync now"
   answered "Book not resolved", and no reading time was recorded, unless an
@@ -18,8 +29,9 @@ All notable changes to Tome are documented here. Format loosely follows
   same file on a KOSync reader lands on the same one, and an entry you delete
   is not made again. When the book reaches your library later, the reading
   moves to it and the entry without a file goes: by itself when it is the
-  very same file, else with "Link KOReader sync" on the book's page, which
-  now also offers entries the plugin made. The reader follows to the real
+  very same file, else with "Move my reading there" on the entry's page, or
+  with "Link KOReader sync" on the book's page, which now also offers entries
+  the plugin made. The reader follows to the real
   book on its next sync. Switch it off under Settings > "Add books Tome does
   not have" (plugin build 58, 1.21.0) (#371).
 - **See a book's cover large, and turn it over.** A click on the cover on a

@@ -30,7 +30,8 @@ import logging
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any, Callable, Optional
@@ -379,6 +380,18 @@ def remember_document(db: Session, user_id: int, document: str) -> None:
 _STATUS_RANK = {"read": 3, "reading": 2}
 
 
+def _both_reviews(kept: Optional[str], other: Optional[str]) -> Optional[str]:
+    """Two reviews of what turned out to be one book: nothing the user wrote
+    is lost, and the same text stays once."""
+    if not (other or "").strip():
+        return kept
+    if not (kept or "").strip():
+        return other
+    if kept.strip() == other.strip():
+        return kept
+    return f"{kept.rstrip()}\n\n{other.lstrip()}"
+
+
 def hand_over(db: Session, user: User, old_book_id: Optional[int], new_book_id: int) -> Optional[Book]:
     """A document moved from ``old_book_id`` to ``new_book_id``. When the old
     one is a file-less book of this user that no document or session points
@@ -425,8 +438,7 @@ def hand_over(db: Session, user: User, old_book_id: Optional[int], new_book_id: 
                 kept.finished_at = row.finished_at
             if kept.rating is None and row.rating is not None:
                 kept.rating, kept.rated_at = row.rating, row.rated_at
-            if not kept.review:
-                kept.review = row.review
+            kept.review = _both_reviews(kept.review, row.review)
             if (row.progress_pct or 0) > (kept.progress_pct or 0):
                 kept.progress_pct = row.progress_pct
             db.delete(row)
@@ -518,9 +530,6 @@ def take_over(db: Session, user: User, old: Book, new: Book, document: str) -> b
     that still uses it lands on ``new`` (see ``moved_to``). While another
     document still uses ``old`` it stays as it is. False when ``old`` is not
     such a record. Does not commit."""
-    from backend.models.kosync import BookMove
-    from backend.services.kosync_stats import attach_history, attach_sessions
-
     if old.id == new.id or old.status != BOOK_NO_FILE or old.added_by != user.id:
         return False
     if new.status != BOOK_ACTIVE:
@@ -534,27 +543,48 @@ def take_over(db: Session, user: User, old: Book, new: Book, document: str) -> b
     ).first()
     if doc_map is None:
         return False
-    doc_map.book_id = new_id
-    attach_sessions(db, user.id, document, new_id, relink=True)
-    attach_history(db, user.id, document, new_id, relink=True)
-    remember_document(db, user.id, document)
+    _move_document(db, user.id, doc_map, new_id)
     db.flush()
     if db.query(KOSyncDocumentMap.id).filter(KOSyncDocumentMap.book_id == old_id).first():
         return True
 
-    _move_plugin_reading(db, user.id, old_id, new_id)
-    leftover = hand_over(db, user, old_id, new_id)
-    if leftover is not None:
-        move = db.query(BookMove).filter(
-            BookMove.user_id == user.id, BookMove.old_book_id == old_id,
-        ).first()
-        if move is None:
-            db.add(BookMove(user_id=user.id, old_book_id=old_id, new_book_id=new_id))
-        else:
-            move.new_book_id = new_id
-        _drop(db, user, leftover, merged_into=new_id)
+    _replace(db, user, old_id, new_id)
     logger.info("kosync: book %s took over file-less book %s (%s) for user %s",
                 new_id, old_id, old_title, user.id)
+    return True
+
+
+def _move_document(db: Session, user_id: int, doc_map: KOSyncDocumentMap, new_book_id: int) -> None:
+    """Link a user's document to ``new_book_id``, with the sessions and
+    progress pushes synced for it. Does not commit."""
+    from backend.services.kosync_stats import attach_history, attach_sessions
+
+    doc_map.book_id = new_book_id
+    attach_sessions(db, user_id, doc_map.document, new_book_id, relink=True)
+    attach_history(db, user_id, doc_map.document, new_book_id, relink=True)
+    remember_document(db, user_id, doc_map.document)
+
+
+def _replace(db: Session, user: User, old_id: int, new_id: int) -> bool:
+    """The last step of a move, once no document points at the file-less book
+    ``old_id`` any more: what is recorded on it by book (sessions, position,
+    highlights, status) goes to ``new_id``, the book is deleted and its id
+    remembered (see ``moved_to``). False when something still points at it,
+    so it had to stay. Does not commit."""
+    from backend.models.kosync import BookMove
+
+    _move_plugin_reading(db, user.id, old_id, new_id)
+    leftover = hand_over(db, user, old_id, new_id)
+    if leftover is None:
+        return False
+    move = db.query(BookMove).filter(
+        BookMove.user_id == user.id, BookMove.old_book_id == old_id,
+    ).first()
+    if move is None:
+        db.add(BookMove(user_id=user.id, old_book_id=old_id, new_book_id=new_id))
+    else:
+        move.new_book_id = new_id
+    _drop(db, user, leftover, merged_into=new_id)
     return True
 
 
@@ -622,6 +652,390 @@ def moved_to(db: Session, user_id: int, old_book_id: int) -> Optional[int]:
     )
     return row[0] if row else None
 
+
+# ── moved by hand: "this is that book in my library" ─────────────────────────
+
+LIKELY_MAX = 10
+_BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}|\u3010[^\u3010\u3011]*\u3011")
+
+# Numbers as titles write them: digits, "three", "III". A single i, v or x is
+# a word or an initial far more often, so it needs a volume word before it.
+_NUMBER_WORDS = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                 "fifteen sixteen seventeen eighteen nineteen twenty").split()
+_ROMAN = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split()
+_SPELLED = {word: float(n) for words in (_NUMBER_WORDS, _ROMAN) for n, word in enumerate(words, 1)}
+_START, _END, _GAP = r"(?<![^\W_])", r"(?![^\W_])", r"[\s._:#-]"
+_DIGITS, _NUMERALS = r"\d+(?:\.\d+)?", "|".join(word for word in _SPELLED if len(word) > 1)
+
+# What a number counts, by the word before it. "Part 2" is the volume in many
+# series; it is only read so when no "Vol. 3" says otherwise.
+_VOLUME = "volume"
+_PART = ("book", "part", "band", "tome", "tomo", "episode")
+_OTHER_UNITS = ("chapter", "season", "year", "arc", "act", "stage")
+_SHORT_UNITS = {"vol": _VOLUME, "v": _VOLUME, "chap": "chapter", "ch": "chapter"}
+_PAIR = re.compile(
+    rf"{_START}(?P<unit>{'|'.join((_VOLUME, *_PART, *_OTHER_UNITS, *_SHORT_UNITS))})"
+    rf"(?:{_GAP}*(?P<digits>{_DIGITS})|{_GAP}+(?P<word>{_NUMERALS}|[ivx](?!{_GAP}*\d))){_END}")
+_ANY_NUMBER = re.compile(rf"{_START}(?:(?P<digits>{_DIGITS})|(?P<word>{_NUMERALS})){_END}")
+_LAST_NUMBER = re.compile(rf"{_ANY_NUMBER.pattern}(?=[\W_]*$)")
+
+_ARTICLES = frozenset("the a an der die das le la les el il".split())
+# Extra words that make another book of a title, not a longer form of it.
+_OTHER_BOOK = frozenset(
+    "manga manhwa manhua comic comics novel novels ln wn webnovel web light omnibus box set collection "
+    "collected complete anthology side gaiden spinoff ex extra season year arc act stage part book".split())
+# What sets a subtitle off: a colon, or a dash with a space on each side.
+_SEPARATOR = re.compile(r":|(?<=\s)[-\u2010-\u2015\u2212\u2e3a\u2e3b\u301c\u3030]+(?=\s)")
+# Stand-ins for a place in a title; ``_fold`` leaves neither in a text.
+_CUT, _PAIR_WAS_HERE = "\n", "\r"
+_NO_STAND_IN = re.compile(f"[^{_CUT}{_PAIR_WAS_HERE}]+")
+# Words two spellings of one word may differ in: "harbour", "harbor". Never a
+# Roman numeral: "xxiii" is not "xxxiii".
+_SPELLING = re.compile(r"(?![ivxlcdm]+$)[a-z]{5,}")
+
+
+@dataclass(frozen=True)
+class TitleParts:
+    """What ``title_match`` compares of a title: see ``read_title``."""
+    article: Optional[str]
+    words: tuple[str, ...]
+    volume: Optional[float]
+    volume_from_title: bool
+    mark: Optional[tuple[str, float]]
+    pairs: frozenset[tuple[str, float]]
+    numbers: frozenset[float]
+    tail: Optional[float]
+    tail_may_be_volume: bool
+    brackets: frozenset[str]
+    subtitle_cuts: tuple[int, ...]
+
+
+def _number(match: re.Match) -> float:
+    spelled = match["word"]
+    return _SPELLED[spelled] if spelled else float(match["digits"])
+
+
+def _number_word(n: float) -> str:
+    return f"{n:.15g}"
+
+
+def _words(folded: str) -> list[str]:
+    """Runs of letters and digits; a combining mark belongs to its letter."""
+    return "".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " " for c in folded).split()
+
+
+def _blank(text: str, start: int, end: int, leave: str = "") -> str:
+    return text[:start] + leave.ljust(end - start) + text[end:]
+
+
+def _words_and_cuts(text: str) -> tuple[list[str], tuple[int, ...]]:
+    """The words, and before which of them a subtitle may begin: right after
+    the volume or a separator, with no counted number behind it."""
+    words: list[str] = []
+    cuts: list[int] = []
+    for part in re.split(f"([{_CUT}{_PAIR_WAS_HERE}])", _SEPARATOR.sub(_CUT, text)):
+        if part == _CUT:
+            cuts.append(len(words))
+        elif part == _PAIR_WAS_HERE:
+            cuts.clear()
+        else:
+            words += _words(part)
+    return words, tuple(cuts)
+
+
+def _pairs(folded: str) -> list[tuple[str, float, int, int]]:
+    """``(what is counted, number, start, end)`` of every number that stands
+    after a counting word: "vol. 3", "part two", "season 2"."""
+    out = []
+    for m in _PAIR.finditer(folded):
+        unit = _SHORT_UNITS.get(m["unit"], m["unit"])
+        if unit in _OTHER_UNITS and unit != "chapter" and m["word"] in ("i", "v", "x"):
+            continue
+        out.append((unit, _number(m), m.start(), m.end()))
+    return out
+
+
+def _volume_mark(pairs: list[tuple[str, float, int, int]], stated: Optional[float]):
+    """The pair that names the volume: the one that agrees with ``stated``,
+    or without it the first; "volume" goes before "part"."""
+    marks = [p for p in pairs if p[0] == _VOLUME] + [p for p in pairs if p[0] in _PART]
+    return next((p for p in marks if stated is None or p[1] == stated), None)
+
+
+def read_title(folded: str, stated: Optional[float] = None) -> TitleParts:
+    """A folded title taken apart. ``stated`` is the volume known from
+    elsewhere; without it the volume is read from the title. ``mark`` is the
+    pair that names it ("vol. 3"). Every other number keeps the word it counts
+    (``pairs``) or stands alone (``numbers``). ``tail`` is a bare number at
+    the very end ("harbour lights 3"): whether it is the volume depends on the
+    other title (``_settle``). ``words`` are those outside brackets, without a
+    leading ``article``; a title that is nothing but a bracket keeps its
+    words. ``subtitle_cuts`` are the places in ``words`` where a subtitle may
+    begin."""
+    pairs = _pairs(folded)
+    mark = _volume_mark(pairs, stated)
+    rest = folded
+    for pair in pairs:
+        rest = _blank(rest, pair[2], pair[3], _PAIR_WAS_HERE + _CUT if pair is mark else _PAIR_WAS_HERE)
+
+    # A number that only a pair stands behind is not at the very end.
+    ending = folded if mark is None else _blank(folded, mark[2], mark[3])
+    ending = _BRACKETED.sub(lambda m: " " * len(m.group()), ending)
+    tail, spelled_out, last = None, False, _LAST_NUMBER.search(ending)
+    if last is not None and not any(p[2] <= last.start() < p[3] for p in pairs):
+        before = ending[:last.start()]
+        if _words(before) and not _LAST_NUMBER.search(before):  # else it is the title, or one of several
+            tail, spelled_out = _number(last), last["word"] in _NUMBER_WORDS
+            rest = _blank(rest, last.start(), last.end())
+
+    counted = _ANY_NUMBER.sub(lambda m: _number_word(_number(m)), rest)
+    # A volume in brackets still has its place in the title.
+    words, cuts = _words_and_cuts(
+        _BRACKETED.sub(lambda m: " " + _NO_STAND_IN.sub("", m.group()) + " ", counted))
+    if not words:
+        words, cuts = _words(counted), ()
+    article = words.pop(0) if len(words) > 1 and words[0] in _ARTICLES else None
+    return TitleParts(
+        article=article,
+        words=tuple(words),
+        volume=float(stated) if stated is not None else mark[1] if mark else None,
+        volume_from_title=stated is None and mark is not None,
+        mark=mark and mark[:2],
+        pairs=frozenset(p[:2] for p in pairs if p is not mark),
+        numbers=frozenset(_number(m) for m in _ANY_NUMBER.finditer(rest)),
+        tail=tail,
+        # "Harbour Lights 3", "Harbour Lights III"; "The Chosen One" is no volume.
+        tail_may_be_volume=mark is None and stated in (None, tail) and not spelled_out,
+        brackets=frozenset(w for part in _BRACKETED.findall(rest) if (w := " ".join(_words(part)))),
+        # Nothing runs to the end when a tail stands there.
+        subtitle_cuts=() if tail is not None else tuple(c - (article is not None) for c in cuts),
+    )
+
+
+def volume_in_title(title: str, volume: float) -> bool:
+    """Whether a title says itself that it is ``volume``: "Vol. 3", "Volume
+    Ten". A bare number does not say so: the 8 of "Unit No. 8"."""
+    return read_title(_fold(title), volume).mark is not None
+
+
+def _settle(title: TitleParts, other: TitleParts) -> TitleParts:
+    """A bare number at the end is the volume ("Harbour Lights 3"), unless the
+    other title ends in it too: then it belongs to the title they share
+    ("Unit No. 8", every volume of it)."""
+    tail = title.tail
+    if tail is None:
+        return title
+    if title.tail_may_be_volume and tail != other.tail:
+        return replace(title, tail=None, volume=tail, volume_from_title=title.volume is None)
+    return replace(title, tail=None, words=(*title.words, _number_word(tail)), numbers=title.numbers | {tail})
+
+
+def _same_word_respelled(a: str, b: str) -> bool:
+    """One letter more, inside the word: "harbor", "harbour"."""
+    short, long = sorted((a, b), key=len)
+    return (
+        len(long) == len(short) + 1 and short[0] == long[0] and short[-1] == long[-1]
+        and bool(_SPELLING.fullmatch(short) and _SPELLING.fullmatch(long))
+        and any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+    )
+
+
+SAME_WORDS, RESPELLED, LONGER = range(3)
+
+
+def _compare_words(a: tuple[str, ...], b: tuple[str, ...]) -> Optional[int]:
+    """``SAME_WORDS`` or ``RESPELLED`` when two titles have the same words,
+    else None."""
+    if len(a) != len(b):
+        return None
+    in_a, in_b = Counter(a), Counter(b)
+    only_a, only_b = (in_a - in_b).elements(), (in_b - in_a).elements()
+    differ = list(zip(only_a, only_b))
+    if not all(_same_word_respelled(x, y) for x, y in differ):
+        return None
+    return RESPELLED if differ else SAME_WORDS
+
+
+def _has_subtitle(longer: TitleParts, shorter: TitleParts) -> bool:
+    """``longer`` is ``shorter`` and then a subtitle: "Harbour Lights, Vol. 3:
+    Tidewater". Where it begins must show, or "Keeper Chronicles" would be a
+    longer "Keeper"."""
+    if shorter.article not in (None, longer.article):
+        return False    # "Old Harbour" has another word in the place of "The Harbour"'s article
+    return any(
+        cut < len(longer.words) and _OTHER_BOOK.isdisjoint(longer.words[cut:])
+        and _compare_words(longer.words[:cut], shorter.words) is not None
+        for cut in longer.subtitle_cuts
+    )
+
+
+def title_match(entry: TitleParts, book: TitleParts) -> Optional[int]:
+    """How the titles of an entry and a library book name one book, best
+    first: ``SAME_WORDS``, ``RESPELLED`` ("Harbor", "Harbour") or ``LONGER``
+    (one has a subtitle on top, under the same volume). None when they are not
+    likely one book.
+
+    Strict, because a wrong suggestion could put a reading on another volume
+    for good, and a missed one costs a search. A volume only one side knows is
+    no objection, unless it is read from a title: "Harbour Lights 2" is not
+    "Harbour Lights". "Keeper, Part 2" is volume 2 of "Keeper", since a part
+    is the volume in many series. When the book's title says "Part 2" too and
+    the library counts it as another volume, the part belongs to the title and
+    the entry names no volume."""
+    entry, book = _settle(entry, book), _settle(book, entry)
+    if entry.volume_from_title and not book.volume_from_title and entry.mark in book.pairs:
+        entry = replace(entry, volume=None, volume_from_title=False, mark=None, pairs=entry.pairs | {entry.mark})
+    if entry.volume is None or book.volume is None:
+        if entry.volume_from_title or book.volume_from_title:
+            return None
+    elif entry.volume != book.volume:
+        return None
+    if entry.pairs != book.pairs or entry.numbers != book.numbers:
+        return None
+    if entry.brackets and book.brackets and entry.brackets != book.brackets:
+        return None
+    if not entry.words or not book.words:
+        return None
+    if len(entry.words) == len(book.words):
+        return _compare_words(entry.words, book.words)
+    if entry.volume is None or book.volume is None:
+        return None
+    shorter, longer = sorted((entry, book), key=lambda title: len(title.words))
+    return LONGER if _has_subtitle(longer, shorter) else None
+
+
+def likely_books(db: Session, user: User, entry: Book) -> tuple[list[Book], bool]:
+    """The library books the file-less ``entry`` probably is, best first and
+    at most ``LIKELY_MAX``, and whether there are more. Only ever shown to the
+    user as a suggestion; nothing is moved on it.
+
+    A book is likely when its title says the same (``title_match``) and its
+    authors are the same. A shared ISBN stands in for the authors only under
+    the very same title: libraries carry wrong-edition ISBNs. The entry's
+    volume is the one it states, or else the one its file names agree on."""
+    isbn, authors, title = _isbn(entry.isbn), _author_key(entry.author), _fold(entry.title)
+    volume = entry.series_index
+    if volume is None:
+        hints = _document_hints(db, user.id, entry.id) - {None}
+        volume = hints.pop() if len(hints) == 1 else None
+    mine = read_title(title, volume)
+
+    found: list[tuple[bool, int, float, str, int]] = []
+    for c in library_candidates(db, user):
+        same_isbn = bool(isbn) and c.isbn_key == isbn
+        same_authors = bool(authors) and c.author_key == authors
+        if not (same_authors or (same_isbn and c.title_key == title)):
+            continue
+        match = title_match(mine, read_title(c.title_key, c.series_index))
+        if match is not None:
+            index = c.series_index if c.series_index is not None else math.inf
+            found.append((not same_isbn, match, index, c.title_key, c.id))
+    ids = [row[-1] for row in sorted(found)[:LIKELY_MAX]]
+    books = {b.id: b for b in db.query(Book).filter(Book.id.in_(ids))} if ids else {}
+    return [books[i] for i in ids if i in books], len(found) > LIKELY_MAX
+
+
+class MoveBlocked(Exception):
+    """Something still points at the entry, so its reading was not moved."""
+
+
+class MoveGone(Exception):
+    """One of the two books went away before the move got its turn."""
+
+
+def move_reading(db: Session, user: User, entry: Book, new: Book) -> None:
+    """The user says the file-less ``entry`` is ``new``, a book in their
+    library: all of their reading on it moves there and the entry is deleted.
+    Unlike ``take_over`` this starts from the entry, so it takes every
+    document at once and needs none. All or nothing: raises ``MoveBlocked``
+    with nothing changed when the entry could not be emptied, ``MoveGone``
+    when the entry is not there any more (a second request for the same move)
+    or the library book is not. The caller has checked that both books are the
+    user's to use.
+
+    Runs in a savepoint. On SQLite that is the whole transaction when nothing
+    was written before it, so its end commits the move then; otherwise the
+    move is saved with the caller's commit."""
+    from backend.models.tome_sync import Annotation, ReadingSession
+    from backend.services.audit import audit
+
+    if (entry.id == new.id or entry.status != BOOK_NO_FILE or entry.added_by != user.id
+            or new.status != BOOK_ACTIVE):
+        raise MoveBlocked
+    old_id, old_title, new_id, new_title = entry.id, entry.title, new.id, new.title
+
+    with db.begin_nested():
+        # A write comes first: it waits for its turn behind a device's sync
+        # and only then sees the data. Reading first would fix the view of the
+        # data, and a sync saved after that would make every write here fail.
+        still_there = db.query(Book).filter(
+            Book.id == old_id, Book.status == BOOK_NO_FILE, Book.added_by == user.id,
+        ).update({Book.updated_at: Book.updated_at}, synchronize_session=False)
+        if not still_there or not db.query(Book.id).filter(
+                Book.id == new_id, Book.status == BOOK_ACTIVE).first():
+            raise MoveGone
+
+        def count(model) -> int:
+            return db.query(model.id).filter(model.user_id == user.id, model.book_id == old_id).count()
+
+        moved = {"sessions": count(ReadingSession), "highlights": count(Annotation)}
+        documents = db.query(KOSyncDocumentMap).filter(
+            KOSyncDocumentMap.tome_user_id == user.id, KOSyncDocumentMap.book_id == old_id,
+        ).all()
+        moved["documents"] = len(documents)
+        for doc_map in documents:
+            _move_document(db, user.id, doc_map, new_id)
+        db.flush()
+        _move_page_stats(db, user.id, old_id, new_id)
+        _move_goals(db, user.id, old_id, new_id)
+        if not _replace(db, user, old_id, new_id):
+            raise MoveBlocked
+        audit(db, "books.reading_moved", user_id=user.id, username=user.username,
+              resource_type="book", resource_id=new_id, resource_title=new_title,
+              details={"from_id": old_id, "from_title": old_title, "to_id": new_id, **moved}, commit=False)
+    logger.info("kosync: user %s moved the reading on file-less book %s (%s) to book %s",
+                user.id, old_id, old_title, new_id)
+
+
+def _move_page_stats(db: Session, user_id: int, old_book_id: int, new_book_id: int) -> None:
+    """Imported KOReader page statistics, and which KOReader book they came
+    from. A row both books hold (the same page at the same moment on the same
+    device) stays once. Does not commit."""
+    from backend.models.ko_stats import KoStatsBookMatch, PageStat
+
+    there = {
+        tuple(row) for row in db.query(PageStat.page, PageStat.start_time, PageStat.device)
+        .filter(PageStat.user_id == user_id, PageStat.book_id == new_book_id)
+    }
+    for row in db.query(PageStat).filter(PageStat.user_id == user_id, PageStat.book_id == old_book_id).all():
+        if (row.page, row.start_time, row.device) in there:
+            db.delete(row)
+        else:
+            row.book_id = new_book_id
+    db.query(KoStatsBookMatch).filter(
+        KoStatsBookMatch.user_id == user_id, KoStatsBookMatch.book_id == old_book_id,
+    ).update({KoStatsBookMatch.book_id: new_book_id}, synchronize_session=False)
+    db.flush()
+
+
+def _move_goals(db: Session, user_id: int, old_book_id: int, new_book_id: int) -> None:
+    """A goal to finish the entry by a date is about the library book now. A
+    book has one such goal: the library book's own stays. Does not commit."""
+    from backend.models.reading_goal import ReadingGoal
+
+    goals = db.query(ReadingGoal).filter(ReadingGoal.user_id == user_id)
+    has_one = goals.filter(
+        ReadingGoal.target_book_id == new_book_id, ReadingGoal.deleted_at.is_(None),
+    ).first() is not None
+    for goal in goals.filter(ReadingGoal.target_book_id == old_book_id).all():
+        if has_one:
+            db.delete(goal)
+        else:
+            goal.target_book_id = new_book_id
+    db.flush()
+
+
+# ── the very same file ───────────────────────────────────────────────────────
 
 def same_file_book(db: Session, user: User, book: Book) -> Optional[tuple[Book, str]]:
     """The library book that holds the very file this user's file-less
