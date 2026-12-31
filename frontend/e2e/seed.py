@@ -254,6 +254,23 @@ def _sessions(db, admin_id, book, days_ago, *, minutes=20, pages=15):
                               pages_turned=pages, device="web"))
 
 
+def comics_ahead(local):
+    """How many comics the reader has finished this year so that a goal of one
+    more is ahead of pace and not reached, on any day of the year.
+
+    The server paces a year goal in whole days: expected = target * days before
+    today / days in the year, where today is the reading day (the local day,
+    which runs until 04:00). Ahead needs c - (c + 1) * passed / total >= 1, so
+    c = ceil((total + passed) / (total - passed)): 1 on 1 January, 23 on
+    1 December, 729 on 31 December, and the same all day.
+    """
+    from datetime import date, timedelta
+    day = (local - timedelta(hours=4)).date()
+    passed = (day - date(day.year, 1, 1)).days
+    total = (date(day.year + 1, 1, 1) - date(day.year, 1, 1)).days
+    return -(-(total + passed) // (total - passed))
+
+
 def scenario_stats(db, admin_id, goals=False):
     """A reader for the Stats pages' paths the other scenarios lack:
 
@@ -326,12 +343,8 @@ def scenario_stats(db, admin_id, goals=False):
 
     if not goals:
         return
-    # This year's elapsed share, as the server paces a year goal (local calendar year).
     local = datetime.now()
-    y0, y1 = datetime(local.year, 1, 1), datetime(local.year + 1, 1, 1)
-    f = (local - y0).total_seconds() / (y1 - y0).total_seconds()
-    # Comics ahead of pace and not reached: target = c + 1 with c - (c + 1) * f >= 1.5.
-    ahead = int((1.5 + f) / (1 - f)) + 1
+    ahead = comics_ahead(local)
     finished = {"manga": 2, "comic": ahead, "light_novel": 1}
     k = 0
     for slug, n in finished.items():
