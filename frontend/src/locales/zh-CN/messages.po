@@ -2569,6 +2569,10 @@ msgstr ""
 msgid "{title}, {stars}"
 msgstr ""
 
+#: src/pages/BookDetailPage.tsx
+msgid "{title}, Vol. {idx}"
+msgstr ""
+
 #: src/lib/goals.ts
 #~ msgid "{toGo} to go"
 #~ msgstr ""
@@ -4125,6 +4129,7 @@ msgstr ""
 #~ msgid "Avg Session"
 #~ msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
 #: src/components/reader/ReaderChrome.tsx
 #: src/components/SectionNav.tsx
 msgid "Back"
@@ -4731,6 +4736,7 @@ msgstr ""
 #: src/components/ManageSeriesModal.tsx
 #: src/components/MetadataFetchModal.tsx
 #: src/components/MetadataManager.tsx
+#: src/components/MoveReadingDialog.tsx
 #: src/components/ReadingImport.tsx
 #: src/components/SendToDeviceModal.tsx
 #: src/components/ShareShelfModal.tsx
@@ -4843,12 +4849,20 @@ msgstr ""
 msgid "Checking: {done} of {total} books"
 msgstr ""
 
+#: src/pages/BookDetailPage.tsx
+msgid "Choose a book"
+msgstr ""
+
 #: src/components/WishlistModal.tsx
 msgid "Choose a different book"
 msgstr ""
 
 #: src/components/WishlistModal.tsx
 msgid "Choose a different series"
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "Choose another book"
 msgstr ""
 
 #: src/components/yearbook/save/useYearbookSaver.tsx
@@ -5317,6 +5331,10 @@ msgstr ""
 
 #: src/pages/ReadingCalendarPage.tsx
 msgid "Could not load your reading calendar."
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Could not move the reading"
 msgstr ""
 
 #: src/components/WordCount.tsx
@@ -8140,6 +8158,10 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
+msgid "Likely in your library"
+msgstr ""
+
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 #: src/pages/BookDetailPage.tsx
 msgid "Link"
@@ -8719,6 +8741,10 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
+msgid "More match. Search to find the right one."
+msgstr ""
+
 #: src/components/SendButton.tsx
 msgid "More send options"
 msgstr ""
@@ -8780,6 +8806,18 @@ msgstr ""
 
 #: src/components/LibraryHealth.tsx
 msgid "Move files on disk?"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Move my reading"
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "Move my reading there"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Move your reading to this book?"
 msgstr ""
 
 #: src/components/LibraryHealth.tsx
@@ -9098,6 +9136,10 @@ msgstr ""
 
 #: src/components/CalibreImport.tsx
 msgid "no book file"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "No book in your library matches."
 msgstr ""
 
 #: src/components/stats/taste/TastePage.tsx
@@ -11604,6 +11646,10 @@ msgstr ""
 #~ msgid "Reading Log"
 #~ msgstr ""
 
+#: src/pages/BookDetailPage.tsx
+msgid "Reading moved to {title}"
+msgstr ""
+
 #: src/components/stats/overview/Overview.tsx
 msgid "Reading now"
 msgstr ""
@@ -12508,6 +12554,10 @@ msgstr ""
 #~ msgid "Search your highlights…"
 #~ msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
+msgid "Search your library"
+msgstr ""
+
 #: src/components/BulkMetadataReviewModal.tsx
 msgid "Searching {n} books…"
 msgstr ""
@@ -12835,6 +12885,14 @@ msgstr ""
 
 #: src/components/stats/library/BookSessions.tsx
 msgid "Sessions of this book"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Sessions, progress and highlights move to that book. That book keeps the rating you gave it. This entry is removed."
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Sessions, progress, highlights and rating move to that book. This entry is removed."
 msgstr ""
 
 #: src/components/goals/charts.tsx
@@ -13859,6 +13917,10 @@ msgstr ""
 msgid "Thank you to everyone who supports Tome"
 msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
+#~ msgid "That book keeps the rating you gave it."
+#~ msgstr ""
+
 #: src/components/stats/boards/BoardsView.tsx
 msgid "That file is not a Tome board export."
 msgstr ""
@@ -14089,6 +14151,14 @@ msgstr ""
 msgid "The same as {prevPhrase}"
 msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
+msgid "The search did not work."
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+#~ msgid "The search did not work. Try again."
+#~ msgstr ""
+
 #: src/components/goals/GoalsTab.tsx
 msgid "the selected goal"
 msgstr ""
@@ -14236,6 +14306,10 @@ msgstr ""
 
 #: src/components/ConnectPhoneModal.tsx
 msgid "This code has expired."
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "This entry is gone. Its reading may already have been moved."
 msgstr ""
 
 #: src/components/goals/actions.ts
@@ -14593,7 +14667,19 @@ msgid "Tome did not answer in time. The list shows what is saved; try again if n
 msgstr ""
 
 #: src/pages/BookDetailPage.tsx
-msgid "Tome has no file for this book. It was added from your reader's sync so the reading has a place. If you add the book to your library, use Link KOReader sync on its page to move the reading there."
+msgid "Tome has no file for this book. It was added from a reader's sync so the reading has a place."
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "Tome has no file for this book. It was added from your reader's sync so the reading has a place. If the book is in your library, you can move the reading there."
+msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+#~ msgid "Tome has no file for this book. It was added from your reader's sync so the reading has a place. If you add the book to your library, use Link KOReader sync on its page to move the reading there."
+#~ msgstr ""
+
+#: src/pages/BookDetailPage.tsx
+msgid "Tome has no file for this book. Looks like <0>{title}</0> in your library."
 msgstr ""
 
 #: src/pages/YearbookPage.tsx
@@ -14770,6 +14856,7 @@ msgid "Try adjusting your filters"
 msgstr ""
 
 #: src/components/ConnectPhoneModal.tsx
+#: src/components/MoveReadingDialog.tsx
 #: src/components/yearbook/save/YearbookLinkSection.tsx
 #: src/pages/LoginPage.tsx
 #: src/pages/YearbookPage.tsx
@@ -14840,6 +14927,10 @@ msgstr ""
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Type"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Type a title, an author or a series."
 msgstr ""
 
 #: src/components/InstanceBackup.tsx
@@ -15186,6 +15277,7 @@ msgstr ""
 #~ msgid "Vol. {a}–{b}"
 #~ msgstr ""
 
+#: src/components/MoveReadingDialog.tsx
 #: src/pages/BookDetailPage.tsx
 #: src/pages/DashboardPage.tsx
 msgid "Vol. {idx}"
@@ -15445,6 +15537,10 @@ msgstr ""
 
 #: src/pages/BookDetailPage.tsx
 msgid "Where you read"
+msgstr ""
+
+#: src/components/MoveReadingDialog.tsx
+msgid "Which book in your library is it?"
 msgstr ""
 
 #: src/pages/SettingsPage.tsx

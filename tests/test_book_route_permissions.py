@@ -35,6 +35,7 @@ BODIES = {
     ("PUT", "/api/books/{book_id}"): {"title": "Changed"},
     ("POST", "/api/books/{book_id}/apply-metadata"): {"title": "Changed"},
     ("POST", "/api/books/{book_id}/link-kosync"): {"document": "a" * 32},
+    ("POST", "/api/books/{book_id}/move-reading"): {"target_book_id": 1},
     ("PUT", "/api/books/{book_id}/rating"): {"rating": 4},
     ("POST", "/api/books/{book_id}/send"): {"device_id": 1, "file_id": 1},
     ("POST", "/api/books/{book_id}/sessions"): {"duration_minutes": 10},
