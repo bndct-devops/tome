@@ -123,6 +123,11 @@ All notable changes to Tome are documented here. Format loosely follows
   two different days as read twice, so a book read straight through over ten
   evenings said nine stretches. A part now counts only when most of it was
   read again on a later day.
+- **A failed request on opening Tome no longer signs you out.** When Tome
+  could not ask the server who is signed in (the server was restarting, the
+  network dropped, or the page was reloaded or left before the answer came,
+  which Safari counts as an error), it threw the sign-in away and showed the
+  sign-in page. The sign-in is now kept; only the server refusing it ends it.
 - **Calendar: the outline of a selected day in a corner of the month is whole.**
   The grid's rounded frame cut the outline off when the selected day sat in
   one of its four corners; there the outline now follows the frame.
