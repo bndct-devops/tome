@@ -1386,6 +1386,8 @@ local UIManager = {
     unschedule = function() end,
 }
 local logger = { info = function() end, dbg = function() end, warn = function() end }
+-- The chapter card hooks into closing a book; it has its own tests.
+local BedtimeCard = { onLeave = function() end, flush = function() end }
 local function whenConnected(fn) fn() end
 local function urlEncode(s) return (s:gsub(" ", "%%20")) end
 local function jstr(v) if type(v) == "string" and v ~= "" then return v end return nil end
