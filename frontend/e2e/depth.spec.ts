@@ -277,23 +277,26 @@ test('Calendar: the selection outline follows the rounded frame in a corner cell
   await mockCalendar(page, 5)
   // What the outline's corners are, and which corner of the grid its cell is in.
   const sel = page.locator('button[aria-pressed="true"] > [data-glide]')
+  // Radii in whole pixels: while the outline glides the browser reports them as
+  // percentages of the cell ("17.6% 13.5%" for 13px), afterwards in pixels.
   const outline = () => sel.evaluate((el) => {
     const cell = el.closest('button')!, cells = [...cell.parentElement!.children], at = cells.indexOf(cell), cs = getComputedStyle(el)
+    const px = (v: string) => { const x = v.split(' ')[0]; return Math.round(x.endsWith('%') ? (parseFloat(x) / 100) * (el as HTMLElement).offsetWidth : parseFloat(x)) }
     // The radius the frame clips its cells at: its own radius less its border.
-    const frame = getComputedStyle(cell.parentElement!), inner = `${parseFloat(frame.borderTopLeftRadius) - parseFloat(frame.borderTopWidth)}px`
-    return { at, n: cells.length, inner, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] }
+    const frame = getComputedStyle(cell.parentElement!), inner = Math.round(parseFloat(frame.borderTopLeftRadius) - parseFloat(frame.borderTopWidth))
+    return { at, n: cells.length, inner, radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(px) }
   })
   // The first week of November 2026 ends on the 1st or starts with it, whatever the week start: a top corner.
   await page.goto('/calendar?month=2026-11&day=2026-11-01')
   await expect(page.getByRole('button', { name: /^1 Nov/ })).toHaveAttribute('aria-pressed', 'true')
   const corner = await outline()
   expect([0, 6]).toContain(corner.at)
-  expect(parseFloat(corner.inner)).toBeGreaterThan(4)
-  expect(corner.radii).toEqual(corner.at === 0 ? [corner.inner, '0px', '0px', '0px'] : ['0px', corner.inner, '0px', '0px'])
+  expect(corner.inner).toBeGreaterThan(4)
+  expect(corner.radii).toEqual(corner.at === 0 ? [corner.inner, 0, 0, 0] : [0, corner.inner, 0, 0])
   // A day in the middle keeps square corners.
   await page.getByRole('button', { name: /^11 Nov/ }).click()
   await expect(page.getByRole('button', { name: /^11 Nov/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(async () => (await outline()).radii).toEqual(['0px', '0px', '0px', '0px'])
+  await expect.poll(async () => (await outline()).radii).toEqual([0, 0, 0, 0])
 })
 
 test('Calendar: a cover that does not load shows the placeholder', async ({ page }) => {
