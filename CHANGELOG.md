@@ -118,6 +118,11 @@ All notable changes to Tome are documented here. Format loosely follows
 - **Trim starts at the length the session shows.** A session of 14 minutes and
   40 seconds was offered as 15 minutes, which is longer than it was, so
   confirming the form did nothing. It now starts at 14.
+- **Book page: "read twice" no longer counts what you read across two days.**
+  The note under the pages chart took every part of a book that you read on
+  two different days as read twice, so a book read straight through over ten
+  evenings said nine stretches. A part now counts only when most of it was
+  read again on a later day.
 - **Calendar: the outline of a selected day in a corner of the month is whole.**
   The grid's rounded frame cut the outline off when the selected day sat in
   one of its four corners; there the outline now follows the frame.
