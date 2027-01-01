@@ -90,8 +90,11 @@ def _add_session(
     return s
 
 
-# A Friday noon (UTC): calendar-week tests below pin "now" here, so Monday
-# 2026-11-16 .. Sunday 2026-11-22 is the current week whatever day CI runs.
+# A Friday noon (UTC): every test below that counts a day, week, month or year
+# pins "now" here, so Monday 2026-11-16 .. Sunday 2026-11-22 is the current
+# week, November the month and 2026 the year, whatever day CI runs. (With the
+# real clock "ten days ago" is last year in early January, and "five minutes
+# ago" is yesterday right after the day turns at 04:00.)
 FRIDAY = datetime(2026, 11, 20, 12, 0)
 
 
@@ -219,7 +222,7 @@ def test_out_of_set_kind_rejected(client: TestClient):
 # ── tests — books_per_year progress ──────────────────────────────────────────
 
 def test_books_per_year_counts_this_year_only(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """books_per_year.current only counts reads updated this calendar year."""
     user, _ = admin_user
@@ -227,7 +230,7 @@ def test_books_per_year_counts_this_year_only(
     book2 = make_book(title="Book B")
     book3 = make_book(title="Book C — Last Year")
 
-    now = datetime.utcnow()
+    now = pinned_now
     year_start = datetime(now.year, 1, 1)
     last_year = datetime(now.year - 1, 6, 1)
 
@@ -245,11 +248,11 @@ def test_books_per_year_counts_this_year_only(
 
 
 def test_books_per_year_pct_calculation(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """pct = current / target * 100, rounded to 1 decimal."""
     user, _ = admin_user
-    now = datetime.utcnow()
+    now = pinned_now
     for i in range(3):
         book = make_book(title=f"Pct Book {i}")
         _finish_book(db, user.id, book.id, updated_at=now - timedelta(days=i))
@@ -260,7 +263,7 @@ def test_books_per_year_pct_calculation(
 
 
 def test_book_type_filter_counts_only_that_type(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """A manga-scoped goal ignores finished books of other types."""
     user, _ = admin_user
@@ -270,7 +273,7 @@ def test_book_type_filter_counts_only_that_type(
     manga_book.book_type_id = manga.id
     db.flush()
 
-    now = datetime.utcnow()
+    now = pinned_now
     _finish_book(db, user.id, novel.id, updated_at=now - timedelta(days=1))
     _finish_book(db, user.id, manga_book.id, updated_at=now - timedelta(days=2))
 
@@ -282,7 +285,7 @@ def test_book_type_filter_counts_only_that_type(
 
 
 def test_book_type_filter_on_session_metrics(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """Typed minutes/pages goals only count sessions on books of that type."""
     user, _ = admin_user
@@ -292,7 +295,7 @@ def test_book_type_filter_on_session_metrics(
     manga_book.book_type_id = manga.id
     db.flush()
 
-    now = datetime.utcnow()
+    now = pinned_now
     _add_session(db, user.id, novel.id, now - timedelta(minutes=30), duration_seconds=1200, pages_turned=40)
     _add_session(db, user.id, manga_book.id, now - timedelta(minutes=10), duration_seconds=600, pages_turned=25)
 
@@ -306,14 +309,14 @@ def test_book_type_filter_on_session_metrics(
 # ── tests — books_per_month progress ─────────────────────────────────────────
 
 def test_books_per_month_counts_this_month_only(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """books_per_month.current only counts reads in the current calendar month."""
     user, _ = admin_user
     book1 = make_book(title="This Month Book")
     book2 = make_book(title="Last Month Book")
 
-    now = datetime.utcnow()
+    now = pinned_now
     month_start = datetime(now.year, now.month, 1)
 
     _finish_book(db, user.id, book1.id, updated_at=month_start + timedelta(days=1))
@@ -364,12 +367,12 @@ def test_expected_present_for_calendar_windows(client: TestClient):
 # ── tests — minutes_per_day progress ─────────────────────────────────────────
 
 def test_minutes_per_day_today_calculation(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """minutes_per_day.current counts only sessions whose local date == today."""
     user, _ = admin_user
     book = make_book(title="Timed Book")
-    now = datetime.utcnow()
+    now = pinned_now
 
     # 10 min today
     _add_session(db, user.id, book.id, now - timedelta(minutes=5), duration_seconds=600)
@@ -451,12 +454,12 @@ def test_minutes_per_week_pct(
 # ── tests — pages_per_day progress ───────────────────────────────────────────
 
 def test_pages_per_day_today_calculation(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """pages_per_day.current sums pages_turned from today's sessions only."""
     user, _ = admin_user
     book = make_book(title="Pages Book")
-    now = datetime.utcnow()
+    now = pinned_now
 
     # 50 pages today
     _add_session(db, user.id, book.id, now - timedelta(minutes=10), duration_seconds=600, pages_turned=50)
@@ -523,11 +526,11 @@ def test_pages_per_week_sums_calendar_week(
 # ── tests — goal_reached notifications ────────────────────────────────────────
 
 def test_year_goal_reached_creates_notification_once(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """Reaching a year goal notifies exactly once per window."""
     user, _ = admin_user
-    now = datetime.utcnow()
+    now = pinned_now
     for i in range(2):
         book = make_book(title=f"Reached Book {i}")
         _finish_book(db, user.id, book.id, updated_at=now - timedelta(days=i + 1))
@@ -555,12 +558,12 @@ def test_unreached_goal_does_not_notify(client: TestClient, db: Session):
 
 
 def test_daily_goal_does_not_notify(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """Day goals never create notifications (a bell a day would flood)."""
     user, _ = admin_user
     book = make_book(title="Daily Notify Book")
-    now = datetime.utcnow()
+    now = pinned_now
     _add_session(db, user.id, book.id, now - timedelta(minutes=5), duration_seconds=3600)
 
     goal = _create_goal(client, "minutes_per_day", 10)
@@ -571,11 +574,11 @@ def test_daily_goal_does_not_notify(
 
 
 def test_raised_target_can_renotify(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """Editing the target clears the notified marker; reaching the new target notifies again."""
     user, _ = admin_user
-    now = datetime.utcnow()
+    now = pinned_now
     books = [make_book(title=f"Renotify Book {i}") for i in range(3)]
     for i, b in enumerate(books[:2]):
         _finish_book(db, user.id, b.id, updated_at=now - timedelta(days=i + 1))
@@ -638,7 +641,7 @@ def test_goals_are_per_user_isolated(
 
 
 def test_progress_is_per_user(
-    client: TestClient, make_book, admin_user, db: Session
+    client: TestClient, make_book, admin_user, db: Session, pinned_now
 ):
     """Books finished by another user don't count toward the current user's goal."""
     user, _ = admin_user
@@ -657,7 +660,7 @@ def test_progress_is_per_user(
     db.flush()
 
     book = make_book(title="Shared Book")
-    now = datetime.utcnow()
+    now = pinned_now
     # Other user finished the book — admin user did not
     _finish_book(db, other.id, book.id, updated_at=now - timedelta(days=1))
 
