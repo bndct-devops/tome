@@ -11,7 +11,11 @@ import { boxes, moved, forgetStats, gate, STATS_RE, GOALS_RE, GOALS_LIST_RE, HIS
 // presets); `goals-history` reads most days of the last three months (suggestions).
 
 type Goal = { id: number; kind: string; target: number; status: string; period_start: string; due_date?: string; book_type_label?: string | null }
-const year = new Date().getFullYear()
+// The server's day runs until 04:00, and so does its year.
+const readingDay = new Date(Date.now() - 4 * 3600_000)
+const year = readingDay.getFullYear()
+// Nothing is expected on a year goal's first day, so no year goal is behind on 1 January.
+const newYearsDay = readingDay.getMonth() === 0 && readingDay.getDate() === 1
 const now = (page: Page) => page.locator('[data-box="goals-now"]')
 const cards = (page: Page) => now(page).getByRole('listitem')
 const card = (page: Page, name: string | RegExp) => cards(page).filter({ hasText: name })
@@ -58,8 +62,11 @@ test('Goals tab: reached, ahead, behind and a completed finish-by read as such, 
     await expect(card(page, 'Comics')).toContainText(/\d+ ahead of pace/)
     await expect(card(page, 'Comics').getByText(/ahead$/)).toHaveClass(/text-success/)
     const ln = card(page, 'Light Novels')
-    await expect(ln).toContainText(/\d+ behind pace/)
-    await expect(ln.getByText(/behind$/)).toHaveClass(/text-warning/)
+    if (newYearsDay) await expect(ln).toContainText(/\d+ ahead of pace/)
+    else {
+      await expect(ln).toContainText(/\d+ behind pace/)
+      await expect(ln.getByText(/behind$/)).toHaveClass(/text-warning/)
+    }
     await expect(card(page, 'Minutes a week')).toContainText('/ 300 min')
     await expect(card(page, 'Reading days a week')).toContainText('/ 3 days')
     // Finish by: labelled by its date, the series on the strong line, reached when every volume is read.
@@ -214,7 +221,7 @@ test('Home: one row of the goals that need attention; a card opens it on the Goa
   const home = page.locator('[data-box="home-goals"]')
   // Six goals, four shown, the ones that need the reader first: behind, then not yet
   // reached, then ahead, then reached. The year goals hold their status all year (Light
-  // Novels behind, Comics ahead, Manga reached); the two weekly goals change with the day
+  // Novels behind, except on 1 January; Comics ahead, Manga reached); the two weekly goals change with the day
   // of the week (nothing read yet on its first day, reading days reached late in it), so
   // the order is checked against the statuses the server gives today.
   await expect(home.getByRole('listitem')).toHaveCount(4)
@@ -232,7 +239,7 @@ test('Home: one row of the goals that need attention; a card opens it on the Goa
   expect(Math.min(...left), `cards: ${names}`).toBeGreaterThanOrEqual(Math.max(...ranks))
   // Among the same need, the older goal first.
   for (let i = 1; i < shown.length; i++) if (ranks[i] === ranks[i - 1] && ranks[i] !== 1) expect(shown[i]!.id).toBeGreaterThan(shown[i - 1]!.id)
-  expect(names[0]).toBe(`Books in ${year} · Light Novels`)
+  if (!newYearsDay) expect(names[0]).toBe(`Books in ${year} · Light Novels`)
   expect(names).toContain('Minutes a week')
   expect(names).toContain(`Books in ${year} · Comics`)
   const all = home.getByRole('link', { name: 'See all 6 goals' })

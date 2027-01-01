@@ -271,6 +271,22 @@ def comics_ahead(local):
     return -(-(total + passed) // (total - passed))
 
 
+def novels_behind(local):
+    """The target of the light novel goal so that one finished book is behind
+    pace, on every day of the year but 1 January: nothing is expected on a year
+    goal's first day, so no year goal is behind then.
+
+    Behind needs target * passed / total - 1 >= 1, so target =
+    ceil(2 * total / passed) and never under 40: 730 on 2 January, 40 from
+    20 January on.
+    """
+    from datetime import date, timedelta
+    day = (local - timedelta(hours=4)).date()
+    passed = (day - date(day.year, 1, 1)).days
+    total = (date(day.year + 1, 1, 1) - date(day.year, 1, 1)).days
+    return max(40, -(-2 * total // passed)) if passed else 40
+
+
 def scenario_stats(db, admin_id, goals=False):
     """A reader for the Stats pages' paths the other scenarios lack:
 
@@ -359,7 +375,7 @@ def scenario_stats(db, admin_id, goals=False):
     for j, (kind, target, slug) in enumerate((
         ("books_per_year", 2, "manga"),
         ("books_per_year", ahead + 1, "comic"),
-        ("books_per_year", 40, "light_novel"),
+        ("books_per_year", novels_behind(local), "light_novel"),
         ("minutes_per_week", 300, None),
         ("days_per_week", 3, None),
     )):
