@@ -6,6 +6,11 @@ All notable changes to Tome are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- **Adding a book no longer fails when Tome is saving something else.** A
+  Calibre import could fail on a book with "database is locked" when anything
+  else was saved at the same moment. It now waits its turn.
+
 ---
 ## [3.6.0] - 2026-12-31 - "Ribbon"
 
