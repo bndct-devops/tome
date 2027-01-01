@@ -543,6 +543,49 @@ def test_the_id_guard_comes_with_the_book_model():
     assert event.contains(Book, "before_insert", book_module._keep_replaced_ids_free)
 
 
+def test_the_id_guard_waits_for_its_turn_instead_of_failing_the_insert(tmp_path):
+    """A book is added in a savepoint (the Calibre import) while something
+    else saves. The guard must not fix the view of the data before the INSERT,
+    or that save makes the INSERT fail at once with "database is locked"."""
+    import sqlite3
+
+    from sqlalchemy import create_engine, event
+    from sqlalchemy.orm import Session
+
+    from backend.core.database import Base, _set_wal_mode
+
+    path = tmp_path / "tome.db"
+    engine = create_engine(f"sqlite:///{path}")
+    event.listen(engine, "connect", _set_wal_mode)
+    Base.metadata.create_all(engine)
+    tried = []
+
+    def someone_else_saves(conn, cursor, statement, *_):
+        if not statement.startswith("INSERT INTO books "):
+            return
+        other = sqlite3.connect(path, timeout=0)
+        try:
+            other.execute("INSERT INTO someone_elses VALUES (1)")
+            other.commit()
+            tried.append("saved")
+        except sqlite3.OperationalError as exc:
+            tried.append(str(exc))
+        finally:
+            other.close()
+
+    with sqlite3.connect(path) as setup:
+        setup.execute("CREATE TABLE someone_elses (n INTEGER)")
+    event.listen(engine, "before_cursor_execute", someone_else_saves)
+    with Session(engine, autoflush=False) as s:
+        with s.begin_nested():
+            s.add(Book(title="Copper Weather", status="active"))
+            s.flush()
+        s.commit()
+        assert s.query(Book).count() == 1
+    assert tried == ["database is locked"]  # it waits, not the book
+    engine.dispose()
+
+
 def test_books_are_numbered_as_before_when_nothing_was_replaced(client, db, kindle):
     user, _headers = kindle
     one = _library_book(db, user, ko_md5=None)

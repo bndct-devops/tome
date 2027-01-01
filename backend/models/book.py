@@ -170,21 +170,23 @@ def _keep_replaced_ids_free(mapper, connection, target) -> None:
     if target.id is not None:
         return
     try:
+        # A write that changes nothing comes first: it waits for the write
+        # lock. Reading first would fix the view of the data inside a
+        # savepoint, and a commit by anyone else before the INSERT would then
+        # fail it at once with "database is locked", without waiting.
         # Plain SQL: a script that adds books may load no other model.
-        floor = connection.execute(text("SELECT MAX(old_book_id) FROM book_moves")).scalar()
-    except OperationalError:
-        return  # a database this version has not started on yet: no such table
+        connection.execute(text("UPDATE book_moves SET old_book_id = old_book_id WHERE id = -1"))
+    except OperationalError as exc:
+        if "no such table" in str(exc):
+            return  # a database this version has not started on yet
+        raise
+    floor = connection.execute(text("SELECT MAX(old_book_id) FROM book_moves")).scalar()
     if floor is None:
         return
     books = type(target)
+    # The number is chosen here, not by SQLite. Two writers never choose at the
+    # same moment: this one holds the write lock.
     if (connection.execute(select(func.max(books.id))).scalar() or 0) >= floor:
-        return
-    # The number is chosen here, not by SQLite, so two writers must not choose
-    # at the same moment: a write that changes nothing takes the write lock,
-    # and the highest id is read again under it.
-    connection.execute(text("UPDATE book_moves SET old_book_id = old_book_id WHERE id = -1"))
-    top = connection.execute(select(func.max(books.id))).scalar() or 0
-    if top >= floor:
         return
     # Several books can be flushed in one go: count the ids given so far.
     session = object_session(target)
